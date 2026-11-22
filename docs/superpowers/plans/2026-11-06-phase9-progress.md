@@ -32,7 +32,7 @@ newest last. Models are the minimum; a higher one is fine.
 | IN2 | Plugin installer, Tasks 3-4: Settings row, onboarding screen | Sonnet | done | `3b0e344` |
 | IN3 | Plugin installer, Task 5: live reinstall (after PS7's release) | Sonnet | done | `f81cba8` |
 | 9.3 | **Offline cache and paging** (`feat/offline-cache`) | | | |
-| C-spec | Brainstorm and design | Opus | todo | |
+| C-spec | Brainstorm and design | Opus | doing | `b2ccb53` |
 | C-plan | Implementation plan with segment table | Opus | todo | |
 | C-build | Per the plan | per plan | todo | |
 | 9.4 | **Native PKCE OAuth** (`feat/native-oauth`) | | | |
@@ -781,3 +781,10 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Deviations: the fallback command is still shown only for 404, 405 and status-less rejections (not changed; not needed for this path).
 - Decisions for later: an installed update needs a dashboard restart to be live (the plugin's routes load once per process); push on iOS and per-profile enablement are as in PS7's notes. PR #43 carries all of this; nothing merged.
 - segment IN3 complete. Next: 9.3 C-spec (Opus), brainstorm and design for offline cache and paging, on a new branch `feat/offline-cache`.
+
+### C-spec - doing - 2026-11-23 - Opus 5.5
+- Branch `feat/offline-cache` cut from `feat/push` (`cfe074d`), not `main`: #42 and #43 are open and `main` has neither GenUI nor push; the PR will stack on #43. Told the user; no objection.
+- Found: paging past 120 rows already exists (Phase 3 "Show earlier messages"); the drift cache tables exist but nothing reads or writes them.
+- User's answers: everything readable offline (chats, messages, files, settings, models, the rest); a "Server Offline" marker when a running turn goes silent and a ping fails, kept in that chat's history; offline messages, rename and delete queued and sent when back; files option B (seen files, 500 MB cap, oldest cleared from the phone only); all chats downloaded in the background while the app is open; approach B (caching wrappers in front of the existing interfaces).
+- Design written and committed: `docs/superpowers/specs/2026-11-23-offline-cache-design.md` (`b2ccb53`). Waiting for the user's approval.
+- Next: user approves or corrects the design; then C-plan (`superpowers:writing-plans`) in this chat.
