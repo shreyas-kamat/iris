@@ -32,9 +32,15 @@ newest last. Models are the minimum; a higher one is fine.
 | IN2 | Plugin installer, Tasks 3-4: Settings row, onboarding screen | Sonnet | done | `3b0e344` |
 | IN3 | Plugin installer, Task 5: live reinstall (after PS7's release) | Sonnet | done | `f81cba8` |
 | 9.3 | **Offline cache and paging** (`feat/offline-cache`) | | | |
-| C-spec | Brainstorm and design | Opus | doing | `b2ccb53` |
-| C-plan | Implementation plan with segment table | Opus | todo | |
-| C-build | Per the plan | per plan | todo | |
+| C-spec | Brainstorm and design | Opus | done | `b2ccb53` |
+| C-plan | Implementation plan with segment table (`2026-11-23-offline-cache.md`) | Opus | done (awaiting the user's review) | see journal |
+| CB1 | Task 1: read-only live probe | Sonnet | todo | |
+| CB2 | Tasks 2–4: schema v5, read cache, history sync | Sonnet | todo | |
+| CB3 | Tasks 5–8: cached history, outbox, offline chat, marker | Opus | todo | |
+| CB4 | Tasks 9–10: sync engine, file store | Sonnet | todo | |
+| CB5 | Tasks 11–12: offline line, storage, demo and phase check | Sonnet | todo | |
+| CB6 | Task 13: device pass (Moto G45) | Sonnet | todo | |
+| CB7 | Task 14: final review, PR | Opus | todo | |
 | 9.4 | **Native PKCE OAuth** (`feat/native-oauth`) | | | |
 | O-spec | Brainstorm and design | Opus | todo | |
 | O-plan | Implementation plan with segment table | Opus | todo | |
@@ -788,3 +794,9 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - User's answers: everything readable offline (chats, messages, files, settings, models, the rest); a "Server Offline" marker when a running turn goes silent and a ping fails, kept in that chat's history; offline messages, rename and delete queued and sent when back; files option B (seen files, 500 MB cap, oldest cleared from the phone only); all chats downloaded in the background while the app is open; approach B (caching wrappers in front of the existing interfaces).
 - Design written and committed: `docs/superpowers/specs/2026-11-23-offline-cache-design.md` (`b2ccb53`). Waiting for the user's approval.
 - Next: user approves or corrects the design; then C-plan (`superpowers:writing-plans`) in this chat.
+
+### C-spec, C-plan - done - 2026-11-23 - Opus 5.5
+- User approved the design. Plan written: `docs/superpowers/plans/2026-11-23-offline-cache.md` (14 tasks, segments CB1–CB7).
+- Deviations from the spec's mechanism (still approach B): read-mostly screens are cached at the two transport boundaries (`ApiClient.get`, `DashboardSession.call`) by one `ReadCache` with an allow-list, instead of one wrapper per repository; chat history is always served from the saved rows (refreshed first when online), so markers are placed the same way online and offline. Marker anchor refined: after the stored prompt of the stopped turn, else after the last row known at turn start.
+- Decisions for later tasks: Cloudflare 502/503/504/520–530 count as unreachable (Review Focus 2). Usage comes from `model.options`, so caching that RPC covers it.
+- segment C-plan complete. Next: CB1 (Sonnet), Task 1 read-only probe (tell the user first and wait for a yes).
