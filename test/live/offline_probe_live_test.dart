@@ -26,7 +26,9 @@ ServerConnection _connect() {
   return ServerConnection.create(
     ServerConfig(
       id: 'live',
-      baseUrl: ServerConfig.normaliseBaseUrl(json['base_url'].string()),
+      baseUrl: ServerConfig.normaliseBaseUrl(
+        Platform.environment['IRIS_LIVE_BASE_URL'] ?? json['base_url'].string(),
+      ),
       label: 'live',
     ),
     secrets: ServerSecrets(

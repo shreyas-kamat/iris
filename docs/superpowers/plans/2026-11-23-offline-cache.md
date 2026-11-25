@@ -96,7 +96,7 @@ created. Wait for a yes.
 **Interfaces:**
 - Produces: a "Probe findings" section appended to this plan, answering F1–F5. Later tasks read it.
 
-- [ ] **Step 1: Write the probe** — for the user's newest conversation with more than 120 rows (default profile) and one
+- [x] **Step 1: Write the probe** — for the user's newest conversation with more than 120 rows (default profile) and one
   conversation in a named profile, print (never log content, only shapes and counts):
   - F1: `GET /api/sessions/{id}/messages?order=latest&offset=0&limit=5` — is `pagination.order == "latest"`; are rows
     oldest-first or newest-first inside the page; at `offset=5` do they continue backwards?
@@ -104,12 +104,12 @@ created. Wait for a yes.
   - F3: `/api/profiles/sessions?profile=…&limit=3` row keys: is there `last_active`/`updated_at`/`message_count`?
   - F4: `GET /api/sessions/{id}` keys (`message_count`).
   - F5: the named profile's history over REST with `?profile=` answers 200 without any `session.resume`.
-- [ ] **Step 2: Run** `flutter test --tags live --run-skipped test/live/offline_probe_live_test.dart` — expected: passes
+- [x] **Step 2: Run** `flutter test --tags live --run-skipped test/live/offline_probe_live_test.dart` — expected: passes
   and prints F1–F5.
-- [ ] **Step 3: Write "Probe findings"** at the end of this plan. If F1 shows newest-first rows inside a page, or F2 has
+- [x] **Step 3: Write "Probe findings"** at the end of this plan. If F1 shows newest-first rows inside a page, or F2 has
   no stable id, the rule in Task 4 Step 3 changes as written there; anything else that contradicts this plan is a stop
   (run book rule 7).
-- [ ] **Step 4: Commit** `test(offline): read-only probe of history and list routes` with the plan.
+- [x] **Step 4: Commit** `test(offline): read-only probe of history and list routes` with the plan.
 
 ---
 
@@ -588,4 +588,21 @@ already refreshed are skipped by the change check. `lastSynced` = the end time o
 
 ## Probe findings
 
-(Task 1 writes this section.)
+Probed 2026-11-25 with `test/live/offline_probe_live_test.dart`, read-only, against the dashboard over the tailnet
+(`IRIS_LIVE_BASE_URL=http://100.106.91.101:9119`; the public host answered Cloudflare 502 that day, see the log).
+Seven profiles on the server; a default chat with 290 rows and a named-profile (`ananta`) chat were probed.
+
+- **F1 passes.** `order=latest` is honoured: `pagination.order == "latest"`. Rows are **oldest-first inside a page**;
+  `offset=5` is the block just before `offset=0` (continues backwards). Without `order` the route says `oldest` and
+  `offset=0` is the oldest block. So the plan's Task 4 rule stands as written (no change to Step 3).
+- **F2 passes.** Every row has an integer `id` that rises through the chat but is **not contiguous** (53518, 53519,
+  53520, 53523, 53580), and a float `timestamp` (epoch seconds). `created_at` is absent. Also `message_uid`, `role`,
+  `content`, `tool_calls`, `tool_name`, `reasoning`, `finish_reason`. Use `id` as the stable key, never `id + 1`.
+- **F3 passes.** `/api/profiles/sessions` rows carry `last_active`, `message_count`, `started_at`, `ended_at`,
+  `archived`, `title`, `preview`, `model`, `source`. The envelope is `{sessions, total, limit, offset, profile_totals,
+  errors, storage}`. So change detection can compare `message_count` and the raw `last_active` (Task 9); the
+  `ConversationSummary` model just does not carry them yet, so the sync must read the raw row.
+- **F4 passes, with a gap.** `GET /api/sessions/{id}` has `message_count` (290) but **no `last_active`**; it has
+  `started_at` and `ended_at`. Rows come back flat, not under a `session` key.
+- **F5 passes.** A named profile's history answers 200 over REST with `?profile=ananta` and no `session.resume`; the
+  page carries `profile` and `session_id` next to `messages` and `pagination`.
