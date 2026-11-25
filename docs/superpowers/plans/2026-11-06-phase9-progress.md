@@ -34,7 +34,7 @@ newest last. Models are the minimum; a higher one is fine.
 | 9.3 | **Offline cache and paging** (`feat/offline-cache`) | | | |
 | C-spec | Brainstorm and design | Opus | done | `b2ccb53` |
 | C-plan | Implementation plan with segment table (`2026-11-23-offline-cache.md`) | Opus | done (awaiting the user's review) | see journal |
-| CB1 | Task 1: read-only live probe | Sonnet | blocked (server 502) | |
+| CB1 | Task 1: read-only live probe | Sonnet | done | `0416ead` |
 | CB2 | Tasks 2–4: schema v5, read cache, history sync | Sonnet | todo | |
 | CB3 | Tasks 5–8: cached history, outbox, offline chat, marker | Opus | todo | |
 | CB4 | Tasks 9–10: sync engine, file store | Sonnet | todo | |
@@ -805,4 +805,11 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - User approved the read-only probe and the plan as written. Git matched the log (HEAD `a6e1014`).
 - Wrote `test/live/offline_probe_live_test.dart` (GETs only; prints keys, counts, orderings). Two runs: the very first call (`GET /api/profiles`) and the profile sessions list both answered Cloudflare HTTP 502 ("origin returned an invalid or incomplete response"), so F1-F5 are not measured.
 - Needs the user: check that `hermes-dashboard` is up on the server (it is the origin behind the tunnel), then rerun `flutter test --tags live --run-skipped test/live/offline_probe_live_test.dart`.
-- Next: rerun the probe, write "Probe findings" into the plan, commit.
+- Superseded by the entry below.
+
+### CB1 - Task 1 - done - 2026-11-25 - Sonnet 5.5
+- Commits: 0378164 probe test; 0416ead probe override and findings in the plan
+- Verified: `flutter test --tags live --run-skipped test/live/offline_probe_live_test.dart` -> passed against the dashboard over the tailnet; F1-F5 all pass and are written under "Probe findings" in the plan. Read-only; nothing written to the server.
+- Deviations: the server moved to a new host. The public `hermes.shreyaskamat.in` answered Cloudflare 502 with Access headers (tunnel origin not reaching the new host; the dashboard itself answers 200 on `http://100.106.91.101:9119`). The probe now honours `IRIS_LIVE_BASE_URL` as an override of the config's `base_url`; the config file was not touched.
+- Decisions for later tasks: order=latest honoured, rows oldest-first in a page, `id` stable but not contiguous, `timestamp` float seconds; list rows have `last_active` and `message_count` (read the raw row, the model drops them); the session row has `message_count` but no `last_active`. Task 4's rule stands unchanged. The public URL needs the tunnel fixed before the device pass (CB6).
+- segment CB1 complete. Next: CB2 (Sonnet), Task 2 schema v5 and OfflineStore.
