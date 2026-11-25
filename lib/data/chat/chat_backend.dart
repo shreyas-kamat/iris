@@ -18,6 +18,7 @@ import '../../core/result.dart';
 import '../genui/genui_api.dart';
 import '../genui/genui_controller.dart';
 import '../genui/genui_models.dart';
+import '../offline/history_sync.dart';
 import '../push/push_controller.dart';
 import '../rpc/dashboard_session.dart';
 import '../rpc/rpc_frame.dart';
@@ -265,7 +266,11 @@ abstract interface class SurfaceBackend {
 }
 
 final class DashboardChat
-    implements ChatBackend, MediaImageBackend, SurfaceBackend {
+    implements
+        ChatBackend,
+        MediaImageBackend,
+        SurfaceBackend,
+        HistoryRowsSource {
   DashboardChat(
     this._session, {
     this.profile = 'default',
@@ -515,6 +520,72 @@ final class DashboardChat
       'include_compacted': 'true',
     }),
   );
+
+  /// The row count each chat had when [messageCount] last asked, so
+  /// [rowsFrom] can turn an oldest-based window into the newest-based offset
+  /// the route wants without asking again.
+  final _counts = <String, int>{};
+
+  /// Whether the route honours `order=latest`; null until a page has said.
+  bool? _honoursLatest;
+
+  @override
+  Future<Result<int>> messageCount(String storedId) async {
+    final row = await _session.connection.client.get(
+      '/api/sessions/${Uri.encodeComponent(storedId)}',
+      query: _scoped(const {}),
+    );
+    return row.flatMap((body) {
+      final count = body['message_count'].intOrNull;
+      if (count == null) {
+        return const Err(
+          IrisFailure.malformed(message: 'The chat has no message count.'),
+        );
+      }
+      _counts[storedId] = count;
+      return Ok(count);
+    });
+  }
+
+  @override
+  Future<Result<HistoryRows>> rowsFrom(
+    String storedId, {
+    required int start,
+    required int count,
+  }) async {
+    var total = _counts[storedId];
+    if (total == null) {
+      switch (await messageCount(storedId)) {
+        case Err(:final failure):
+          return Err(failure);
+        case Ok(:final value):
+          total = value;
+      }
+    }
+    final end = math.min(total, start + count);
+    if (end <= start) return Ok(HistoryRows(const [], total));
+    final path = '/api/sessions/${Uri.encodeComponent(storedId)}';
+    if (_honoursLatest != false) {
+      // Offsets count back from the newest row; rows are oldest-first inside
+      // the page.
+      final page = await _messages(
+        path,
+        offset: total - end,
+        limit: end - start,
+      );
+      switch (page) {
+        case Err(:final failure):
+          return Err(failure);
+        case Ok(value: final body):
+          final latest = body['pagination']['order'].stringOrNull == 'latest';
+          _honoursLatest = latest;
+          if (latest) return Ok(HistoryRows(body['messages'].list, total));
+      }
+    }
+    // A dashboard that pages from the oldest (Hermes 0.18.2).
+    final page = await _messages(path, offset: start, limit: end - start);
+    return page.map((body) => HistoryRows(body['messages'].list, total!));
+  }
 
   @override
   Future<Result<ResumedConversation>> resume(String storedId) async {

@@ -14,6 +14,7 @@ import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/data/chat/connection_models.dart';
 import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/net/server_connection.dart';
+import 'package:iris/data/offline/history_sync.dart';
 import 'package:iris/data/rpc/dashboard_session.dart';
 
 import '../support/fake_http.dart';
@@ -202,6 +203,88 @@ void main() {
       expect(http.to('/api/sessions/abc'), isEmpty);
       final sent = http.to('/api/sessions/abc/messages').single;
       expect(sent.uri.queryParameters.containsKey('profile'), isFalse);
+    });
+
+    group('as a source of saved rows', () {
+      /// 290 rows, ids 1..290. [latest] says whether the route honours
+      /// `order=latest` (offsets from the newest, rows oldest-first inside a
+      /// page) or pages from the oldest.
+      void serve({required bool latest}) {
+        http
+          ..on('GET', '/api/sessions/abc/messages', (request) {
+            final q = request.uri.queryParameters;
+            final offset = int.parse(q['offset']!);
+            final limit = int.parse(q['limit']!);
+            final end = latest ? 290 - offset : math.min(offset + limit, 290);
+            final start = latest ? math.max(0, end - limit) : offset;
+            return FakeReply.json({
+              'messages': end > start ? rows(start + 1, end) : <Object?>[],
+              'pagination': {
+                'limit': limit,
+                'offset': offset,
+                'order': ?(latest ? 'latest' : null),
+              },
+            });
+          })
+          ..on(
+            'GET',
+            '/api/sessions/abc',
+            (_) => FakeReply.json({'id': 'abc', 'message_count': 290}),
+          );
+      }
+
+      List<int> ids(HistoryRows page) => [
+        for (final r in page.rows) r['id'].integer(),
+      ];
+
+      test('the count is the session row\'s message_count', () async {
+        serve(latest: true);
+        expect((await chat.messageCount('abc')).valueOrNull, 290);
+      });
+
+      test('an oldest-based window maps onto order=latest offsets', () async {
+        serve(latest: true);
+        await chat.messageCount('abc');
+
+        final first = (await chat.rowsFrom('abc', start: 0, count: 120))
+            .valueOrNull!;
+        expect(ids(first).first, 1);
+        expect(ids(first).last, 120);
+        expect(first.total, 290);
+
+        final last = (await chat.rowsFrom('abc', start: 240, count: 120))
+            .valueOrNull!;
+        expect(ids(last).first, 241);
+        expect(ids(last).last, 290, reason: 'a short last window is clipped');
+        expect(last.rows, hasLength(50));
+      });
+
+      test('a dashboard that pages from the oldest uses the start as is', () async {
+        serve(latest: false);
+        await chat.messageCount('abc');
+
+        final page = (await chat.rowsFrom('abc', start: 120, count: 120))
+            .valueOrNull!;
+
+        expect(ids(page).first, 121);
+        expect(ids(page).last, 240);
+      });
+
+      test('rows come from the route scoped to the profile', () async {
+        serve(latest: true);
+        final scoped = DashboardChat(session, profile: 'ananta');
+        addTearDown(scoped.dispose);
+        await scoped.messageCount('abc');
+        await scoped.rowsFrom('abc', start: 0, count: 10);
+        expect(
+          http
+              .to('/api/sessions/abc/messages')
+              .last
+              .uri
+              .queryParameters['profile'],
+          'ananta',
+        );
+      });
     });
 
     test('a named profile scopes its routes and calls', () async {
