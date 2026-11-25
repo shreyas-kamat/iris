@@ -36,7 +36,7 @@ newest last. Models are the minimum; a higher one is fine.
 | C-plan | Implementation plan with segment table (`2026-11-23-offline-cache.md`) | Opus | done (awaiting the user's review) | see journal |
 | CB1 | Task 1: read-only live probe | Sonnet | done | `0416ead` |
 | CB2 | Tasks 2–4: schema v5, read cache, history sync | Sonnet | done | `05b8e1e` |
-| CB3 | Tasks 5–8: cached history, outbox, offline chat, marker | Opus | doing | |
+| CB3 | Tasks 5–8: cached history, outbox, offline chat, marker | Opus | done | `bdbbcec` |
 | CB4 | Tasks 9–10: sync engine, file store | Sonnet | todo | |
 | CB5 | Tasks 11–12: offline line, storage, demo and phase check | Sonnet | todo | |
 | CB6 | Task 13: device pass (Moto G45) | Sonnet | todo | |
@@ -875,3 +875,13 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
   7. Offline controls: model chip and mic are shown disabled with tooltip and semantics hint "Needs your server"; the call button hides; attach stays (attachments queue). Every decision card (not only approvals) is shown dimmed and untappable with "You can answer this once your server is back."
   8. Cancel is a new message-menu action ("Cancel sending") on a waiting turn; Undo is hidden for queued turns. A waiting turn reads "Waiting to send" (or "Waiting to send · trying again" after an unreachable attempt).
 - Next: Task 8, Server Offline marker.
+
+### CB3 - Task 8 - done - 2026-11-26 - Opus 5.5
+- Commits: bdbbcec mark a chat Server Offline when the server goes quiet mid-reply
+- Verified: `server_offline_watch_test` failed to compile first (no file) and the new controller case failed (no marker); then 18 pass across both files. The first green run caught a real defect: a ping future typed `Ok`/`Err` alone (as `DashboardSession.ping` returns offline) could not complete with the timeout's failure, so the watch now widens it first. `flutter test --exclude-tags live` -> 2,053 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only.
+- Deviations (rulings):
+  1. The watch is armed on every idle->running change of the chat state (a send, a resume of a running turn, or events of a turn started elsewhere) and disarmed on running->idle, in one place (`ChatController._update`), instead of only after a submit or resume. Rows and prompt are captured at that moment.
+  2. The watch exists only when the backend is an `OfflineChatBackend` (it pings through it and saves the marker through its new `savedRows`/`addMarker`), so the scripted `FakeChatBackend` tests are unaffected.
+  3. Marking also settles the reply (no endless thinking state); a later event from a server that came back starts it again.
+  4. An event that arrives while a ping is in flight discards that ping's answer and restarts the silence.
+- segment CB3 complete. Next: CB4 (Sonnet), Task 9 `SyncEngine` and push priority.
