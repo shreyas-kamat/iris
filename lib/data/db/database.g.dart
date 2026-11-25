@@ -783,6 +783,18 @@ class $CachedSessionsTable extends CachedSessions
       'REFERENCES servers (id)',
     ),
   );
+  static const VerificationMeta _profileMeta = const VerificationMeta(
+    'profile',
+  );
+  @override
+  late final GeneratedColumn<String> profile = GeneratedColumn<String>(
+    'profile',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('default'),
+  );
   static const VerificationMeta _sessionIdMeta = const VerificationMeta(
     'sessionId',
   );
@@ -935,9 +947,58 @@ class $CachedSessionsTable extends CachedSessions
     requiredDuringInsert: false,
     defaultValue: const Constant('{}'),
   );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _syncedMessageCountMeta =
+      const VerificationMeta('syncedMessageCount');
+  @override
+  late final GeneratedColumn<int> syncedMessageCount = GeneratedColumn<int>(
+    'synced_message_count',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastActiveMeta = const VerificationMeta(
+    'lastActive',
+  );
+  @override
+  late final GeneratedColumn<String> lastActive = GeneratedColumn<String>(
+    'last_active',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _syncPriorityMeta = const VerificationMeta(
+    'syncPriority',
+  );
+  @override
+  late final GeneratedColumn<bool> syncPriority = GeneratedColumn<bool>(
+    'sync_priority',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("sync_priority" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     serverId,
+    profile,
     sessionId,
     title,
     workspace,
@@ -951,6 +1012,10 @@ class $CachedSessionsTable extends CachedSessions
     hasFullHistory,
     syncedAt,
     rawJson,
+    position,
+    syncedMessageCount,
+    lastActive,
+    syncPriority,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -971,6 +1036,12 @@ class $CachedSessionsTable extends CachedSessions
       );
     } else if (isInserting) {
       context.missing(_serverIdMeta);
+    }
+    if (data.containsKey('profile')) {
+      context.handle(
+        _profileMeta,
+        profile.isAcceptableOrUnknown(data['profile']!, _profileMeta),
+      );
     }
     if (data.containsKey('session_id')) {
       context.handle(
@@ -1055,11 +1126,41 @@ class $CachedSessionsTable extends CachedSessions
         rawJson.isAcceptableOrUnknown(data['raw_json']!, _rawJsonMeta),
       );
     }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    }
+    if (data.containsKey('synced_message_count')) {
+      context.handle(
+        _syncedMessageCountMeta,
+        syncedMessageCount.isAcceptableOrUnknown(
+          data['synced_message_count']!,
+          _syncedMessageCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_active')) {
+      context.handle(
+        _lastActiveMeta,
+        lastActive.isAcceptableOrUnknown(data['last_active']!, _lastActiveMeta),
+      );
+    }
+    if (data.containsKey('sync_priority')) {
+      context.handle(
+        _syncPriorityMeta,
+        syncPriority.isAcceptableOrUnknown(
+          data['sync_priority']!,
+          _syncPriorityMeta,
+        ),
+      );
+    }
     return context;
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {serverId, sessionId};
+  Set<GeneratedColumn> get $primaryKey => {serverId, profile, sessionId};
   @override
   CachedSession map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
@@ -1067,6 +1168,10 @@ class $CachedSessionsTable extends CachedSessions
       serverId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}server_id'],
+      )!,
+      profile: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile'],
       )!,
       sessionId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -1120,6 +1225,22 @@ class $CachedSessionsTable extends CachedSessions
         DriftSqlType.string,
         data['${effectivePrefix}raw_json'],
       )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      syncedMessageCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}synced_message_count'],
+      ),
+      lastActive: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_active'],
+      ),
+      syncPriority: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}sync_priority'],
+      )!,
     );
   }
 
@@ -1131,6 +1252,11 @@ class $CachedSessionsTable extends CachedSessions
 
 class CachedSession extends DataClass implements Insertable<CachedSession> {
   final String serverId;
+
+  /// The Hermes profile this chat belongs to (`default` for the launch
+  /// profile). The same stored id could in principle exist in two profiles, so
+  /// the profile is part of the key.
+  final String profile;
   final String sessionId;
   final String title;
   final String? workspace;
@@ -1147,8 +1273,23 @@ class CachedSession extends DataClass implements Insertable<CachedSession> {
   final bool hasFullHistory;
   final DateTime? syncedAt;
   final String rawJson;
+
+  /// Place in the server's list, so a saved list comes back in the order the
+  /// server gave it (the list is sorted server-side, not by any column here).
+  final int position;
+
+  /// How many rows the server said the chat had when it was last downloaded.
+  final int? syncedMessageCount;
+
+  /// The server's own `last_active` value, kept raw and compared for equality
+  /// to find chats that changed.
+  final String? lastActive;
+
+  /// Set when a push says this chat has news, so the sync reads it first.
+  final bool syncPriority;
   const CachedSession({
     required this.serverId,
+    required this.profile,
     required this.sessionId,
     required this.title,
     this.workspace,
@@ -1162,11 +1303,16 @@ class CachedSession extends DataClass implements Insertable<CachedSession> {
     required this.hasFullHistory,
     this.syncedAt,
     required this.rawJson,
+    required this.position,
+    this.syncedMessageCount,
+    this.lastActive,
+    required this.syncPriority,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['server_id'] = Variable<String>(serverId);
+    map['profile'] = Variable<String>(profile);
     map['session_id'] = Variable<String>(sessionId);
     map['title'] = Variable<String>(title);
     if (!nullToAbsent || workspace != null) {
@@ -1192,12 +1338,21 @@ class CachedSession extends DataClass implements Insertable<CachedSession> {
       map['synced_at'] = Variable<DateTime>(syncedAt);
     }
     map['raw_json'] = Variable<String>(rawJson);
+    map['position'] = Variable<int>(position);
+    if (!nullToAbsent || syncedMessageCount != null) {
+      map['synced_message_count'] = Variable<int>(syncedMessageCount);
+    }
+    if (!nullToAbsent || lastActive != null) {
+      map['last_active'] = Variable<String>(lastActive);
+    }
+    map['sync_priority'] = Variable<bool>(syncPriority);
     return map;
   }
 
   CachedSessionsCompanion toCompanion(bool nullToAbsent) {
     return CachedSessionsCompanion(
       serverId: Value(serverId),
+      profile: Value(profile),
       sessionId: Value(sessionId),
       title: Value(title),
       workspace: workspace == null && nullToAbsent
@@ -1223,6 +1378,14 @@ class CachedSession extends DataClass implements Insertable<CachedSession> {
           ? const Value.absent()
           : Value(syncedAt),
       rawJson: Value(rawJson),
+      position: Value(position),
+      syncedMessageCount: syncedMessageCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedMessageCount),
+      lastActive: lastActive == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastActive),
+      syncPriority: Value(syncPriority),
     );
   }
 
@@ -1233,6 +1396,7 @@ class CachedSession extends DataClass implements Insertable<CachedSession> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return CachedSession(
       serverId: serializer.fromJson<String>(json['serverId']),
+      profile: serializer.fromJson<String>(json['profile']),
       sessionId: serializer.fromJson<String>(json['sessionId']),
       title: serializer.fromJson<String>(json['title']),
       workspace: serializer.fromJson<String?>(json['workspace']),
@@ -1246,6 +1410,10 @@ class CachedSession extends DataClass implements Insertable<CachedSession> {
       hasFullHistory: serializer.fromJson<bool>(json['hasFullHistory']),
       syncedAt: serializer.fromJson<DateTime?>(json['syncedAt']),
       rawJson: serializer.fromJson<String>(json['rawJson']),
+      position: serializer.fromJson<int>(json['position']),
+      syncedMessageCount: serializer.fromJson<int?>(json['syncedMessageCount']),
+      lastActive: serializer.fromJson<String?>(json['lastActive']),
+      syncPriority: serializer.fromJson<bool>(json['syncPriority']),
     );
   }
   @override
@@ -1253,6 +1421,7 @@ class CachedSession extends DataClass implements Insertable<CachedSession> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'serverId': serializer.toJson<String>(serverId),
+      'profile': serializer.toJson<String>(profile),
       'sessionId': serializer.toJson<String>(sessionId),
       'title': serializer.toJson<String>(title),
       'workspace': serializer.toJson<String?>(workspace),
@@ -1266,11 +1435,16 @@ class CachedSession extends DataClass implements Insertable<CachedSession> {
       'hasFullHistory': serializer.toJson<bool>(hasFullHistory),
       'syncedAt': serializer.toJson<DateTime?>(syncedAt),
       'rawJson': serializer.toJson<String>(rawJson),
+      'position': serializer.toJson<int>(position),
+      'syncedMessageCount': serializer.toJson<int?>(syncedMessageCount),
+      'lastActive': serializer.toJson<String?>(lastActive),
+      'syncPriority': serializer.toJson<bool>(syncPriority),
     };
   }
 
   CachedSession copyWith({
     String? serverId,
+    String? profile,
     String? sessionId,
     String? title,
     Value<String?> workspace = const Value.absent(),
@@ -1284,8 +1458,13 @@ class CachedSession extends DataClass implements Insertable<CachedSession> {
     bool? hasFullHistory,
     Value<DateTime?> syncedAt = const Value.absent(),
     String? rawJson,
+    int? position,
+    Value<int?> syncedMessageCount = const Value.absent(),
+    Value<String?> lastActive = const Value.absent(),
+    bool? syncPriority,
   }) => CachedSession(
     serverId: serverId ?? this.serverId,
+    profile: profile ?? this.profile,
     sessionId: sessionId ?? this.sessionId,
     title: title ?? this.title,
     workspace: workspace.present ? workspace.value : this.workspace,
@@ -1299,10 +1478,17 @@ class CachedSession extends DataClass implements Insertable<CachedSession> {
     hasFullHistory: hasFullHistory ?? this.hasFullHistory,
     syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
     rawJson: rawJson ?? this.rawJson,
+    position: position ?? this.position,
+    syncedMessageCount: syncedMessageCount.present
+        ? syncedMessageCount.value
+        : this.syncedMessageCount,
+    lastActive: lastActive.present ? lastActive.value : this.lastActive,
+    syncPriority: syncPriority ?? this.syncPriority,
   );
   CachedSession copyWithCompanion(CachedSessionsCompanion data) {
     return CachedSession(
       serverId: data.serverId.present ? data.serverId.value : this.serverId,
+      profile: data.profile.present ? data.profile.value : this.profile,
       sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
       title: data.title.present ? data.title.value : this.title,
       workspace: data.workspace.present ? data.workspace.value : this.workspace,
@@ -1318,6 +1504,16 @@ class CachedSession extends DataClass implements Insertable<CachedSession> {
           : this.hasFullHistory,
       syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
       rawJson: data.rawJson.present ? data.rawJson.value : this.rawJson,
+      position: data.position.present ? data.position.value : this.position,
+      syncedMessageCount: data.syncedMessageCount.present
+          ? data.syncedMessageCount.value
+          : this.syncedMessageCount,
+      lastActive: data.lastActive.present
+          ? data.lastActive.value
+          : this.lastActive,
+      syncPriority: data.syncPriority.present
+          ? data.syncPriority.value
+          : this.syncPriority,
     );
   }
 
@@ -1325,6 +1521,7 @@ class CachedSession extends DataClass implements Insertable<CachedSession> {
   String toString() {
     return (StringBuffer('CachedSession(')
           ..write('serverId: $serverId, ')
+          ..write('profile: $profile, ')
           ..write('sessionId: $sessionId, ')
           ..write('title: $title, ')
           ..write('workspace: $workspace, ')
@@ -1337,7 +1534,11 @@ class CachedSession extends DataClass implements Insertable<CachedSession> {
           ..write('tagsJson: $tagsJson, ')
           ..write('hasFullHistory: $hasFullHistory, ')
           ..write('syncedAt: $syncedAt, ')
-          ..write('rawJson: $rawJson')
+          ..write('rawJson: $rawJson, ')
+          ..write('position: $position, ')
+          ..write('syncedMessageCount: $syncedMessageCount, ')
+          ..write('lastActive: $lastActive, ')
+          ..write('syncPriority: $syncPriority')
           ..write(')'))
         .toString();
   }
@@ -1345,6 +1546,7 @@ class CachedSession extends DataClass implements Insertable<CachedSession> {
   @override
   int get hashCode => Object.hash(
     serverId,
+    profile,
     sessionId,
     title,
     workspace,
@@ -1358,12 +1560,17 @@ class CachedSession extends DataClass implements Insertable<CachedSession> {
     hasFullHistory,
     syncedAt,
     rawJson,
+    position,
+    syncedMessageCount,
+    lastActive,
+    syncPriority,
   );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is CachedSession &&
           other.serverId == this.serverId &&
+          other.profile == this.profile &&
           other.sessionId == this.sessionId &&
           other.title == this.title &&
           other.workspace == this.workspace &&
@@ -1376,11 +1583,16 @@ class CachedSession extends DataClass implements Insertable<CachedSession> {
           other.tagsJson == this.tagsJson &&
           other.hasFullHistory == this.hasFullHistory &&
           other.syncedAt == this.syncedAt &&
-          other.rawJson == this.rawJson);
+          other.rawJson == this.rawJson &&
+          other.position == this.position &&
+          other.syncedMessageCount == this.syncedMessageCount &&
+          other.lastActive == this.lastActive &&
+          other.syncPriority == this.syncPriority);
 }
 
 class CachedSessionsCompanion extends UpdateCompanion<CachedSession> {
   final Value<String> serverId;
+  final Value<String> profile;
   final Value<String> sessionId;
   final Value<String> title;
   final Value<String?> workspace;
@@ -1394,9 +1606,14 @@ class CachedSessionsCompanion extends UpdateCompanion<CachedSession> {
   final Value<bool> hasFullHistory;
   final Value<DateTime?> syncedAt;
   final Value<String> rawJson;
+  final Value<int> position;
+  final Value<int?> syncedMessageCount;
+  final Value<String?> lastActive;
+  final Value<bool> syncPriority;
   final Value<int> rowid;
   const CachedSessionsCompanion({
     this.serverId = const Value.absent(),
+    this.profile = const Value.absent(),
     this.sessionId = const Value.absent(),
     this.title = const Value.absent(),
     this.workspace = const Value.absent(),
@@ -1410,10 +1627,15 @@ class CachedSessionsCompanion extends UpdateCompanion<CachedSession> {
     this.hasFullHistory = const Value.absent(),
     this.syncedAt = const Value.absent(),
     this.rawJson = const Value.absent(),
+    this.position = const Value.absent(),
+    this.syncedMessageCount = const Value.absent(),
+    this.lastActive = const Value.absent(),
+    this.syncPriority = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CachedSessionsCompanion.insert({
     required String serverId,
+    this.profile = const Value.absent(),
     required String sessionId,
     this.title = const Value.absent(),
     this.workspace = const Value.absent(),
@@ -1427,11 +1649,16 @@ class CachedSessionsCompanion extends UpdateCompanion<CachedSession> {
     this.hasFullHistory = const Value.absent(),
     this.syncedAt = const Value.absent(),
     this.rawJson = const Value.absent(),
+    this.position = const Value.absent(),
+    this.syncedMessageCount = const Value.absent(),
+    this.lastActive = const Value.absent(),
+    this.syncPriority = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : serverId = Value(serverId),
        sessionId = Value(sessionId);
   static Insertable<CachedSession> custom({
     Expression<String>? serverId,
+    Expression<String>? profile,
     Expression<String>? sessionId,
     Expression<String>? title,
     Expression<String>? workspace,
@@ -1445,10 +1672,15 @@ class CachedSessionsCompanion extends UpdateCompanion<CachedSession> {
     Expression<bool>? hasFullHistory,
     Expression<DateTime>? syncedAt,
     Expression<String>? rawJson,
+    Expression<int>? position,
+    Expression<int>? syncedMessageCount,
+    Expression<String>? lastActive,
+    Expression<bool>? syncPriority,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (serverId != null) 'server_id': serverId,
+      if (profile != null) 'profile': profile,
       if (sessionId != null) 'session_id': sessionId,
       if (title != null) 'title': title,
       if (workspace != null) 'workspace': workspace,
@@ -1462,12 +1694,18 @@ class CachedSessionsCompanion extends UpdateCompanion<CachedSession> {
       if (hasFullHistory != null) 'has_full_history': hasFullHistory,
       if (syncedAt != null) 'synced_at': syncedAt,
       if (rawJson != null) 'raw_json': rawJson,
+      if (position != null) 'position': position,
+      if (syncedMessageCount != null)
+        'synced_message_count': syncedMessageCount,
+      if (lastActive != null) 'last_active': lastActive,
+      if (syncPriority != null) 'sync_priority': syncPriority,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
   CachedSessionsCompanion copyWith({
     Value<String>? serverId,
+    Value<String>? profile,
     Value<String>? sessionId,
     Value<String>? title,
     Value<String?>? workspace,
@@ -1481,10 +1719,15 @@ class CachedSessionsCompanion extends UpdateCompanion<CachedSession> {
     Value<bool>? hasFullHistory,
     Value<DateTime?>? syncedAt,
     Value<String>? rawJson,
+    Value<int>? position,
+    Value<int?>? syncedMessageCount,
+    Value<String?>? lastActive,
+    Value<bool>? syncPriority,
     Value<int>? rowid,
   }) {
     return CachedSessionsCompanion(
       serverId: serverId ?? this.serverId,
+      profile: profile ?? this.profile,
       sessionId: sessionId ?? this.sessionId,
       title: title ?? this.title,
       workspace: workspace ?? this.workspace,
@@ -1498,6 +1741,10 @@ class CachedSessionsCompanion extends UpdateCompanion<CachedSession> {
       hasFullHistory: hasFullHistory ?? this.hasFullHistory,
       syncedAt: syncedAt ?? this.syncedAt,
       rawJson: rawJson ?? this.rawJson,
+      position: position ?? this.position,
+      syncedMessageCount: syncedMessageCount ?? this.syncedMessageCount,
+      lastActive: lastActive ?? this.lastActive,
+      syncPriority: syncPriority ?? this.syncPriority,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1507,6 +1754,9 @@ class CachedSessionsCompanion extends UpdateCompanion<CachedSession> {
     final map = <String, Expression>{};
     if (serverId.present) {
       map['server_id'] = Variable<String>(serverId.value);
+    }
+    if (profile.present) {
+      map['profile'] = Variable<String>(profile.value);
     }
     if (sessionId.present) {
       map['session_id'] = Variable<String>(sessionId.value);
@@ -1547,6 +1797,18 @@ class CachedSessionsCompanion extends UpdateCompanion<CachedSession> {
     if (rawJson.present) {
       map['raw_json'] = Variable<String>(rawJson.value);
     }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (syncedMessageCount.present) {
+      map['synced_message_count'] = Variable<int>(syncedMessageCount.value);
+    }
+    if (lastActive.present) {
+      map['last_active'] = Variable<String>(lastActive.value);
+    }
+    if (syncPriority.present) {
+      map['sync_priority'] = Variable<bool>(syncPriority.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1557,6 +1819,7 @@ class CachedSessionsCompanion extends UpdateCompanion<CachedSession> {
   String toString() {
     return (StringBuffer('CachedSessionsCompanion(')
           ..write('serverId: $serverId, ')
+          ..write('profile: $profile, ')
           ..write('sessionId: $sessionId, ')
           ..write('title: $title, ')
           ..write('workspace: $workspace, ')
@@ -1570,6 +1833,10 @@ class CachedSessionsCompanion extends UpdateCompanion<CachedSession> {
           ..write('hasFullHistory: $hasFullHistory, ')
           ..write('syncedAt: $syncedAt, ')
           ..write('rawJson: $rawJson, ')
+          ..write('position: $position, ')
+          ..write('syncedMessageCount: $syncedMessageCount, ')
+          ..write('lastActive: $lastActive, ')
+          ..write('syncPriority: $syncPriority, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1592,6 +1859,18 @@ class $CachedMessagesTable extends CachedMessages
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
+  );
+  static const VerificationMeta _profileMeta = const VerificationMeta(
+    'profile',
+  );
+  @override
+  late final GeneratedColumn<String> profile = GeneratedColumn<String>(
+    'profile',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('default'),
   );
   static const VerificationMeta _sessionIdMeta = const VerificationMeta(
     'sessionId',
@@ -1697,6 +1976,7 @@ class $CachedMessagesTable extends CachedMessages
   @override
   List<GeneratedColumn> get $columns => [
     serverId,
+    profile,
     sessionId,
     ordinal,
     role,
@@ -1726,6 +2006,12 @@ class $CachedMessagesTable extends CachedMessages
       );
     } else if (isInserting) {
       context.missing(_serverIdMeta);
+    }
+    if (data.containsKey('profile')) {
+      context.handle(
+        _profileMeta,
+        profile.isAcceptableOrUnknown(data['profile']!, _profileMeta),
+      );
     }
     if (data.containsKey('session_id')) {
       context.handle(
@@ -1797,7 +2083,12 @@ class $CachedMessagesTable extends CachedMessages
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {serverId, sessionId, ordinal};
+  Set<GeneratedColumn> get $primaryKey => {
+    serverId,
+    profile,
+    sessionId,
+    ordinal,
+  };
   @override
   CachedMessage map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
@@ -1805,6 +2096,10 @@ class $CachedMessagesTable extends CachedMessages
       serverId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}server_id'],
+      )!,
+      profile: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile'],
       )!,
       sessionId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -1853,6 +2148,7 @@ class $CachedMessagesTable extends CachedMessages
 
 class CachedMessage extends DataClass implements Insertable<CachedMessage> {
   final String serverId;
+  final String profile;
   final String sessionId;
   final int ordinal;
   final String role;
@@ -1864,6 +2160,7 @@ class CachedMessage extends DataClass implements Insertable<CachedMessage> {
   final String rawJson;
   const CachedMessage({
     required this.serverId,
+    required this.profile,
     required this.sessionId,
     required this.ordinal,
     required this.role,
@@ -1878,6 +2175,7 @@ class CachedMessage extends DataClass implements Insertable<CachedMessage> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['server_id'] = Variable<String>(serverId);
+    map['profile'] = Variable<String>(profile);
     map['session_id'] = Variable<String>(sessionId);
     map['ordinal'] = Variable<int>(ordinal);
     map['role'] = Variable<String>(role);
@@ -1897,6 +2195,7 @@ class CachedMessage extends DataClass implements Insertable<CachedMessage> {
   CachedMessagesCompanion toCompanion(bool nullToAbsent) {
     return CachedMessagesCompanion(
       serverId: Value(serverId),
+      profile: Value(profile),
       sessionId: Value(sessionId),
       ordinal: Value(ordinal),
       role: Value(role),
@@ -1920,6 +2219,7 @@ class CachedMessage extends DataClass implements Insertable<CachedMessage> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return CachedMessage(
       serverId: serializer.fromJson<String>(json['serverId']),
+      profile: serializer.fromJson<String>(json['profile']),
       sessionId: serializer.fromJson<String>(json['sessionId']),
       ordinal: serializer.fromJson<int>(json['ordinal']),
       role: serializer.fromJson<String>(json['role']),
@@ -1936,6 +2236,7 @@ class CachedMessage extends DataClass implements Insertable<CachedMessage> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'serverId': serializer.toJson<String>(serverId),
+      'profile': serializer.toJson<String>(profile),
       'sessionId': serializer.toJson<String>(sessionId),
       'ordinal': serializer.toJson<int>(ordinal),
       'role': serializer.toJson<String>(role),
@@ -1950,6 +2251,7 @@ class CachedMessage extends DataClass implements Insertable<CachedMessage> {
 
   CachedMessage copyWith({
     String? serverId,
+    String? profile,
     String? sessionId,
     int? ordinal,
     String? role,
@@ -1961,6 +2263,7 @@ class CachedMessage extends DataClass implements Insertable<CachedMessage> {
     String? rawJson,
   }) => CachedMessage(
     serverId: serverId ?? this.serverId,
+    profile: profile ?? this.profile,
     sessionId: sessionId ?? this.sessionId,
     ordinal: ordinal ?? this.ordinal,
     role: role ?? this.role,
@@ -1974,6 +2277,7 @@ class CachedMessage extends DataClass implements Insertable<CachedMessage> {
   CachedMessage copyWithCompanion(CachedMessagesCompanion data) {
     return CachedMessage(
       serverId: data.serverId.present ? data.serverId.value : this.serverId,
+      profile: data.profile.present ? data.profile.value : this.profile,
       sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
       ordinal: data.ordinal.present ? data.ordinal.value : this.ordinal,
       role: data.role.present ? data.role.value : this.role,
@@ -1994,6 +2298,7 @@ class CachedMessage extends DataClass implements Insertable<CachedMessage> {
   String toString() {
     return (StringBuffer('CachedMessage(')
           ..write('serverId: $serverId, ')
+          ..write('profile: $profile, ')
           ..write('sessionId: $sessionId, ')
           ..write('ordinal: $ordinal, ')
           ..write('role: $role, ')
@@ -2010,6 +2315,7 @@ class CachedMessage extends DataClass implements Insertable<CachedMessage> {
   @override
   int get hashCode => Object.hash(
     serverId,
+    profile,
     sessionId,
     ordinal,
     role,
@@ -2025,6 +2331,7 @@ class CachedMessage extends DataClass implements Insertable<CachedMessage> {
       identical(this, other) ||
       (other is CachedMessage &&
           other.serverId == this.serverId &&
+          other.profile == this.profile &&
           other.sessionId == this.sessionId &&
           other.ordinal == this.ordinal &&
           other.role == this.role &&
@@ -2038,6 +2345,7 @@ class CachedMessage extends DataClass implements Insertable<CachedMessage> {
 
 class CachedMessagesCompanion extends UpdateCompanion<CachedMessage> {
   final Value<String> serverId;
+  final Value<String> profile;
   final Value<String> sessionId;
   final Value<int> ordinal;
   final Value<String> role;
@@ -2050,6 +2358,7 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessage> {
   final Value<int> rowid;
   const CachedMessagesCompanion({
     this.serverId = const Value.absent(),
+    this.profile = const Value.absent(),
     this.sessionId = const Value.absent(),
     this.ordinal = const Value.absent(),
     this.role = const Value.absent(),
@@ -2063,6 +2372,7 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessage> {
   });
   CachedMessagesCompanion.insert({
     required String serverId,
+    this.profile = const Value.absent(),
     required String sessionId,
     required int ordinal,
     required String role,
@@ -2079,6 +2389,7 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessage> {
        role = Value(role);
   static Insertable<CachedMessage> custom({
     Expression<String>? serverId,
+    Expression<String>? profile,
     Expression<String>? sessionId,
     Expression<int>? ordinal,
     Expression<String>? role,
@@ -2092,6 +2403,7 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessage> {
   }) {
     return RawValuesInsertable({
       if (serverId != null) 'server_id': serverId,
+      if (profile != null) 'profile': profile,
       if (sessionId != null) 'session_id': sessionId,
       if (ordinal != null) 'ordinal': ordinal,
       if (role != null) 'role': role,
@@ -2107,6 +2419,7 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessage> {
 
   CachedMessagesCompanion copyWith({
     Value<String>? serverId,
+    Value<String>? profile,
     Value<String>? sessionId,
     Value<int>? ordinal,
     Value<String>? role,
@@ -2120,6 +2433,7 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessage> {
   }) {
     return CachedMessagesCompanion(
       serverId: serverId ?? this.serverId,
+      profile: profile ?? this.profile,
       sessionId: sessionId ?? this.sessionId,
       ordinal: ordinal ?? this.ordinal,
       role: role ?? this.role,
@@ -2138,6 +2452,9 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessage> {
     final map = <String, Expression>{};
     if (serverId.present) {
       map['server_id'] = Variable<String>(serverId.value);
+    }
+    if (profile.present) {
+      map['profile'] = Variable<String>(profile.value);
     }
     if (sessionId.present) {
       map['session_id'] = Variable<String>(sessionId.value);
@@ -2176,6 +2493,7 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessage> {
   String toString() {
     return (StringBuffer('CachedMessagesCompanion(')
           ..write('serverId: $serverId, ')
+          ..write('profile: $profile, ')
           ..write('sessionId: $sessionId, ')
           ..write('ordinal: $ordinal, ')
           ..write('role: $role, ')
@@ -2219,6 +2537,18 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxData> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
+  );
+  static const VerificationMeta _profileMeta = const VerificationMeta(
+    'profile',
+  );
+  @override
+  late final GeneratedColumn<String> profile = GeneratedColumn<String>(
+    'profile',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('default'),
   );
   static const VerificationMeta _sessionIdMeta = const VerificationMeta(
     'sessionId',
@@ -2312,6 +2642,7 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxData> {
   List<GeneratedColumn> get $columns => [
     id,
     serverId,
+    profile,
     sessionId,
     kind,
     payloadJson,
@@ -2343,6 +2674,12 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxData> {
       );
     } else if (isInserting) {
       context.missing(_serverIdMeta);
+    }
+    if (data.containsKey('profile')) {
+      context.handle(
+        _profileMeta,
+        profile.isAcceptableOrUnknown(data['profile']!, _profileMeta),
+      );
     }
     if (data.containsKey('session_id')) {
       context.handle(
@@ -2415,6 +2752,10 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxData> {
         DriftSqlType.string,
         data['${effectivePrefix}server_id'],
       )!,
+      profile: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile'],
+      )!,
       sessionId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}session_id'],
@@ -2464,6 +2805,7 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxData> {
 class OutboxData extends DataClass implements Insertable<OutboxData> {
   final int id;
   final String serverId;
+  final String profile;
   final String? sessionId;
   final OutboxKind kind;
 
@@ -2483,6 +2825,7 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
   const OutboxData({
     required this.id,
     required this.serverId,
+    required this.profile,
     this.sessionId,
     required this.kind,
     required this.payloadJson,
@@ -2497,6 +2840,7 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['server_id'] = Variable<String>(serverId);
+    map['profile'] = Variable<String>(profile);
     if (!nullToAbsent || sessionId != null) {
       map['session_id'] = Variable<String>(sessionId);
     }
@@ -2520,6 +2864,7 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
     return OutboxCompanion(
       id: Value(id),
       serverId: Value(serverId),
+      profile: Value(profile),
       sessionId: sessionId == null && nullToAbsent
           ? const Value.absent()
           : Value(sessionId),
@@ -2545,6 +2890,7 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
     return OutboxData(
       id: serializer.fromJson<int>(json['id']),
       serverId: serializer.fromJson<String>(json['serverId']),
+      profile: serializer.fromJson<String>(json['profile']),
       sessionId: serializer.fromJson<String?>(json['sessionId']),
       kind: $OutboxTable.$converterkind.fromJson(
         serializer.fromJson<String>(json['kind']),
@@ -2563,6 +2909,7 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'serverId': serializer.toJson<String>(serverId),
+      'profile': serializer.toJson<String>(profile),
       'sessionId': serializer.toJson<String?>(sessionId),
       'kind': serializer.toJson<String>(
         $OutboxTable.$converterkind.toJson(kind),
@@ -2579,6 +2926,7 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
   OutboxData copyWith({
     int? id,
     String? serverId,
+    String? profile,
     Value<String?> sessionId = const Value.absent(),
     OutboxKind? kind,
     String? payloadJson,
@@ -2590,6 +2938,7 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
   }) => OutboxData(
     id: id ?? this.id,
     serverId: serverId ?? this.serverId,
+    profile: profile ?? this.profile,
     sessionId: sessionId.present ? sessionId.value : this.sessionId,
     kind: kind ?? this.kind,
     payloadJson: payloadJson ?? this.payloadJson,
@@ -2605,6 +2954,7 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
     return OutboxData(
       id: data.id.present ? data.id.value : this.id,
       serverId: data.serverId.present ? data.serverId.value : this.serverId,
+      profile: data.profile.present ? data.profile.value : this.profile,
       sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
       kind: data.kind.present ? data.kind.value : this.kind,
       payloadJson: data.payloadJson.present
@@ -2625,6 +2975,7 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
     return (StringBuffer('OutboxData(')
           ..write('id: $id, ')
           ..write('serverId: $serverId, ')
+          ..write('profile: $profile, ')
           ..write('sessionId: $sessionId, ')
           ..write('kind: $kind, ')
           ..write('payloadJson: $payloadJson, ')
@@ -2641,6 +2992,7 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
   int get hashCode => Object.hash(
     id,
     serverId,
+    profile,
     sessionId,
     kind,
     payloadJson,
@@ -2656,6 +3008,7 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
       (other is OutboxData &&
           other.id == this.id &&
           other.serverId == this.serverId &&
+          other.profile == this.profile &&
           other.sessionId == this.sessionId &&
           other.kind == this.kind &&
           other.payloadJson == this.payloadJson &&
@@ -2669,6 +3022,7 @@ class OutboxData extends DataClass implements Insertable<OutboxData> {
 class OutboxCompanion extends UpdateCompanion<OutboxData> {
   final Value<int> id;
   final Value<String> serverId;
+  final Value<String> profile;
   final Value<String?> sessionId;
   final Value<OutboxKind> kind;
   final Value<String> payloadJson;
@@ -2680,6 +3034,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxData> {
   const OutboxCompanion({
     this.id = const Value.absent(),
     this.serverId = const Value.absent(),
+    this.profile = const Value.absent(),
     this.sessionId = const Value.absent(),
     this.kind = const Value.absent(),
     this.payloadJson = const Value.absent(),
@@ -2692,6 +3047,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxData> {
   OutboxCompanion.insert({
     this.id = const Value.absent(),
     required String serverId,
+    this.profile = const Value.absent(),
     this.sessionId = const Value.absent(),
     required OutboxKind kind,
     required String payloadJson,
@@ -2708,6 +3064,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxData> {
   static Insertable<OutboxData> custom({
     Expression<int>? id,
     Expression<String>? serverId,
+    Expression<String>? profile,
     Expression<String>? sessionId,
     Expression<String>? kind,
     Expression<String>? payloadJson,
@@ -2720,6 +3077,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxData> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (serverId != null) 'server_id': serverId,
+      if (profile != null) 'profile': profile,
       if (sessionId != null) 'session_id': sessionId,
       if (kind != null) 'kind': kind,
       if (payloadJson != null) 'payload_json': payloadJson,
@@ -2734,6 +3092,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxData> {
   OutboxCompanion copyWith({
     Value<int>? id,
     Value<String>? serverId,
+    Value<String>? profile,
     Value<String?>? sessionId,
     Value<OutboxKind>? kind,
     Value<String>? payloadJson,
@@ -2746,6 +3105,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxData> {
     return OutboxCompanion(
       id: id ?? this.id,
       serverId: serverId ?? this.serverId,
+      profile: profile ?? this.profile,
       sessionId: sessionId ?? this.sessionId,
       kind: kind ?? this.kind,
       payloadJson: payloadJson ?? this.payloadJson,
@@ -2765,6 +3125,9 @@ class OutboxCompanion extends UpdateCompanion<OutboxData> {
     }
     if (serverId.present) {
       map['server_id'] = Variable<String>(serverId.value);
+    }
+    if (profile.present) {
+      map['profile'] = Variable<String>(profile.value);
     }
     if (sessionId.present) {
       map['session_id'] = Variable<String>(sessionId.value);
@@ -2800,6 +3163,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxData> {
     return (StringBuffer('OutboxCompanion(')
           ..write('id: $id, ')
           ..write('serverId: $serverId, ')
+          ..write('profile: $profile, ')
           ..write('sessionId: $sessionId, ')
           ..write('kind: $kind, ')
           ..write('payloadJson: $payloadJson, ')
@@ -3209,6 +3573,18 @@ class $CachedDocumentsTable extends CachedDocuments
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _profileMeta = const VerificationMeta(
+    'profile',
+  );
+  @override
+  late final GeneratedColumn<String> profile = GeneratedColumn<String>(
+    'profile',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('default'),
+  );
   static const VerificationMeta _keyMeta = const VerificationMeta('key');
   @override
   late final GeneratedColumn<String> key = GeneratedColumn<String>(
@@ -3241,7 +3617,13 @@ class $CachedDocumentsTable extends CachedDocuments
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [serverId, key, bodyJson, fetchedAt];
+  List<GeneratedColumn> get $columns => [
+    serverId,
+    profile,
+    key,
+    bodyJson,
+    fetchedAt,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -3261,6 +3643,12 @@ class $CachedDocumentsTable extends CachedDocuments
       );
     } else if (isInserting) {
       context.missing(_serverIdMeta);
+    }
+    if (data.containsKey('profile')) {
+      context.handle(
+        _profileMeta,
+        profile.isAcceptableOrUnknown(data['profile']!, _profileMeta),
+      );
     }
     if (data.containsKey('key')) {
       context.handle(
@@ -3290,7 +3678,7 @@ class $CachedDocumentsTable extends CachedDocuments
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {serverId, key};
+  Set<GeneratedColumn> get $primaryKey => {serverId, profile, key};
   @override
   CachedDocument map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
@@ -3298,6 +3686,10 @@ class $CachedDocumentsTable extends CachedDocuments
       serverId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}server_id'],
+      )!,
+      profile: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile'],
       )!,
       key: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -3323,12 +3715,17 @@ class $CachedDocumentsTable extends CachedDocuments
 class CachedDocument extends DataClass implements Insertable<CachedDocument> {
   final String serverId;
 
+  /// Profile scoping already lives inside [key] (see `ReadCache`), so this is
+  /// `default` for every row today; it is part of the key for future use.
+  final String profile;
+
   /// The API path this came from, which is a natural unique key.
   final String key;
   final String bodyJson;
   final DateTime fetchedAt;
   const CachedDocument({
     required this.serverId,
+    required this.profile,
     required this.key,
     required this.bodyJson,
     required this.fetchedAt,
@@ -3337,6 +3734,7 @@ class CachedDocument extends DataClass implements Insertable<CachedDocument> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['server_id'] = Variable<String>(serverId);
+    map['profile'] = Variable<String>(profile);
     map['key'] = Variable<String>(key);
     map['body_json'] = Variable<String>(bodyJson);
     map['fetched_at'] = Variable<DateTime>(fetchedAt);
@@ -3346,6 +3744,7 @@ class CachedDocument extends DataClass implements Insertable<CachedDocument> {
   CachedDocumentsCompanion toCompanion(bool nullToAbsent) {
     return CachedDocumentsCompanion(
       serverId: Value(serverId),
+      profile: Value(profile),
       key: Value(key),
       bodyJson: Value(bodyJson),
       fetchedAt: Value(fetchedAt),
@@ -3359,6 +3758,7 @@ class CachedDocument extends DataClass implements Insertable<CachedDocument> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return CachedDocument(
       serverId: serializer.fromJson<String>(json['serverId']),
+      profile: serializer.fromJson<String>(json['profile']),
       key: serializer.fromJson<String>(json['key']),
       bodyJson: serializer.fromJson<String>(json['bodyJson']),
       fetchedAt: serializer.fromJson<DateTime>(json['fetchedAt']),
@@ -3369,6 +3769,7 @@ class CachedDocument extends DataClass implements Insertable<CachedDocument> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'serverId': serializer.toJson<String>(serverId),
+      'profile': serializer.toJson<String>(profile),
       'key': serializer.toJson<String>(key),
       'bodyJson': serializer.toJson<String>(bodyJson),
       'fetchedAt': serializer.toJson<DateTime>(fetchedAt),
@@ -3377,11 +3778,13 @@ class CachedDocument extends DataClass implements Insertable<CachedDocument> {
 
   CachedDocument copyWith({
     String? serverId,
+    String? profile,
     String? key,
     String? bodyJson,
     DateTime? fetchedAt,
   }) => CachedDocument(
     serverId: serverId ?? this.serverId,
+    profile: profile ?? this.profile,
     key: key ?? this.key,
     bodyJson: bodyJson ?? this.bodyJson,
     fetchedAt: fetchedAt ?? this.fetchedAt,
@@ -3389,6 +3792,7 @@ class CachedDocument extends DataClass implements Insertable<CachedDocument> {
   CachedDocument copyWithCompanion(CachedDocumentsCompanion data) {
     return CachedDocument(
       serverId: data.serverId.present ? data.serverId.value : this.serverId,
+      profile: data.profile.present ? data.profile.value : this.profile,
       key: data.key.present ? data.key.value : this.key,
       bodyJson: data.bodyJson.present ? data.bodyJson.value : this.bodyJson,
       fetchedAt: data.fetchedAt.present ? data.fetchedAt.value : this.fetchedAt,
@@ -3399,6 +3803,7 @@ class CachedDocument extends DataClass implements Insertable<CachedDocument> {
   String toString() {
     return (StringBuffer('CachedDocument(')
           ..write('serverId: $serverId, ')
+          ..write('profile: $profile, ')
           ..write('key: $key, ')
           ..write('bodyJson: $bodyJson, ')
           ..write('fetchedAt: $fetchedAt')
@@ -3407,12 +3812,13 @@ class CachedDocument extends DataClass implements Insertable<CachedDocument> {
   }
 
   @override
-  int get hashCode => Object.hash(serverId, key, bodyJson, fetchedAt);
+  int get hashCode => Object.hash(serverId, profile, key, bodyJson, fetchedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is CachedDocument &&
           other.serverId == this.serverId &&
+          other.profile == this.profile &&
           other.key == this.key &&
           other.bodyJson == this.bodyJson &&
           other.fetchedAt == this.fetchedAt);
@@ -3420,12 +3826,14 @@ class CachedDocument extends DataClass implements Insertable<CachedDocument> {
 
 class CachedDocumentsCompanion extends UpdateCompanion<CachedDocument> {
   final Value<String> serverId;
+  final Value<String> profile;
   final Value<String> key;
   final Value<String> bodyJson;
   final Value<DateTime> fetchedAt;
   final Value<int> rowid;
   const CachedDocumentsCompanion({
     this.serverId = const Value.absent(),
+    this.profile = const Value.absent(),
     this.key = const Value.absent(),
     this.bodyJson = const Value.absent(),
     this.fetchedAt = const Value.absent(),
@@ -3433,6 +3841,7 @@ class CachedDocumentsCompanion extends UpdateCompanion<CachedDocument> {
   });
   CachedDocumentsCompanion.insert({
     required String serverId,
+    this.profile = const Value.absent(),
     required String key,
     required String bodyJson,
     required DateTime fetchedAt,
@@ -3443,6 +3852,7 @@ class CachedDocumentsCompanion extends UpdateCompanion<CachedDocument> {
        fetchedAt = Value(fetchedAt);
   static Insertable<CachedDocument> custom({
     Expression<String>? serverId,
+    Expression<String>? profile,
     Expression<String>? key,
     Expression<String>? bodyJson,
     Expression<DateTime>? fetchedAt,
@@ -3450,6 +3860,7 @@ class CachedDocumentsCompanion extends UpdateCompanion<CachedDocument> {
   }) {
     return RawValuesInsertable({
       if (serverId != null) 'server_id': serverId,
+      if (profile != null) 'profile': profile,
       if (key != null) 'key': key,
       if (bodyJson != null) 'body_json': bodyJson,
       if (fetchedAt != null) 'fetched_at': fetchedAt,
@@ -3459,6 +3870,7 @@ class CachedDocumentsCompanion extends UpdateCompanion<CachedDocument> {
 
   CachedDocumentsCompanion copyWith({
     Value<String>? serverId,
+    Value<String>? profile,
     Value<String>? key,
     Value<String>? bodyJson,
     Value<DateTime>? fetchedAt,
@@ -3466,6 +3878,7 @@ class CachedDocumentsCompanion extends UpdateCompanion<CachedDocument> {
   }) {
     return CachedDocumentsCompanion(
       serverId: serverId ?? this.serverId,
+      profile: profile ?? this.profile,
       key: key ?? this.key,
       bodyJson: bodyJson ?? this.bodyJson,
       fetchedAt: fetchedAt ?? this.fetchedAt,
@@ -3478,6 +3891,9 @@ class CachedDocumentsCompanion extends UpdateCompanion<CachedDocument> {
     final map = <String, Expression>{};
     if (serverId.present) {
       map['server_id'] = Variable<String>(serverId.value);
+    }
+    if (profile.present) {
+      map['profile'] = Variable<String>(profile.value);
     }
     if (key.present) {
       map['key'] = Variable<String>(key.value);
@@ -3498,6 +3914,7 @@ class CachedDocumentsCompanion extends UpdateCompanion<CachedDocument> {
   String toString() {
     return (StringBuffer('CachedDocumentsCompanion(')
           ..write('serverId: $serverId, ')
+          ..write('profile: $profile, ')
           ..write('key: $key, ')
           ..write('bodyJson: $bodyJson, ')
           ..write('fetchedAt: $fetchedAt, ')
@@ -3768,6 +4185,937 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
   }
 }
 
+class $OfflineMarkersTable extends OfflineMarkers
+    with TableInfo<$OfflineMarkersTable, OfflineMarker> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OfflineMarkersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _serverIdMeta = const VerificationMeta(
+    'serverId',
+  );
+  @override
+  late final GeneratedColumn<String> serverId = GeneratedColumn<String>(
+    'server_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _profileMeta = const VerificationMeta(
+    'profile',
+  );
+  @override
+  late final GeneratedColumn<String> profile = GeneratedColumn<String>(
+    'profile',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('default'),
+  );
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<DateTime> at = GeneratedColumn<DateTime>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _rowsBeforeTurnMeta = const VerificationMeta(
+    'rowsBeforeTurn',
+  );
+  @override
+  late final GeneratedColumn<int> rowsBeforeTurn = GeneratedColumn<int>(
+    'rows_before_turn',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _promptMeta = const VerificationMeta('prompt');
+  @override
+  late final GeneratedColumn<String> prompt = GeneratedColumn<String>(
+    'prompt',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    serverId,
+    profile,
+    sessionId,
+    id,
+    at,
+    rowsBeforeTurn,
+    prompt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'offline_markers';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OfflineMarker> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('server_id')) {
+      context.handle(
+        _serverIdMeta,
+        serverId.isAcceptableOrUnknown(data['server_id']!, _serverIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_serverIdMeta);
+    }
+    if (data.containsKey('profile')) {
+      context.handle(
+        _profileMeta,
+        profile.isAcceptableOrUnknown(data['profile']!, _profileMeta),
+      );
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    if (data.containsKey('rows_before_turn')) {
+      context.handle(
+        _rowsBeforeTurnMeta,
+        rowsBeforeTurn.isAcceptableOrUnknown(
+          data['rows_before_turn']!,
+          _rowsBeforeTurnMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_rowsBeforeTurnMeta);
+    }
+    if (data.containsKey('prompt')) {
+      context.handle(
+        _promptMeta,
+        prompt.isAcceptableOrUnknown(data['prompt']!, _promptMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {serverId, id};
+  @override
+  OfflineMarker map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OfflineMarker(
+      serverId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}server_id'],
+      )!,
+      profile: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile'],
+      )!,
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      at: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}at'],
+      )!,
+      rowsBeforeTurn: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}rows_before_turn'],
+      )!,
+      prompt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}prompt'],
+      ),
+    );
+  }
+
+  @override
+  $OfflineMarkersTable createAlias(String alias) {
+    return $OfflineMarkersTable(attachedDatabase, alias);
+  }
+}
+
+class OfflineMarker extends DataClass implements Insertable<OfflineMarker> {
+  final String serverId;
+  final String profile;
+  final String sessionId;
+  final String id;
+  final DateTime at;
+
+  /// How many saved rows the chat had when the stopped turn began; the marker
+  /// is placed relative to that, never by time.
+  final int rowsBeforeTurn;
+
+  /// The prompt of the stopped turn, used to find it among the saved rows.
+  final String? prompt;
+  const OfflineMarker({
+    required this.serverId,
+    required this.profile,
+    required this.sessionId,
+    required this.id,
+    required this.at,
+    required this.rowsBeforeTurn,
+    this.prompt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['server_id'] = Variable<String>(serverId);
+    map['profile'] = Variable<String>(profile);
+    map['session_id'] = Variable<String>(sessionId);
+    map['id'] = Variable<String>(id);
+    map['at'] = Variable<DateTime>(at);
+    map['rows_before_turn'] = Variable<int>(rowsBeforeTurn);
+    if (!nullToAbsent || prompt != null) {
+      map['prompt'] = Variable<String>(prompt);
+    }
+    return map;
+  }
+
+  OfflineMarkersCompanion toCompanion(bool nullToAbsent) {
+    return OfflineMarkersCompanion(
+      serverId: Value(serverId),
+      profile: Value(profile),
+      sessionId: Value(sessionId),
+      id: Value(id),
+      at: Value(at),
+      rowsBeforeTurn: Value(rowsBeforeTurn),
+      prompt: prompt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(prompt),
+    );
+  }
+
+  factory OfflineMarker.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OfflineMarker(
+      serverId: serializer.fromJson<String>(json['serverId']),
+      profile: serializer.fromJson<String>(json['profile']),
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      id: serializer.fromJson<String>(json['id']),
+      at: serializer.fromJson<DateTime>(json['at']),
+      rowsBeforeTurn: serializer.fromJson<int>(json['rowsBeforeTurn']),
+      prompt: serializer.fromJson<String?>(json['prompt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'serverId': serializer.toJson<String>(serverId),
+      'profile': serializer.toJson<String>(profile),
+      'sessionId': serializer.toJson<String>(sessionId),
+      'id': serializer.toJson<String>(id),
+      'at': serializer.toJson<DateTime>(at),
+      'rowsBeforeTurn': serializer.toJson<int>(rowsBeforeTurn),
+      'prompt': serializer.toJson<String?>(prompt),
+    };
+  }
+
+  OfflineMarker copyWith({
+    String? serverId,
+    String? profile,
+    String? sessionId,
+    String? id,
+    DateTime? at,
+    int? rowsBeforeTurn,
+    Value<String?> prompt = const Value.absent(),
+  }) => OfflineMarker(
+    serverId: serverId ?? this.serverId,
+    profile: profile ?? this.profile,
+    sessionId: sessionId ?? this.sessionId,
+    id: id ?? this.id,
+    at: at ?? this.at,
+    rowsBeforeTurn: rowsBeforeTurn ?? this.rowsBeforeTurn,
+    prompt: prompt.present ? prompt.value : this.prompt,
+  );
+  OfflineMarker copyWithCompanion(OfflineMarkersCompanion data) {
+    return OfflineMarker(
+      serverId: data.serverId.present ? data.serverId.value : this.serverId,
+      profile: data.profile.present ? data.profile.value : this.profile,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      id: data.id.present ? data.id.value : this.id,
+      at: data.at.present ? data.at.value : this.at,
+      rowsBeforeTurn: data.rowsBeforeTurn.present
+          ? data.rowsBeforeTurn.value
+          : this.rowsBeforeTurn,
+      prompt: data.prompt.present ? data.prompt.value : this.prompt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OfflineMarker(')
+          ..write('serverId: $serverId, ')
+          ..write('profile: $profile, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('id: $id, ')
+          ..write('at: $at, ')
+          ..write('rowsBeforeTurn: $rowsBeforeTurn, ')
+          ..write('prompt: $prompt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(serverId, profile, sessionId, id, at, rowsBeforeTurn, prompt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OfflineMarker &&
+          other.serverId == this.serverId &&
+          other.profile == this.profile &&
+          other.sessionId == this.sessionId &&
+          other.id == this.id &&
+          other.at == this.at &&
+          other.rowsBeforeTurn == this.rowsBeforeTurn &&
+          other.prompt == this.prompt);
+}
+
+class OfflineMarkersCompanion extends UpdateCompanion<OfflineMarker> {
+  final Value<String> serverId;
+  final Value<String> profile;
+  final Value<String> sessionId;
+  final Value<String> id;
+  final Value<DateTime> at;
+  final Value<int> rowsBeforeTurn;
+  final Value<String?> prompt;
+  final Value<int> rowid;
+  const OfflineMarkersCompanion({
+    this.serverId = const Value.absent(),
+    this.profile = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.id = const Value.absent(),
+    this.at = const Value.absent(),
+    this.rowsBeforeTurn = const Value.absent(),
+    this.prompt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OfflineMarkersCompanion.insert({
+    required String serverId,
+    this.profile = const Value.absent(),
+    required String sessionId,
+    required String id,
+    required DateTime at,
+    required int rowsBeforeTurn,
+    this.prompt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : serverId = Value(serverId),
+       sessionId = Value(sessionId),
+       id = Value(id),
+       at = Value(at),
+       rowsBeforeTurn = Value(rowsBeforeTurn);
+  static Insertable<OfflineMarker> custom({
+    Expression<String>? serverId,
+    Expression<String>? profile,
+    Expression<String>? sessionId,
+    Expression<String>? id,
+    Expression<DateTime>? at,
+    Expression<int>? rowsBeforeTurn,
+    Expression<String>? prompt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (serverId != null) 'server_id': serverId,
+      if (profile != null) 'profile': profile,
+      if (sessionId != null) 'session_id': sessionId,
+      if (id != null) 'id': id,
+      if (at != null) 'at': at,
+      if (rowsBeforeTurn != null) 'rows_before_turn': rowsBeforeTurn,
+      if (prompt != null) 'prompt': prompt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OfflineMarkersCompanion copyWith({
+    Value<String>? serverId,
+    Value<String>? profile,
+    Value<String>? sessionId,
+    Value<String>? id,
+    Value<DateTime>? at,
+    Value<int>? rowsBeforeTurn,
+    Value<String?>? prompt,
+    Value<int>? rowid,
+  }) {
+    return OfflineMarkersCompanion(
+      serverId: serverId ?? this.serverId,
+      profile: profile ?? this.profile,
+      sessionId: sessionId ?? this.sessionId,
+      id: id ?? this.id,
+      at: at ?? this.at,
+      rowsBeforeTurn: rowsBeforeTurn ?? this.rowsBeforeTurn,
+      prompt: prompt ?? this.prompt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (serverId.present) {
+      map['server_id'] = Variable<String>(serverId.value);
+    }
+    if (profile.present) {
+      map['profile'] = Variable<String>(profile.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (at.present) {
+      map['at'] = Variable<DateTime>(at.value);
+    }
+    if (rowsBeforeTurn.present) {
+      map['rows_before_turn'] = Variable<int>(rowsBeforeTurn.value);
+    }
+    if (prompt.present) {
+      map['prompt'] = Variable<String>(prompt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OfflineMarkersCompanion(')
+          ..write('serverId: $serverId, ')
+          ..write('profile: $profile, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('id: $id, ')
+          ..write('at: $at, ')
+          ..write('rowsBeforeTurn: $rowsBeforeTurn, ')
+          ..write('prompt: $prompt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CachedFilesTable extends CachedFiles
+    with TableInfo<$CachedFilesTable, CachedFile> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CachedFilesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _serverIdMeta = const VerificationMeta(
+    'serverId',
+  );
+  @override
+  late final GeneratedColumn<String> serverId = GeneratedColumn<String>(
+    'server_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fileNameMeta = const VerificationMeta(
+    'fileName',
+  );
+  @override
+  late final GeneratedColumn<String> fileName = GeneratedColumn<String>(
+    'file_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bytesMeta = const VerificationMeta('bytes');
+  @override
+  late final GeneratedColumn<int> bytes = GeneratedColumn<int>(
+    'bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastUsedMeta = const VerificationMeta(
+    'lastUsed',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastUsed = GeneratedColumn<DateTime>(
+    'last_used',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentTypeMeta = const VerificationMeta(
+    'contentType',
+  );
+  @override
+  late final GeneratedColumn<String> contentType = GeneratedColumn<String>(
+    'content_type',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pinnedMeta = const VerificationMeta('pinned');
+  @override
+  late final GeneratedColumn<bool> pinned = GeneratedColumn<bool>(
+    'pinned',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("pinned" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    key,
+    serverId,
+    fileName,
+    bytes,
+    lastUsed,
+    contentType,
+    pinned,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cached_files';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CachedFile> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('server_id')) {
+      context.handle(
+        _serverIdMeta,
+        serverId.isAcceptableOrUnknown(data['server_id']!, _serverIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_serverIdMeta);
+    }
+    if (data.containsKey('file_name')) {
+      context.handle(
+        _fileNameMeta,
+        fileName.isAcceptableOrUnknown(data['file_name']!, _fileNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fileNameMeta);
+    }
+    if (data.containsKey('bytes')) {
+      context.handle(
+        _bytesMeta,
+        bytes.isAcceptableOrUnknown(data['bytes']!, _bytesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bytesMeta);
+    }
+    if (data.containsKey('last_used')) {
+      context.handle(
+        _lastUsedMeta,
+        lastUsed.isAcceptableOrUnknown(data['last_used']!, _lastUsedMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lastUsedMeta);
+    }
+    if (data.containsKey('content_type')) {
+      context.handle(
+        _contentTypeMeta,
+        contentType.isAcceptableOrUnknown(
+          data['content_type']!,
+          _contentTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('pinned')) {
+      context.handle(
+        _pinnedMeta,
+        pinned.isAcceptableOrUnknown(data['pinned']!, _pinnedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  CachedFile map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CachedFile(
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      serverId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}server_id'],
+      )!,
+      fileName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_name'],
+      )!,
+      bytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bytes'],
+      )!,
+      lastUsed: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_used'],
+      )!,
+      contentType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content_type'],
+      ),
+      pinned: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}pinned'],
+      )!,
+    );
+  }
+
+  @override
+  $CachedFilesTable createAlias(String alias) {
+    return $CachedFilesTable(attachedDatabase, alias);
+  }
+}
+
+class CachedFile extends DataClass implements Insertable<CachedFile> {
+  final String key;
+  final String serverId;
+  final String fileName;
+  final int bytes;
+  final DateTime lastUsed;
+  final String? contentType;
+
+  /// A queued attachment still waiting to be sent: exempt from the size cap.
+  final bool pinned;
+  const CachedFile({
+    required this.key,
+    required this.serverId,
+    required this.fileName,
+    required this.bytes,
+    required this.lastUsed,
+    this.contentType,
+    required this.pinned,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['key'] = Variable<String>(key);
+    map['server_id'] = Variable<String>(serverId);
+    map['file_name'] = Variable<String>(fileName);
+    map['bytes'] = Variable<int>(bytes);
+    map['last_used'] = Variable<DateTime>(lastUsed);
+    if (!nullToAbsent || contentType != null) {
+      map['content_type'] = Variable<String>(contentType);
+    }
+    map['pinned'] = Variable<bool>(pinned);
+    return map;
+  }
+
+  CachedFilesCompanion toCompanion(bool nullToAbsent) {
+    return CachedFilesCompanion(
+      key: Value(key),
+      serverId: Value(serverId),
+      fileName: Value(fileName),
+      bytes: Value(bytes),
+      lastUsed: Value(lastUsed),
+      contentType: contentType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(contentType),
+      pinned: Value(pinned),
+    );
+  }
+
+  factory CachedFile.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CachedFile(
+      key: serializer.fromJson<String>(json['key']),
+      serverId: serializer.fromJson<String>(json['serverId']),
+      fileName: serializer.fromJson<String>(json['fileName']),
+      bytes: serializer.fromJson<int>(json['bytes']),
+      lastUsed: serializer.fromJson<DateTime>(json['lastUsed']),
+      contentType: serializer.fromJson<String?>(json['contentType']),
+      pinned: serializer.fromJson<bool>(json['pinned']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'key': serializer.toJson<String>(key),
+      'serverId': serializer.toJson<String>(serverId),
+      'fileName': serializer.toJson<String>(fileName),
+      'bytes': serializer.toJson<int>(bytes),
+      'lastUsed': serializer.toJson<DateTime>(lastUsed),
+      'contentType': serializer.toJson<String?>(contentType),
+      'pinned': serializer.toJson<bool>(pinned),
+    };
+  }
+
+  CachedFile copyWith({
+    String? key,
+    String? serverId,
+    String? fileName,
+    int? bytes,
+    DateTime? lastUsed,
+    Value<String?> contentType = const Value.absent(),
+    bool? pinned,
+  }) => CachedFile(
+    key: key ?? this.key,
+    serverId: serverId ?? this.serverId,
+    fileName: fileName ?? this.fileName,
+    bytes: bytes ?? this.bytes,
+    lastUsed: lastUsed ?? this.lastUsed,
+    contentType: contentType.present ? contentType.value : this.contentType,
+    pinned: pinned ?? this.pinned,
+  );
+  CachedFile copyWithCompanion(CachedFilesCompanion data) {
+    return CachedFile(
+      key: data.key.present ? data.key.value : this.key,
+      serverId: data.serverId.present ? data.serverId.value : this.serverId,
+      fileName: data.fileName.present ? data.fileName.value : this.fileName,
+      bytes: data.bytes.present ? data.bytes.value : this.bytes,
+      lastUsed: data.lastUsed.present ? data.lastUsed.value : this.lastUsed,
+      contentType: data.contentType.present
+          ? data.contentType.value
+          : this.contentType,
+      pinned: data.pinned.present ? data.pinned.value : this.pinned,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CachedFile(')
+          ..write('key: $key, ')
+          ..write('serverId: $serverId, ')
+          ..write('fileName: $fileName, ')
+          ..write('bytes: $bytes, ')
+          ..write('lastUsed: $lastUsed, ')
+          ..write('contentType: $contentType, ')
+          ..write('pinned: $pinned')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    key,
+    serverId,
+    fileName,
+    bytes,
+    lastUsed,
+    contentType,
+    pinned,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CachedFile &&
+          other.key == this.key &&
+          other.serverId == this.serverId &&
+          other.fileName == this.fileName &&
+          other.bytes == this.bytes &&
+          other.lastUsed == this.lastUsed &&
+          other.contentType == this.contentType &&
+          other.pinned == this.pinned);
+}
+
+class CachedFilesCompanion extends UpdateCompanion<CachedFile> {
+  final Value<String> key;
+  final Value<String> serverId;
+  final Value<String> fileName;
+  final Value<int> bytes;
+  final Value<DateTime> lastUsed;
+  final Value<String?> contentType;
+  final Value<bool> pinned;
+  final Value<int> rowid;
+  const CachedFilesCompanion({
+    this.key = const Value.absent(),
+    this.serverId = const Value.absent(),
+    this.fileName = const Value.absent(),
+    this.bytes = const Value.absent(),
+    this.lastUsed = const Value.absent(),
+    this.contentType = const Value.absent(),
+    this.pinned = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CachedFilesCompanion.insert({
+    required String key,
+    required String serverId,
+    required String fileName,
+    required int bytes,
+    required DateTime lastUsed,
+    this.contentType = const Value.absent(),
+    this.pinned = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : key = Value(key),
+       serverId = Value(serverId),
+       fileName = Value(fileName),
+       bytes = Value(bytes),
+       lastUsed = Value(lastUsed);
+  static Insertable<CachedFile> custom({
+    Expression<String>? key,
+    Expression<String>? serverId,
+    Expression<String>? fileName,
+    Expression<int>? bytes,
+    Expression<DateTime>? lastUsed,
+    Expression<String>? contentType,
+    Expression<bool>? pinned,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (key != null) 'key': key,
+      if (serverId != null) 'server_id': serverId,
+      if (fileName != null) 'file_name': fileName,
+      if (bytes != null) 'bytes': bytes,
+      if (lastUsed != null) 'last_used': lastUsed,
+      if (contentType != null) 'content_type': contentType,
+      if (pinned != null) 'pinned': pinned,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CachedFilesCompanion copyWith({
+    Value<String>? key,
+    Value<String>? serverId,
+    Value<String>? fileName,
+    Value<int>? bytes,
+    Value<DateTime>? lastUsed,
+    Value<String?>? contentType,
+    Value<bool>? pinned,
+    Value<int>? rowid,
+  }) {
+    return CachedFilesCompanion(
+      key: key ?? this.key,
+      serverId: serverId ?? this.serverId,
+      fileName: fileName ?? this.fileName,
+      bytes: bytes ?? this.bytes,
+      lastUsed: lastUsed ?? this.lastUsed,
+      contentType: contentType ?? this.contentType,
+      pinned: pinned ?? this.pinned,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (serverId.present) {
+      map['server_id'] = Variable<String>(serverId.value);
+    }
+    if (fileName.present) {
+      map['file_name'] = Variable<String>(fileName.value);
+    }
+    if (bytes.present) {
+      map['bytes'] = Variable<int>(bytes.value);
+    }
+    if (lastUsed.present) {
+      map['last_used'] = Variable<DateTime>(lastUsed.value);
+    }
+    if (contentType.present) {
+      map['content_type'] = Variable<String>(contentType.value);
+    }
+    if (pinned.present) {
+      map['pinned'] = Variable<bool>(pinned.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CachedFilesCompanion(')
+          ..write('key: $key, ')
+          ..write('serverId: $serverId, ')
+          ..write('fileName: $fileName, ')
+          ..write('bytes: $bytes, ')
+          ..write('lastUsed: $lastUsed, ')
+          ..write('contentType: $contentType, ')
+          ..write('pinned: $pinned, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$IrisDatabase extends GeneratedDatabase {
   _$IrisDatabase(QueryExecutor e) : super(e);
   $IrisDatabaseManager get managers => $IrisDatabaseManager(this);
@@ -3780,6 +5128,8 @@ abstract class _$IrisDatabase extends GeneratedDatabase {
     this,
   );
   late final $PreferencesTable preferences = $PreferencesTable(this);
+  late final $OfflineMarkersTable offlineMarkers = $OfflineMarkersTable(this);
+  late final $CachedFilesTable cachedFiles = $CachedFilesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3792,6 +5142,8 @@ abstract class _$IrisDatabase extends GeneratedDatabase {
     streamCursors,
     cachedDocuments,
     preferences,
+    offlineMarkers,
+    cachedFiles,
   ];
 }
 
@@ -4247,6 +5599,7 @@ typedef $$ServersTableProcessedTableManager =
 typedef $$CachedSessionsTableCreateCompanionBuilder =
     CachedSessionsCompanion Function({
       required String serverId,
+      Value<String> profile,
       required String sessionId,
       Value<String> title,
       Value<String?> workspace,
@@ -4260,11 +5613,16 @@ typedef $$CachedSessionsTableCreateCompanionBuilder =
       Value<bool> hasFullHistory,
       Value<DateTime?> syncedAt,
       Value<String> rawJson,
+      Value<int> position,
+      Value<int?> syncedMessageCount,
+      Value<String?> lastActive,
+      Value<bool> syncPriority,
       Value<int> rowid,
     });
 typedef $$CachedSessionsTableUpdateCompanionBuilder =
     CachedSessionsCompanion Function({
       Value<String> serverId,
+      Value<String> profile,
       Value<String> sessionId,
       Value<String> title,
       Value<String?> workspace,
@@ -4278,6 +5636,10 @@ typedef $$CachedSessionsTableUpdateCompanionBuilder =
       Value<bool> hasFullHistory,
       Value<DateTime?> syncedAt,
       Value<String> rawJson,
+      Value<int> position,
+      Value<int?> syncedMessageCount,
+      Value<String?> lastActive,
+      Value<bool> syncPriority,
       Value<int> rowid,
     });
 
@@ -4317,6 +5679,11 @@ class $$CachedSessionsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<String> get profile => $composableBuilder(
+    column: $table.profile,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get sessionId => $composableBuilder(
     column: $table.sessionId,
     builder: (column) => ColumnFilters(column),
@@ -4382,6 +5749,26 @@ class $$CachedSessionsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get syncedMessageCount => $composableBuilder(
+    column: $table.syncedMessageCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastActive => $composableBuilder(
+    column: $table.lastActive,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get syncPriority => $composableBuilder(
+    column: $table.syncPriority,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$ServersTableFilterComposer get serverId {
     final $$ServersTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -4415,6 +5802,11 @@ class $$CachedSessionsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<String> get profile => $composableBuilder(
+    column: $table.profile,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get sessionId => $composableBuilder(
     column: $table.sessionId,
     builder: (column) => ColumnOrderings(column),
@@ -4480,6 +5872,26 @@ class $$CachedSessionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get syncedMessageCount => $composableBuilder(
+    column: $table.syncedMessageCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastActive => $composableBuilder(
+    column: $table.lastActive,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get syncPriority => $composableBuilder(
+    column: $table.syncPriority,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ServersTableOrderingComposer get serverId {
     final $$ServersTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -4513,6 +5925,9 @@ class $$CachedSessionsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<String> get profile =>
+      $composableBuilder(column: $table.profile, builder: (column) => column);
+
   GeneratedColumn<String> get sessionId =>
       $composableBuilder(column: $table.sessionId, builder: (column) => column);
 
@@ -4553,6 +5968,24 @@ class $$CachedSessionsTableAnnotationComposer
 
   GeneratedColumn<String> get rawJson =>
       $composableBuilder(column: $table.rawJson, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<int> get syncedMessageCount => $composableBuilder(
+    column: $table.syncedMessageCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastActive => $composableBuilder(
+    column: $table.lastActive,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get syncPriority => $composableBuilder(
+    column: $table.syncPriority,
+    builder: (column) => column,
+  );
 
   $$ServersTableAnnotationComposer get serverId {
     final $$ServersTableAnnotationComposer composer = $composerBuilder(
@@ -4609,6 +6042,7 @@ class $$CachedSessionsTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> serverId = const Value.absent(),
+                Value<String> profile = const Value.absent(),
                 Value<String> sessionId = const Value.absent(),
                 Value<String> title = const Value.absent(),
                 Value<String?> workspace = const Value.absent(),
@@ -4622,9 +6056,14 @@ class $$CachedSessionsTableTableManager
                 Value<bool> hasFullHistory = const Value.absent(),
                 Value<DateTime?> syncedAt = const Value.absent(),
                 Value<String> rawJson = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<int?> syncedMessageCount = const Value.absent(),
+                Value<String?> lastActive = const Value.absent(),
+                Value<bool> syncPriority = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CachedSessionsCompanion(
                 serverId: serverId,
+                profile: profile,
                 sessionId: sessionId,
                 title: title,
                 workspace: workspace,
@@ -4638,11 +6077,16 @@ class $$CachedSessionsTableTableManager
                 hasFullHistory: hasFullHistory,
                 syncedAt: syncedAt,
                 rawJson: rawJson,
+                position: position,
+                syncedMessageCount: syncedMessageCount,
+                lastActive: lastActive,
+                syncPriority: syncPriority,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required String serverId,
+                Value<String> profile = const Value.absent(),
                 required String sessionId,
                 Value<String> title = const Value.absent(),
                 Value<String?> workspace = const Value.absent(),
@@ -4656,9 +6100,14 @@ class $$CachedSessionsTableTableManager
                 Value<bool> hasFullHistory = const Value.absent(),
                 Value<DateTime?> syncedAt = const Value.absent(),
                 Value<String> rawJson = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<int?> syncedMessageCount = const Value.absent(),
+                Value<String?> lastActive = const Value.absent(),
+                Value<bool> syncPriority = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CachedSessionsCompanion.insert(
                 serverId: serverId,
+                profile: profile,
                 sessionId: sessionId,
                 title: title,
                 workspace: workspace,
@@ -4672,6 +6121,10 @@ class $$CachedSessionsTableTableManager
                 hasFullHistory: hasFullHistory,
                 syncedAt: syncedAt,
                 rawJson: rawJson,
+                position: position,
+                syncedMessageCount: syncedMessageCount,
+                lastActive: lastActive,
+                syncPriority: syncPriority,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -4745,6 +6198,7 @@ typedef $$CachedSessionsTableProcessedTableManager =
 typedef $$CachedMessagesTableCreateCompanionBuilder =
     CachedMessagesCompanion Function({
       required String serverId,
+      Value<String> profile,
       required String sessionId,
       required int ordinal,
       required String role,
@@ -4759,6 +6213,7 @@ typedef $$CachedMessagesTableCreateCompanionBuilder =
 typedef $$CachedMessagesTableUpdateCompanionBuilder =
     CachedMessagesCompanion Function({
       Value<String> serverId,
+      Value<String> profile,
       Value<String> sessionId,
       Value<int> ordinal,
       Value<String> role,
@@ -4782,6 +6237,11 @@ class $$CachedMessagesTableFilterComposer
   });
   ColumnFilters<String> get serverId => $composableBuilder(
     column: $table.serverId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get profile => $composableBuilder(
+    column: $table.profile,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4845,6 +6305,11 @@ class $$CachedMessagesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get profile => $composableBuilder(
+    column: $table.profile,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get sessionId => $composableBuilder(
     column: $table.sessionId,
     builder: (column) => ColumnOrderings(column),
@@ -4902,6 +6367,9 @@ class $$CachedMessagesTableAnnotationComposer
   });
   GeneratedColumn<String> get serverId =>
       $composableBuilder(column: $table.serverId, builder: (column) => column);
+
+  GeneratedColumn<String> get profile =>
+      $composableBuilder(column: $table.profile, builder: (column) => column);
 
   GeneratedColumn<String> get sessionId =>
       $composableBuilder(column: $table.sessionId, builder: (column) => column);
@@ -4969,6 +6437,7 @@ class $$CachedMessagesTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> serverId = const Value.absent(),
+                Value<String> profile = const Value.absent(),
                 Value<String> sessionId = const Value.absent(),
                 Value<int> ordinal = const Value.absent(),
                 Value<String> role = const Value.absent(),
@@ -4981,6 +6450,7 @@ class $$CachedMessagesTableTableManager
                 Value<int> rowid = const Value.absent(),
               }) => CachedMessagesCompanion(
                 serverId: serverId,
+                profile: profile,
                 sessionId: sessionId,
                 ordinal: ordinal,
                 role: role,
@@ -4995,6 +6465,7 @@ class $$CachedMessagesTableTableManager
           createCompanionCallback:
               ({
                 required String serverId,
+                Value<String> profile = const Value.absent(),
                 required String sessionId,
                 required int ordinal,
                 required String role,
@@ -5007,6 +6478,7 @@ class $$CachedMessagesTableTableManager
                 Value<int> rowid = const Value.absent(),
               }) => CachedMessagesCompanion.insert(
                 serverId: serverId,
+                profile: profile,
                 sessionId: sessionId,
                 ordinal: ordinal,
                 role: role,
@@ -5047,6 +6519,7 @@ typedef $$OutboxTableCreateCompanionBuilder =
     OutboxCompanion Function({
       Value<int> id,
       required String serverId,
+      Value<String> profile,
       Value<String?> sessionId,
       required OutboxKind kind,
       required String payloadJson,
@@ -5060,6 +6533,7 @@ typedef $$OutboxTableUpdateCompanionBuilder =
     OutboxCompanion Function({
       Value<int> id,
       Value<String> serverId,
+      Value<String> profile,
       Value<String?> sessionId,
       Value<OutboxKind> kind,
       Value<String> payloadJson,
@@ -5086,6 +6560,11 @@ class $$OutboxTableFilterComposer
 
   ColumnFilters<String> get serverId => $composableBuilder(
     column: $table.serverId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get profile => $composableBuilder(
+    column: $table.profile,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5150,6 +6629,11 @@ class $$OutboxTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get profile => $composableBuilder(
+    column: $table.profile,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get sessionId => $composableBuilder(
     column: $table.sessionId,
     builder: (column) => ColumnOrderings(column),
@@ -5205,6 +6689,9 @@ class $$OutboxTableAnnotationComposer
 
   GeneratedColumn<String> get serverId =>
       $composableBuilder(column: $table.serverId, builder: (column) => column);
+
+  GeneratedColumn<String> get profile =>
+      $composableBuilder(column: $table.profile, builder: (column) => column);
 
   GeneratedColumn<String> get sessionId =>
       $composableBuilder(column: $table.sessionId, builder: (column) => column);
@@ -5268,6 +6755,7 @@ class $$OutboxTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<String> serverId = const Value.absent(),
+                Value<String> profile = const Value.absent(),
                 Value<String?> sessionId = const Value.absent(),
                 Value<OutboxKind> kind = const Value.absent(),
                 Value<String> payloadJson = const Value.absent(),
@@ -5279,6 +6767,7 @@ class $$OutboxTableTableManager
               }) => OutboxCompanion(
                 id: id,
                 serverId: serverId,
+                profile: profile,
                 sessionId: sessionId,
                 kind: kind,
                 payloadJson: payloadJson,
@@ -5292,6 +6781,7 @@ class $$OutboxTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 required String serverId,
+                Value<String> profile = const Value.absent(),
                 Value<String?> sessionId = const Value.absent(),
                 required OutboxKind kind,
                 required String payloadJson,
@@ -5303,6 +6793,7 @@ class $$OutboxTableTableManager
               }) => OutboxCompanion.insert(
                 id: id,
                 serverId: serverId,
+                profile: profile,
                 sessionId: sessionId,
                 kind: kind,
                 payloadJson: payloadJson,
@@ -5539,6 +7030,7 @@ typedef $$StreamCursorsTableProcessedTableManager =
 typedef $$CachedDocumentsTableCreateCompanionBuilder =
     CachedDocumentsCompanion Function({
       required String serverId,
+      Value<String> profile,
       required String key,
       required String bodyJson,
       required DateTime fetchedAt,
@@ -5547,6 +7039,7 @@ typedef $$CachedDocumentsTableCreateCompanionBuilder =
 typedef $$CachedDocumentsTableUpdateCompanionBuilder =
     CachedDocumentsCompanion Function({
       Value<String> serverId,
+      Value<String> profile,
       Value<String> key,
       Value<String> bodyJson,
       Value<DateTime> fetchedAt,
@@ -5564,6 +7057,11 @@ class $$CachedDocumentsTableFilterComposer
   });
   ColumnFilters<String> get serverId => $composableBuilder(
     column: $table.serverId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get profile => $composableBuilder(
+    column: $table.profile,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5597,6 +7095,11 @@ class $$CachedDocumentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get profile => $composableBuilder(
+    column: $table.profile,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get key => $composableBuilder(
     column: $table.key,
     builder: (column) => ColumnOrderings(column),
@@ -5624,6 +7127,9 @@ class $$CachedDocumentsTableAnnotationComposer
   });
   GeneratedColumn<String> get serverId =>
       $composableBuilder(column: $table.serverId, builder: (column) => column);
+
+  GeneratedColumn<String> get profile =>
+      $composableBuilder(column: $table.profile, builder: (column) => column);
 
   GeneratedColumn<String> get key =>
       $composableBuilder(column: $table.key, builder: (column) => column);
@@ -5673,12 +7179,14 @@ class $$CachedDocumentsTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> serverId = const Value.absent(),
+                Value<String> profile = const Value.absent(),
                 Value<String> key = const Value.absent(),
                 Value<String> bodyJson = const Value.absent(),
                 Value<DateTime> fetchedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CachedDocumentsCompanion(
                 serverId: serverId,
+                profile: profile,
                 key: key,
                 bodyJson: bodyJson,
                 fetchedAt: fetchedAt,
@@ -5687,12 +7195,14 @@ class $$CachedDocumentsTableTableManager
           createCompanionCallback:
               ({
                 required String serverId,
+                Value<String> profile = const Value.absent(),
                 required String key,
                 required String bodyJson,
                 required DateTime fetchedAt,
                 Value<int> rowid = const Value.absent(),
               }) => CachedDocumentsCompanion.insert(
                 serverId: serverId,
+                profile: profile,
                 key: key,
                 bodyJson: bodyJson,
                 fetchedAt: fetchedAt,
@@ -5885,6 +7395,488 @@ typedef $$PreferencesTableProcessedTableManager =
       Preference,
       PrefetchHooks Function()
     >;
+typedef $$OfflineMarkersTableCreateCompanionBuilder =
+    OfflineMarkersCompanion Function({
+      required String serverId,
+      Value<String> profile,
+      required String sessionId,
+      required String id,
+      required DateTime at,
+      required int rowsBeforeTurn,
+      Value<String?> prompt,
+      Value<int> rowid,
+    });
+typedef $$OfflineMarkersTableUpdateCompanionBuilder =
+    OfflineMarkersCompanion Function({
+      Value<String> serverId,
+      Value<String> profile,
+      Value<String> sessionId,
+      Value<String> id,
+      Value<DateTime> at,
+      Value<int> rowsBeforeTurn,
+      Value<String?> prompt,
+      Value<int> rowid,
+    });
+
+class $$OfflineMarkersTableFilterComposer
+    extends Composer<_$IrisDatabase, $OfflineMarkersTable> {
+  $$OfflineMarkersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get serverId => $composableBuilder(
+    column: $table.serverId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get profile => $composableBuilder(
+    column: $table.profile,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sessionId => $composableBuilder(
+    column: $table.sessionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get rowsBeforeTurn => $composableBuilder(
+    column: $table.rowsBeforeTurn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get prompt => $composableBuilder(
+    column: $table.prompt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$OfflineMarkersTableOrderingComposer
+    extends Composer<_$IrisDatabase, $OfflineMarkersTable> {
+  $$OfflineMarkersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get serverId => $composableBuilder(
+    column: $table.serverId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get profile => $composableBuilder(
+    column: $table.profile,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sessionId => $composableBuilder(
+    column: $table.sessionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get rowsBeforeTurn => $composableBuilder(
+    column: $table.rowsBeforeTurn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get prompt => $composableBuilder(
+    column: $table.prompt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$OfflineMarkersTableAnnotationComposer
+    extends Composer<_$IrisDatabase, $OfflineMarkersTable> {
+  $$OfflineMarkersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get serverId =>
+      $composableBuilder(column: $table.serverId, builder: (column) => column);
+
+  GeneratedColumn<String> get profile =>
+      $composableBuilder(column: $table.profile, builder: (column) => column);
+
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
+
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<int> get rowsBeforeTurn => $composableBuilder(
+    column: $table.rowsBeforeTurn,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get prompt =>
+      $composableBuilder(column: $table.prompt, builder: (column) => column);
+}
+
+class $$OfflineMarkersTableTableManager
+    extends
+        RootTableManager<
+          _$IrisDatabase,
+          $OfflineMarkersTable,
+          OfflineMarker,
+          $$OfflineMarkersTableFilterComposer,
+          $$OfflineMarkersTableOrderingComposer,
+          $$OfflineMarkersTableAnnotationComposer,
+          $$OfflineMarkersTableCreateCompanionBuilder,
+          $$OfflineMarkersTableUpdateCompanionBuilder,
+          (
+            OfflineMarker,
+            BaseReferences<_$IrisDatabase, $OfflineMarkersTable, OfflineMarker>,
+          ),
+          OfflineMarker,
+          PrefetchHooks Function()
+        > {
+  $$OfflineMarkersTableTableManager(
+    _$IrisDatabase db,
+    $OfflineMarkersTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OfflineMarkersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OfflineMarkersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OfflineMarkersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> serverId = const Value.absent(),
+                Value<String> profile = const Value.absent(),
+                Value<String> sessionId = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<DateTime> at = const Value.absent(),
+                Value<int> rowsBeforeTurn = const Value.absent(),
+                Value<String?> prompt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OfflineMarkersCompanion(
+                serverId: serverId,
+                profile: profile,
+                sessionId: sessionId,
+                id: id,
+                at: at,
+                rowsBeforeTurn: rowsBeforeTurn,
+                prompt: prompt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String serverId,
+                Value<String> profile = const Value.absent(),
+                required String sessionId,
+                required String id,
+                required DateTime at,
+                required int rowsBeforeTurn,
+                Value<String?> prompt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OfflineMarkersCompanion.insert(
+                serverId: serverId,
+                profile: profile,
+                sessionId: sessionId,
+                id: id,
+                at: at,
+                rowsBeforeTurn: rowsBeforeTurn,
+                prompt: prompt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$OfflineMarkersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$IrisDatabase,
+      $OfflineMarkersTable,
+      OfflineMarker,
+      $$OfflineMarkersTableFilterComposer,
+      $$OfflineMarkersTableOrderingComposer,
+      $$OfflineMarkersTableAnnotationComposer,
+      $$OfflineMarkersTableCreateCompanionBuilder,
+      $$OfflineMarkersTableUpdateCompanionBuilder,
+      (
+        OfflineMarker,
+        BaseReferences<_$IrisDatabase, $OfflineMarkersTable, OfflineMarker>,
+      ),
+      OfflineMarker,
+      PrefetchHooks Function()
+    >;
+typedef $$CachedFilesTableCreateCompanionBuilder =
+    CachedFilesCompanion Function({
+      required String key,
+      required String serverId,
+      required String fileName,
+      required int bytes,
+      required DateTime lastUsed,
+      Value<String?> contentType,
+      Value<bool> pinned,
+      Value<int> rowid,
+    });
+typedef $$CachedFilesTableUpdateCompanionBuilder =
+    CachedFilesCompanion Function({
+      Value<String> key,
+      Value<String> serverId,
+      Value<String> fileName,
+      Value<int> bytes,
+      Value<DateTime> lastUsed,
+      Value<String?> contentType,
+      Value<bool> pinned,
+      Value<int> rowid,
+    });
+
+class $$CachedFilesTableFilterComposer
+    extends Composer<_$IrisDatabase, $CachedFilesTable> {
+  $$CachedFilesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get serverId => $composableBuilder(
+    column: $table.serverId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastUsed => $composableBuilder(
+    column: $table.lastUsed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get contentType => $composableBuilder(
+    column: $table.contentType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get pinned => $composableBuilder(
+    column: $table.pinned,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CachedFilesTableOrderingComposer
+    extends Composer<_$IrisDatabase, $CachedFilesTable> {
+  $$CachedFilesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get serverId => $composableBuilder(
+    column: $table.serverId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastUsed => $composableBuilder(
+    column: $table.lastUsed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get contentType => $composableBuilder(
+    column: $table.contentType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get pinned => $composableBuilder(
+    column: $table.pinned,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CachedFilesTableAnnotationComposer
+    extends Composer<_$IrisDatabase, $CachedFilesTable> {
+  $$CachedFilesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get serverId =>
+      $composableBuilder(column: $table.serverId, builder: (column) => column);
+
+  GeneratedColumn<String> get fileName =>
+      $composableBuilder(column: $table.fileName, builder: (column) => column);
+
+  GeneratedColumn<int> get bytes =>
+      $composableBuilder(column: $table.bytes, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastUsed =>
+      $composableBuilder(column: $table.lastUsed, builder: (column) => column);
+
+  GeneratedColumn<String> get contentType => $composableBuilder(
+    column: $table.contentType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get pinned =>
+      $composableBuilder(column: $table.pinned, builder: (column) => column);
+}
+
+class $$CachedFilesTableTableManager
+    extends
+        RootTableManager<
+          _$IrisDatabase,
+          $CachedFilesTable,
+          CachedFile,
+          $$CachedFilesTableFilterComposer,
+          $$CachedFilesTableOrderingComposer,
+          $$CachedFilesTableAnnotationComposer,
+          $$CachedFilesTableCreateCompanionBuilder,
+          $$CachedFilesTableUpdateCompanionBuilder,
+          (
+            CachedFile,
+            BaseReferences<_$IrisDatabase, $CachedFilesTable, CachedFile>,
+          ),
+          CachedFile,
+          PrefetchHooks Function()
+        > {
+  $$CachedFilesTableTableManager(_$IrisDatabase db, $CachedFilesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CachedFilesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CachedFilesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CachedFilesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> key = const Value.absent(),
+                Value<String> serverId = const Value.absent(),
+                Value<String> fileName = const Value.absent(),
+                Value<int> bytes = const Value.absent(),
+                Value<DateTime> lastUsed = const Value.absent(),
+                Value<String?> contentType = const Value.absent(),
+                Value<bool> pinned = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CachedFilesCompanion(
+                key: key,
+                serverId: serverId,
+                fileName: fileName,
+                bytes: bytes,
+                lastUsed: lastUsed,
+                contentType: contentType,
+                pinned: pinned,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String key,
+                required String serverId,
+                required String fileName,
+                required int bytes,
+                required DateTime lastUsed,
+                Value<String?> contentType = const Value.absent(),
+                Value<bool> pinned = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CachedFilesCompanion.insert(
+                key: key,
+                serverId: serverId,
+                fileName: fileName,
+                bytes: bytes,
+                lastUsed: lastUsed,
+                contentType: contentType,
+                pinned: pinned,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CachedFilesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$IrisDatabase,
+      $CachedFilesTable,
+      CachedFile,
+      $$CachedFilesTableFilterComposer,
+      $$CachedFilesTableOrderingComposer,
+      $$CachedFilesTableAnnotationComposer,
+      $$CachedFilesTableCreateCompanionBuilder,
+      $$CachedFilesTableUpdateCompanionBuilder,
+      (
+        CachedFile,
+        BaseReferences<_$IrisDatabase, $CachedFilesTable, CachedFile>,
+      ),
+      CachedFile,
+      PrefetchHooks Function()
+    >;
 
 class $IrisDatabaseManager {
   final _$IrisDatabase _db;
@@ -5903,4 +7895,8 @@ class $IrisDatabaseManager {
       $$CachedDocumentsTableTableManager(_db, _db.cachedDocuments);
   $$PreferencesTableTableManager get preferences =>
       $$PreferencesTableTableManager(_db, _db.preferences);
+  $$OfflineMarkersTableTableManager get offlineMarkers =>
+      $$OfflineMarkersTableTableManager(_db, _db.offlineMarkers);
+  $$CachedFilesTableTableManager get cachedFiles =>
+      $$CachedFilesTableTableManager(_db, _db.cachedFiles);
 }
