@@ -22,6 +22,7 @@ import '../../core/json.dart';
 import '../../core/logging.dart';
 import '../../core/result.dart';
 import '../net/server_connection.dart';
+import '../offline/read_cache.dart';
 import 'rpc_client.dart';
 import 'rpc_frame.dart';
 import 'wire_socket.dart';
@@ -156,7 +157,8 @@ final class DashboardSession {
   /// The HTTP side of this server: cookies, Access headers, REST.
   ServerConnection get connection => _http;
 
-  bool get isLive => _state.phase == LinkPhase.live && (_client?.isOpen ?? false);
+  bool get isLive =>
+      _state.phase == LinkPhase.live && (_client?.isOpen ?? false);
 
   /// Connects. Completes once the first attempt has settled.
   Future<void> start() => _run();
@@ -169,25 +171,34 @@ final class DashboardSession {
     await _run();
   }
 
+  /// Saves the few RPC reads worth having offline. Set once per server by the
+  /// repository; null means no caching.
+  ReadCache? readCache;
+
   /// Calls [method] on the live socket. Never throws.
   Future<Result<Json>> call(
     String method, {
     Map<String, Object?>? params,
     Duration? timeout,
   }) {
-    final client = _client;
-    if (client == null || !client.isOpen) {
-      return Future.value(
-        Err(
-          IrisFailure(
-            FailureKind.offline,
-            message: 'Not connected to the dashboard.',
-            endpoint: method,
+    Future<Result<Json>> send() {
+      final client = _client;
+      if (client == null || !client.isOpen) {
+        return Future.value(
+          Err(
+            IrisFailure(
+              FailureKind.offline,
+              message: 'Not connected to the dashboard.',
+              endpoint: method,
+            ),
           ),
-        ),
-      );
+        );
+      }
+      return client.call(method, params: params, timeout: timeout);
     }
-    return client.call(method, params: params, timeout: timeout);
+
+    final cache = readCache;
+    return cache == null ? send() : cache.call(method, params, send);
   }
 
   /// Answers server request [id] on the live socket. False when there is no
@@ -217,8 +228,9 @@ final class DashboardSession {
   Future<Result<RpcClient>> _connectOnce() async {
     final auth = _http.auth;
     var ticket = await auth.mintTicket();
-    if (ticket case Err(:final failure)
-        when failure.kind == FailureKind.unauthorized) {
+    if (ticket case Err(
+      :final failure,
+    ) when failure.kind == FailureKind.unauthorized) {
       final secrets = _http.secrets;
       if (!secrets.hasLogin) return Err(failure);
       _log.info('session expired; signing in again');
@@ -254,7 +266,10 @@ final class DashboardSession {
       _ => FailureKind.unknown,
     };
     // The exception text includes the URL, and the URL includes the ticket.
-    _log.warn('socket open failed: ${kind.name}', data: IrisLog.redact('$error'));
+    _log.warn(
+      'socket open failed: ${kind.name}',
+      data: IrisLog.redact('$error'),
+    );
     return IrisFailure(
       kind,
       message: kind == FailureKind.rejected
