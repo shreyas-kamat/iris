@@ -861,3 +861,17 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
   8. `OfflineStore.chatTitle` added for refusal notices ("Couldn't send to <title>: <reason>", "Couldn't rename <previous title>: ..."). A refused rename needs no explicit restore: the list overlay drops it with the queue row.
   9. `FakeChatBackend` now also implements `HistoryRowsSource` (`serverRows`).
 - Next: Task 7, chat screen offline.
+
+### CB3 - Task 7 - done - 2026-11-26 - Opus 5.5
+- Commits: ab57f45 read and write a chat while the server is offline
+- Verified: `test/features/chat/chat_offline_test.dart` failed to compile first (no `outbox`/`live` parameters, no `SendState`, no `ChatState.offline`), then 10 pass; `flutter test --exclude-tags live` -> 2,045 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only.
+- Deviations (rulings):
+  1. `ChatController` and `ChatScreen` take optional `outbox`/`live` (controller also `profile`); left out, they come from the backend when it is an `OfflineChatBackend` (new `isLive` getter), so none of the six `ChatScreen` call sites changed. Without `live` a chat never shows as offline, so existing tests are untouched.
+  2. `ChatState.offline` starts from `live()` at `open()` and then follows `liveChanges`; sending checks it, so a message typed while the link is reconnecting waits in the queue rather than failing.
+  3. A new chat started offline keeps `conversationId == null` and a private local id until the engine's `created` fires; then it adopts the stored id and reattaches.
+  4. The controller follows queue items by id (`_mine`), not only by chat id, so a new chat's items stay followed after they move to the stored id. An item leaving the queue marks its turn sent and reloads the chat once idle; a refusal (`OutboxNotice.itemId`, new) removes the turn and shows the reason as an error line.
+  5. On reconnect the controller runs `_reattach()` then `outbox.flush()`; `activeOutboxProvider` (new, one engine per server, its own `DashboardChat` per profile) also flushes whenever the link goes live. The engine's backends carry no GenUI flagging or push marking. Cost if wrong: a reply to a message sent from the queue does not notify.
+  6. Offline, a slash command is refused with "Needs your server: commands run once it is back." and is not queued; `/queue x` and `/steer x` queue `x`.
+  7. Offline controls: model chip and mic are shown disabled with tooltip and semantics hint "Needs your server"; the call button hides; attach stays (attachments queue). Every decision card (not only approvals) is shown dimmed and untappable with "You can answer this once your server is back."
+  8. Cancel is a new message-menu action ("Cancel sending") on a waiting turn; Undo is hidden for queued turns. A waiting turn reads "Waiting to send" (or "Waiting to send · trying again" after an unreachable attempt).
+- Next: Task 8, Server Offline marker.
