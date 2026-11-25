@@ -846,3 +846,18 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
   7. Drift's generated row class is also named `OfflineMarker`; tests import `database.dart` with `show`.
   8. `providers_test` "conversations wait for a live link" now pins the new rule: the list loads while connecting and is read again when the link comes up.
 - Next: Task 6, `OutboxEngine`.
+
+### CB3 - Task 6 - done - 2026-11-26 - Opus 5.5
+- Commits: 6e284b7 queue sends, renames and deletes for when the server is back
+- Verified: `outbox_engine_test` and the new `offline_chat_backend_test` cases failed to compile first (no engine, no `outbox` parameter), then 15 + 3 pass; `flutter test test/data/offline` -> 76 pass; `flutter test --exclude-tags live` -> 2,035 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only.
+- Deviations (rulings):
+  1. Double-send guard keys off `rowsAtFirstTry` being present, not `attempts > 0`: it is written **before** the submit goes out, so an app killed mid-submit (attempts still 0) is covered too. A submit that failed as `offline` (no socket, so certainly not sent) clears it. Cost if wrong: one extra history refresh on a retry.
+  2. `rowsAtFirstTry` comes from `messageCount` (falls back to the saved count); for a new chat it is 0. The guard also matches a stored prompt that ends with the text after file references.
+  3. A queued new chat's first item has `sessionId == localId`; later messages typed into it name it by that id. On `create`, every queued row of that chat is moved to the stored id, `newChat` is cleared in their payloads, `OfflineStore.moveChat` runs, and `created` fires.
+  4. `queueDelete` returns `QueuedDelete?`: deleting a chat that exists only in the queue drops its items and saved copy and queues nothing (null).
+  5. A message waits for the previous reply only when another item follows in that chat; the wait ends on `MessageCompleted`/`TurnFailed`/`TurnInterrupted`, a link drop or 10 minutes (then the rest waits for the next flush).
+  6. A `flush()` call during a flush makes it run once more at the end instead of being dropped. Backed-off items get a retry timer at the earliest `nextAttemptAt`.
+  7. Attachments ride in `payloadJson` as base64 until Task 10's `FileStore`. `OutboxItem` also exposes `nextAttemptAt`.
+  8. `OfflineStore.chatTitle` added for refusal notices ("Couldn't send to <title>: <reason>", "Couldn't rename <previous title>: ..."). A refused rename needs no explicit restore: the list overlay drops it with the queue row.
+  9. `FakeChatBackend` now also implements `HistoryRowsSource` (`serverRows`).
+- Next: Task 7, chat screen offline.
