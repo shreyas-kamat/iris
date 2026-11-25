@@ -280,6 +280,17 @@ class _UserBubble extends StatelessWidget {
                 ],
               ),
             ],
+            if (turn.sendState != SendState.sent) ...[
+              const SizedBox(height: IrisSpace.xs),
+              Text(
+                turn.sendState == SendState.retrying
+                    ? 'Waiting to send · trying again'
+                    : 'Waiting to send',
+                style: theme.typography.caption.copyWith(
+                  color: theme.palette.inkMuted,
+                ),
+              ),
+            ],
           ],
         ),
       ),

@@ -13,6 +13,7 @@ import '../../data/chat/attachment.dart';
 import '../../data/chat/chat_backend.dart';
 import '../../data/chat/chat_models.dart';
 import '../../data/genui/signals.dart';
+import '../../data/offline/outbox_engine.dart';
 import '../../data/push/push_intents.dart';
 import '../../design/components/controls.dart';
 import '../../design/components/iris_orb.dart';
@@ -107,10 +108,17 @@ class ChatScreen extends StatefulWidget {
     this.shareMarkdown,
     this.signals,
     this.pushTap,
+    this.outbox,
+    this.live,
     super.key,
   });
 
   final ChatBackend backend;
+
+  /// Where messages typed offline wait, and whether the server is reachable.
+  /// Both default to the backend's own when it is the app's offline wrapper.
+  final OutboxEngine? outbox;
+  final bool Function()? live;
 
   /// Opens the file picker. Tests pass a fake; null uses the system picker.
   final PickFiles? pickFiles;
@@ -189,6 +197,8 @@ class _ChatScreenState extends State<ChatScreen> {
     widget.backend,
     conversationId: widget.conversationId,
     title: widget.title,
+    outbox: widget.outbox,
+    live: widget.live,
   );
   final _text = TextEditingController();
   bool _unarchived = false;
@@ -264,8 +274,13 @@ class _ChatScreenState extends State<ChatScreen> {
       if (isUser &&
           item.id == state.lastExchangeStartId &&
           !state.running &&
-          _chat.isLive)
+          _chat.isLive &&
+          item.outboxId == null)
         MessageAction.undo,
+      if (item is UserTurn &&
+          item.outboxId != null &&
+          item.sendState != SendState.sent)
+        MessageAction.cancel,
     ];
     final chosen = await showMessageMenu(
       context,
@@ -284,6 +299,10 @@ class _ChatScreenState extends State<ChatScreen> {
         await _chat.undo();
       case MessageAction.branch:
         await _branch(fromItemId: item.id);
+      case MessageAction.cancel:
+        if (item case UserTurn(:final outboxId?)) {
+          await _chat.cancelWaiting(outboxId);
+        }
       case null:
         break;
     }
@@ -829,6 +848,7 @@ class _ChatScreenState extends State<ChatScreen> {
               controller: _text,
               running: state.running,
               busyMode: state.busyMode,
+              offline: state.offline,
               enabled: state.phase == ChatPhase.ready,
               commands: state.commands,
               model: state.model == null
@@ -883,7 +903,16 @@ class _ChatScreenState extends State<ChatScreen> {
     return math.max(96, math.min(room * .6, room - chrome));
   }
 
+  /// The card waiting for the person. Offline an answer cannot reach the
+  /// server, so the card waits too, and says so, instead of taking a tap that
+  /// would be lost.
   Widget _decision(ChatState state) {
+    final card = _decisionCard(state);
+    if (!state.offline || card is! _Decision) return card;
+    return _Decision(key: card.key, child: _OfflineDecision(child: card.child));
+  }
+
+  Widget _decisionCard(ChatState state) {
     if (state.approvals.isNotEmpty) {
       final request = state.approvals.first;
       return _Decision(
@@ -1264,6 +1293,32 @@ class _Decision extends StatelessWidget {
       0,
     ),
     child: child,
+  );
+}
+
+/// A decision card that cannot be answered while the server is away: shown
+/// as it is, not tappable, with a line saying when it can be.
+class _OfflineDecision extends StatelessWidget {
+  const _OfflineDecision({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Semantics(
+        hint: Composer.needsServer,
+        child: AbsorbPointer(child: Opacity(opacity: .6, child: child)),
+      ),
+      const SizedBox(height: IrisSpace.xs),
+      Text(
+        'You can answer this once your server is back.',
+        textAlign: TextAlign.center,
+        style: context.type.caption.copyWith(color: context.palette.inkMuted),
+      ),
+    ],
   );
 }
 

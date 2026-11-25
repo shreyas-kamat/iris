@@ -54,8 +54,16 @@ class Composer extends StatelessWidget {
     this.onVoice,
     this.onContext,
     this.busyMode = BusyMode.interrupt,
+    this.offline = false,
     super.key,
   });
+
+  /// The server is away: typing still works (messages wait), but the model
+  /// chip, dictation and calls need the server and say so.
+  final bool offline;
+
+  /// What a control that needs the server says while it is away.
+  static const needsServer = 'Needs your server';
 
   final TextEditingController controller;
 
@@ -174,6 +182,7 @@ class Composer extends StatelessWidget {
         final showVoice =
             voiceMode &&
             onVoice != null &&
+            !offline &&
             !running &&
             !canSend &&
             attachments.isEmpty;
@@ -330,10 +339,18 @@ class Composer extends StatelessWidget {
                                 if (model case final model?
                                     when recording == null) ...[
                                   Flexible(
-                                    child: _ModelChip(
-                                      model: model,
-                                      onTap: onModel,
-                                    ),
+                                    child: offline
+                                        ? Tooltip(
+                                            message: needsServer,
+                                            child: Semantics(
+                                              hint: needsServer,
+                                              child: _ModelChip(model: model),
+                                            ),
+                                          )
+                                        : _ModelChip(
+                                            model: model,
+                                            onTap: onModel,
+                                          ),
                                   ),
                                   const SizedBox(width: IrisSpace.xs),
                                 ],
@@ -343,10 +360,22 @@ class Composer extends StatelessWidget {
                             ),
                           ),
                           if (showMic) ...[
-                            _MicButton(
-                              key: const ValueKey('mic'),
-                              onTap: enabled ? onMic : null,
-                            ),
+                            if (offline)
+                              Tooltip(
+                                message: needsServer,
+                                child: Semantics(
+                                  hint: needsServer,
+                                  child: const _MicButton(
+                                    key: ValueKey('mic'),
+                                    onTap: null,
+                                  ),
+                                ),
+                              )
+                            else
+                              _MicButton(
+                                key: const ValueKey('mic'),
+                                onTap: enabled ? onMic : null,
+                              ),
                             const SizedBox(width: IrisSpace.xs),
                           ],
                           // Send, Stop and Talk share one slot, so the action

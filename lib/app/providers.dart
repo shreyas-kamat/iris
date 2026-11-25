@@ -242,6 +242,7 @@ final activeChatProvider = FutureProvider<ChatBackend?>((ref) async {
     store: ref.watch(offlineStoreProvider),
     serverId: config.id,
     live: () => session.state.phase != LinkPhase.retrying,
+    outbox: await ref.watch(activeOutboxProvider.future),
   );
   ref.onDispose(() => unawaited(chat.dispose()));
   return chat;

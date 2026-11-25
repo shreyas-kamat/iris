@@ -59,6 +59,9 @@ final class OfflineChatBackend
 
   String get profile => _inner.profile;
 
+  /// Whether the server is believed reachable right now.
+  bool get isLive => _live();
+
   ChatKey _key(String storedId) => ChatKey(serverId, profile, storedId);
 
   static const _needsServer = Err<Never>(

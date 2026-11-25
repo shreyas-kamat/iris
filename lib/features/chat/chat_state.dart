@@ -56,6 +56,7 @@ final class ChatState {
     this.queue = const [],
     this.queuePaused = false,
     this.busyMode = BusyMode.interrupt,
+    this.offline = false,
   });
 
   final ChatPhase phase;
@@ -115,6 +116,10 @@ final class ChatState {
   /// What sending does while a reply runs.
   final BusyMode busyMode;
 
+  /// The server cannot be reached: messages wait on the phone, and controls
+  /// that need the server are disabled.
+  final bool offline;
+
   bool get running => turn != TurnPhase.idle;
 
   ChatState copyWith({
@@ -143,6 +148,7 @@ final class ChatState {
     List<QueuedMessage>? queue,
     bool? queuePaused,
     BusyMode? busyMode,
+    bool? offline,
   }) => ChatState(
     phase: phase ?? this.phase,
     items: items ?? this.items,
@@ -168,6 +174,7 @@ final class ChatState {
     queue: queue ?? this.queue,
     queuePaused: queuePaused ?? this.queuePaused,
     busyMode: busyMode ?? this.busyMode,
+    offline: offline ?? this.offline,
   );
 
   /// The state after [event].
@@ -250,6 +257,7 @@ final class ChatState {
         queue: queue,
         queuePaused: queuePaused,
         busyMode: busyMode,
+        offline: offline,
       );
 
   /// An earlier page, above what is shown.
@@ -279,6 +287,7 @@ final class ChatState {
     queue: queue,
     queuePaused: queuePaused,
     busyMode: busyMode,
+    offline: offline,
   );
 
   /// The id of the last turn the person started: where "the last exchange"

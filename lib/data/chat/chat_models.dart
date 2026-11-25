@@ -44,6 +44,18 @@ sealed class TranscriptItem {
   final String id;
 }
 
+/// Where a message the person wrote is on its way to the server.
+enum SendState {
+  /// With the server (or never queued).
+  sent,
+
+  /// Typed while the server was away; kept on the phone until it is back.
+  waiting,
+
+  /// Tried, and the server could not be reached; tried again later.
+  retrying,
+}
+
 /// Something the person said.
 final class UserTurn extends TranscriptItem {
   const UserTurn({
@@ -54,7 +66,15 @@ final class UserTurn extends TranscriptItem {
     this.steerPending = false,
     this.steerStep,
     this.fromQueue = false,
+    this.sendState = SendState.sent,
+    this.outboxId,
   }) : super(id);
+
+  /// Whether it has reached the server yet.
+  final SendState sendState;
+
+  /// Its place in the offline queue, while it has one.
+  final int? outboxId;
 
   final String text;
 
@@ -73,7 +93,11 @@ final class UserTurn extends TranscriptItem {
   /// Sent from the queue tray when the previous turn finished.
   final bool fromQueue;
 
-  UserTurn copyWith({bool? steerPending, int? steerStep}) => UserTurn(
+  UserTurn copyWith({
+    bool? steerPending,
+    int? steerStep,
+    SendState? sendState,
+  }) => UserTurn(
     id: id,
     text: text,
     steered: steered,
@@ -81,6 +105,8 @@ final class UserTurn extends TranscriptItem {
     steerPending: steerPending ?? this.steerPending,
     steerStep: steerStep ?? this.steerStep,
     fromQueue: fromQueue,
+    sendState: sendState ?? this.sendState,
+    outboxId: outboxId,
   );
 }
 

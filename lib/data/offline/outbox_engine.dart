@@ -128,10 +128,13 @@ final class QueuedDelete extends OutboxItem {
 
 /// The server refused a queued item, which has been dropped.
 final class OutboxNotice {
-  const OutboxNotice(this.text, this.sessionId);
+  const OutboxNotice(this.text, this.sessionId, {this.itemId});
 
   final String text;
   final String? sessionId;
+
+  /// The dropped item, so the screen can take its message away.
+  final int? itemId;
 }
 
 /// One server's queue.
@@ -491,7 +494,7 @@ final class OutboxEngine {
         return _Next.stop;
       case Err(:final failure):
         await cancel(row.id);
-        _notice(await refused(_reason(failure)), item.sessionId);
+        _notice(await refused(_reason(failure)), item.sessionId, item.id);
         return _Next.go;
     }
   }
@@ -513,6 +516,7 @@ final class OutboxEngine {
       _notice(
         "Couldn't send to ${await _title(item.profile, chatId)}: ${_reason(failure)}",
         item.sessionId,
+        item.id,
       );
       return _Next.go;
     }
@@ -743,8 +747,10 @@ final class OutboxEngine {
           _ => 'the server said no',
         };
 
-  void _notice(String text, String? sessionId) {
-    if (!_notices.isClosed) _notices.add(OutboxNotice(text, sessionId));
+  void _notice(String text, String? sessionId, int itemId) {
+    if (!_notices.isClosed) {
+      _notices.add(OutboxNotice(text, sessionId, itemId: itemId));
+    }
   }
 }
 
