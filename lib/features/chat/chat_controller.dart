@@ -24,6 +24,7 @@ import '../../data/rpc/rpc_frame.dart';
 import 'chat_state.dart';
 import 'links.dart';
 import 'prompt_records.dart' as records;
+import 'server_offline_watch.dart';
 
 typedef ToastCallback =
     void Function(
@@ -104,6 +105,14 @@ final class ChatController extends ValueNotifier<ChatState> {
   StreamSubscription<({String localId, String storedId})>? _createdWatch;
   StreamSubscription<OutboxNotice>? _noticeWatch;
   StreamSubscription<bool>? _linkWatch;
+
+  /// Notices a reply the server dropped; null without offline support.
+  ServerOfflineWatch? _offlineWatch;
+
+  /// Saved rows when the running turn began, and its prompt: where its
+  /// Server Offline line goes.
+  Future<int>? _rowsAtTurnStart;
+  String? _turnPrompt;
   String? _runtimeId;
   StreamSubscription<ChatEvent>? _subscription;
   StreamSubscription<void>? _reconnects;
@@ -178,10 +187,22 @@ final class ChatController extends ValueNotifier<ChatState> {
   Future<void> open() async {
     _subscription ??= _backend.events.listen(_onEvent);
     _reconnects ??= _backend.reconnected.listen((_) => unawaited(_comeBack()));
-    if (_live != null) {
-      _linkWatch ??= _backend.liveChanges.listen(
-        (live) => _update(value.copyWith(offline: !live)),
+    if (_offlineOf(_backend) case final offline? when _offlineWatch == null) {
+      _offlineWatch = ServerOfflineWatch(
+        ping: offline.ping,
+        onOffline: () => unawaited(_markOffline()),
       );
+      if (value.running) _turnBegan();
+    }
+    if (_live != null) {
+      _linkWatch ??= _backend.liveChanges.listen((live) {
+        if (live) {
+          _offlineWatch?.linkBack();
+        } else {
+          _offlineWatch?.linkLost();
+        }
+        _update(value.copyWith(offline: !live));
+      });
       _update(value.copyWith(offline: !_live()));
     }
     if (_outbox case final outbox?) {
@@ -1473,6 +1494,7 @@ final class ChatController extends ValueNotifier<ChatState> {
               .where((l) => l.requestId == withdrawn.requestId)
               .firstOrNull;
     final wasRunning = value.running;
+    _offlineWatch?.eventSeen();
     _update(value.apply(event));
     if (inputBefore != null) {
       _update(
@@ -1506,7 +1528,50 @@ final class ChatController extends ValueNotifier<ChatState> {
   }
 
   void _update(ChatState next) {
-    if (!_disposed) value = next;
+    if (_disposed) return;
+    final was = value.running;
+    value = next;
+    // A reply is watched for the whole time it runs, however it started.
+    if (!was && next.running) _turnBegan();
+    if (was && !next.running) _offlineWatch?.turnEnded();
+  }
+
+  void _turnBegan() {
+    final watch = _offlineWatch;
+    final offline = _offlineOf(_backend);
+    final storedId = _storedId;
+    if (watch == null) return;
+    _turnPrompt = value.items.whereType<UserTurn>().lastOrNull?.text;
+    _rowsAtTurnStart = offline != null && storedId != null
+        ? offline.savedRows(storedId)
+        : null;
+    watch.turnStarted();
+  }
+
+  /// The server went away mid-reply: a lasting Server Offline line here and
+  /// in the saved history, and the reply stops waiting.
+  Future<void> _markOffline() async {
+    final at = clock();
+    final id = 'offline-${at.millisecondsSinceEpoch}';
+    _update(
+      value.settled().copyWith(
+        items: [
+          ...value.settled().items,
+          OfflineMarker(id: id, at: at),
+        ],
+      ),
+    );
+    final offline = _offlineOf(_backend);
+    final storedId = _storedId;
+    if (offline == null || storedId == null) return;
+    final rows = await (_rowsAtTurnStart ?? offline.savedRows(storedId));
+    await offline.addMarker(
+      storedId,
+      id: id,
+      at: at,
+      rowsBeforeTurn: rows,
+      prompt: _turnPrompt,
+    );
   }
 
   @override
@@ -1518,6 +1583,7 @@ final class ChatController extends ValueNotifier<ChatState> {
     unawaited(_queueWatch?.cancel());
     unawaited(_createdWatch?.cancel());
     unawaited(_noticeWatch?.cancel());
+    _offlineWatch?.dispose();
     super.dispose();
   }
 }

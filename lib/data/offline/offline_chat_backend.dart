@@ -75,6 +75,27 @@ final class OfflineChatBackend
   /// Whether the gateway still answers. Offline without a request.
   Future<Result<void>> ping() => _online(_inner.ping);
 
+  /// How many rows of [storedId] are saved: where a Server Offline line is
+  /// anchored when its turn began.
+  Future<int> savedRows(String storedId) => _store.rowCount(_key(storedId));
+
+  /// Keeps a Server Offline line in [storedId]'s saved history.
+  Future<void> addMarker(
+    String storedId, {
+    required String id,
+    required DateTime at,
+    required int rowsBeforeTurn,
+    String? prompt,
+  }) => _store.addMarker(
+    MarkerRecord(
+      id: id,
+      chat: _key(storedId),
+      at: at,
+      rowsBeforeTurn: rowsBeforeTurn,
+      prompt: prompt,
+    ),
+  );
+
   // --- History --------------------------------------------------------------
 
   @override

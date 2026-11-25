@@ -5,16 +5,25 @@ library;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iris/core/failure.dart';
+import 'package:iris/core/json.dart';
 import 'package:iris/core/result.dart';
+import 'package:iris/data/chat/chat_backend.dart';
 import 'package:iris/data/chat/chat_event.dart';
 import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/data/db/database.dart' show IrisDatabase, ServersCompanion;
+import 'package:iris/data/net/server_config.dart';
+import 'package:iris/data/net/server_connection.dart';
+import 'package:iris/data/offline/offline_chat_backend.dart';
+import 'package:iris/data/offline/offline_store.dart';
 import 'package:iris/data/offline/outbox_engine.dart';
+import 'package:iris/data/rpc/dashboard_session.dart';
 import 'package:iris/features/chat/chat_controller.dart';
 import 'package:iris/features/chat/chat_screen.dart';
 import 'package:iris/features/chat/decision_cards.dart';
 
 import '../../support/fake_chat_backend.dart';
+import '../../support/fake_http.dart';
+import '../../support/fake_wire_socket.dart';
 import '../../support/harness.dart';
 
 void main() {
@@ -176,6 +185,95 @@ void main() {
         chat.value.items.whereType<Notice>().single.text,
         contains('Needs your server'),
       );
+    });
+  });
+
+  group('marker', () {
+    late FakeHttp http;
+    late FakeWireSocket socket;
+    late DashboardSession session;
+    late DashboardChat inner;
+    late IrisDatabase db;
+    late OfflineStore store;
+    late OfflineChatBackend offline;
+    const chat = ChatKey('s', 'default', 'abc');
+
+    setUp(() async {
+      http = FakeHttp()
+        ..on(
+          'POST',
+          '/api/auth/ws-ticket',
+          (_) => FakeReply.json({'ticket': 't'}),
+        );
+      final connection = ServerConnection.create(
+        const ServerConfig(id: 's', baseUrl: 'https://h.example', label: 'H'),
+        adapter: http,
+      );
+      session = DashboardSession(
+        http: connection,
+        // A dropped link stays down for the test.
+        backoff: (_) => const Duration(hours: 1),
+        connector: (uri, headers) async => socket = FakeWireSocket(),
+      );
+      await session.start();
+      inner = DashboardChat(session);
+      db = IrisDatabase(NativeDatabase.memory());
+      store = OfflineStore(db);
+      await db
+          .into(db.servers)
+          .insert(
+            ServersCompanion.insert(id: 's', baseUrl: 'http://x', label: 'x'),
+          );
+      await store.upsertSessions('s', 'default', [
+        Json.of({'id': 'abc'}),
+      ], archived: false);
+      await store.replaceRows(chat, [
+        for (var i = 0; i < 4; i++)
+          Json.of({
+            'id': 10 + i,
+            'role': i.isEven ? 'user' : 'assistant',
+            'content': 'row $i',
+          }),
+      ]);
+      // Saved rows are read as they are: the server is not asked.
+      offline = OfflineChatBackend(
+        inner,
+        store: store,
+        serverId: 's',
+        live: () => false,
+      );
+      addTearDown(() async {
+        await inner.dispose();
+        await session.dispose();
+        connection.close();
+        await db.close();
+      });
+    });
+
+    test('a marker survives reopening the chat', () async {
+      final first = ChatController(offline, conversationId: 'abc');
+      await first.open();
+      // A reply is under way when the link drops.
+      socket.pushEvent('message.start', 'abc', {});
+      await pumpEventQueue();
+      expect(first.value.running, isTrue);
+      await socket.serverCloses();
+      await pumpEventQueue(times: 30);
+
+      final live = first.value.items.whereType<OfflineMarker>().single;
+      expect(first.value.running, isFalse);
+      first.dispose();
+
+      final saved = (await store.markers(chat)).single;
+      expect(saved.id, live.id);
+      expect(saved.rowsBeforeTurn, 4);
+
+      final again = ChatController(offline, conversationId: 'abc');
+      addTearDown(again.dispose);
+      await again.open();
+      final items = again.value.items;
+      expect(items.last, isA<OfflineMarker>());
+      expect(items.whereType<OfflineMarker>().single.id, live.id);
     });
   });
 
