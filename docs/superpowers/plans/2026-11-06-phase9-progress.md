@@ -36,7 +36,7 @@ newest last. Models are the minimum; a higher one is fine.
 | C-plan | Implementation plan with segment table (`2026-11-23-offline-cache.md`) | Opus | done (awaiting the user's review) | see journal |
 | CB1 | Task 1: read-only live probe | Sonnet | done | `0416ead` |
 | CB2 | Tasks 2–4: schema v5, read cache, history sync | Sonnet | done | `05b8e1e` |
-| CB3 | Tasks 5–8: cached history, outbox, offline chat, marker | Opus | todo | |
+| CB3 | Tasks 5–8: cached history, outbox, offline chat, marker | Opus | doing | |
 | CB4 | Tasks 9–10: sync engine, file store | Sonnet | todo | |
 | CB5 | Tasks 11–12: offline line, storage, demo and phase check | Sonnet | todo | |
 | CB6 | Task 13: device pass (Moto G45) | Sonnet | todo | |
@@ -831,3 +831,18 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
   7. `DashboardChat.rowsFrom` takes the total from the last `messageCount` call for that chat; it remembers whether the route honours `order=latest` and falls back to `offset=start` if not.
 - Decisions for later tasks: `OfflineStore`, `ChatKey`, `CachedRow(ordinal, row: Json)`, `MarkerRecord` are in `lib/data/offline/offline_store.dart`; `ReadCache.servedFromCache` (DateTime? stream) feeds the offline line; `ReadCache.unreachable(failure)` is the shared test for "server not reachable"; `HistoryRowsSource` is implemented by `DashboardChat`.
 - segment CB2 complete. Next: CB3 (Opus), Task 5 `CachedHistory`, marker item, `OfflineChatBackend` reads.
+
+### CB3 - Task 5 - done - 2026-11-26 - Opus 5.5
+- Running as Opus 5.5. Git matched the log (CB2 `05b8e1e`; HEAD `1455754`). A `dart format` reflow of `test/data/offline/read_cache_test.dart` was already uncommitted (formatting only); left as is.
+- Commits: 3b33f8d serve chat history and lists from the saved copy
+- Verified: `cached_history_test` and `offline_chat_backend_test` failed to compile first (no files), then 20 pass; `flutter test --exclude-tags live` -> 2,017 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only.
+- Deviations (rulings):
+  1. `OfflineChatBackend` takes no `outbox`/`files` yet; Task 6 and Task 10 add them. Offline `create`/`submit`/`rename`/`delete` fail as offline ("Needs your server.") until Task 6.
+  2. `live` in `activeChatProvider` is `session.state.phase != retrying` (the read cache's rule), so signed-out and blocked links still reach the server and show their real failure.
+  3. Only the newest page refreshes; earlier pages come from the saved rows. Online, a refusal with nothing saved is returned as is; an unreachable failure or a refusal with rows saved serves the saved page. Offline with nothing saved: offline failure.
+  4. A saved row without an `id` is given `row-<ordinal>` before parsing, so items stay distinct across the runs between markers and across pages.
+  5. A marker's anchor is clamped to the rows that exist now (survives an undo); `rowsBeforeTurn == 0` with no prompt goes at the top of the first page.
+  6. `DashboardSession.ping()` (10 s default) added; `DashboardChat.ping()` uses it. `loadMediaImage` offline returns null without a request.
+  7. Drift's generated row class is also named `OfflineMarker`; tests import `database.dart` with `show`.
+  8. `providers_test` "conversations wait for a live link" now pins the new rule: the list loads while connecting and is read again when the link comes up.
+- Next: Task 6, `OutboxEngine`.
