@@ -34,7 +34,7 @@ newest last. Models are the minimum; a higher one is fine.
 | 9.3 | **Offline cache and paging** (`feat/offline-cache`) | | | |
 | C-spec | Brainstorm and design | Opus | done | `b2ccb53` |
 | C-plan | Implementation plan with segment table (`2026-11-23-offline-cache.md`) | Opus | done (awaiting the user's review) | see journal |
-| CB1 | Task 1: read-only live probe | Sonnet | todo | |
+| CB1 | Task 1: read-only live probe | Sonnet | blocked (server 502) | |
 | CB2 | Tasks 2–4: schema v5, read cache, history sync | Sonnet | todo | |
 | CB3 | Tasks 5–8: cached history, outbox, offline chat, marker | Opus | todo | |
 | CB4 | Tasks 9–10: sync engine, file store | Sonnet | todo | |
@@ -800,3 +800,9 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Deviations from the spec's mechanism (still approach B): read-mostly screens are cached at the two transport boundaries (`ApiClient.get`, `DashboardSession.call`) by one `ReadCache` with an allow-list, instead of one wrapper per repository; chat history is always served from the saved rows (refreshed first when online), so markers are placed the same way online and offline. Marker anchor refined: after the stored prompt of the stopped turn, else after the last row known at turn start.
 - Decisions for later tasks: Cloudflare 502/503/504/520–530 count as unreachable (Review Focus 2). Usage comes from `model.options`, so caching that RPC covers it.
 - segment C-plan complete. Next: CB1 (Sonnet), Task 1 read-only probe (tell the user first and wait for a yes).
+
+### CB1 - blocked - 2026-11-25 - Sonnet 5.5
+- User approved the read-only probe and the plan as written. Git matched the log (HEAD `a6e1014`).
+- Wrote `test/live/offline_probe_live_test.dart` (GETs only; prints keys, counts, orderings). Two runs: the very first call (`GET /api/profiles`) and the profile sessions list both answered Cloudflare HTTP 502 ("origin returned an invalid or incomplete response"), so F1-F5 are not measured.
+- Needs the user: check that `hermes-dashboard` is up on the server (it is the origin behind the tunnel), then rerun `flutter test --tags live --run-skipped test/live/offline_probe_live_test.dart`.
+- Next: rerun the probe, write "Probe findings" into the plan, commit.
