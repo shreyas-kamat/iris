@@ -35,7 +35,7 @@ newest last. Models are the minimum; a higher one is fine.
 | C-spec | Brainstorm and design | Opus | done | `b2ccb53` |
 | C-plan | Implementation plan with segment table (`2026-11-23-offline-cache.md`) | Opus | done (awaiting the user's review) | see journal |
 | CB1 | Task 1: read-only live probe | Sonnet | done | `0416ead` |
-| CB2 | Tasks 2–4: schema v5, read cache, history sync | Sonnet | todo | |
+| CB2 | Tasks 2–4: schema v5, read cache, history sync | Sonnet | done | `05b8e1e` |
 | CB3 | Tasks 5–8: cached history, outbox, offline chat, marker | Opus | todo | |
 | CB4 | Tasks 9–10: sync engine, file store | Sonnet | todo | |
 | CB5 | Tasks 11–12: offline line, storage, demo and phase check | Sonnet | todo | |
@@ -813,3 +813,21 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Deviations: the server moved to a new host. The public `hermes.shreyaskamat.in` answered Cloudflare 502 with Access headers (tunnel origin not reaching the new host; the dashboard itself answers 200 on `http://100.106.91.101:9119`). The probe now honours `IRIS_LIVE_BASE_URL` as an override of the config's `base_url`; the config file was not touched.
 - Decisions for later tasks: order=latest honoured, rows oldest-first in a page, `id` stable but not contiguous, `timestamp` float seconds; list rows have `last_active` and `message_count` (read the raw row, the model drops them); the session row has `message_count` but no `last_active`. Task 4's rule stands unchanged. The public URL needs the tunnel fixed before the device pass (CB6).
 - segment CB1 complete. Next: CB2 (Sonnet), Task 2 schema v5 and OfflineStore.
+
+### CB2 - doing - 2026-11-26 - Sonnet 5.5
+- Running as Sonnet 5.5. Git matches the log (CB1 `0416ead` in history; HEAD `c59e72e`, clean apart from the regenerated Windows plugin files, the untracked Phase 10-15 drafts and `store/screenshots/`, none to be committed).
+- Next: Task 2, schema v5 and `OfflineStore` (tests first).
+
+### CB2 - Tasks 2-4 - done - 2026-11-26 - Sonnet 5.5
+- Commits: 73c9383 schema v5 and the offline store; bca6a7a read cache for GETs and RPC reads; 05b8e1e incremental history rows
+- Verified: each task's tests failed first (missing members or files), then passed. `flutter test --exclude-tags live` -> 1,997 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only. New tests: `offline_store_test` (12), `migration_v5_test` (1), `read_cache_test` (17), `history_sync_test` (8), plus 4 `DashboardChat` row-source cases in `chat_backend_test`.
+- Deviations (rulings):
+  1. `upsertSessions` takes `offset` (position in the server's list) so a later page continues after the first; `CachedSessions` gained `position`, `syncedMessageCount`, `lastActive`, `syncPriority`. An upsert never touches the sync columns.
+  2. `putDoc`/`doc` have no profile argument (the key carries the profile), so `CachedDocuments.profile` is always `default`; it is in the primary key as the plan says.
+  3. The v5 migration rebuilds a table only if it exists, else creates it (the old v1 migration test starts from a partial database). `Outbox` got `profile` through the same path.
+  4. `ReadCache` has no `clock` parameter (the store owns the clock). `live` starts true and `ServerRepository` sets it false only while the link is `retrying`; signed-out and blocked links still reach the server so their real failure shows. The cache is created once per server and set on the `ApiClient` (in `connectionFor` and `addServer`) and on the `DashboardSession`.
+  5. `removeSessionsNotIn` needs the active and archived ids together (it forgets any chat not in `keep`).
+  6. `ChatHistorySync.refresh(storedId, {lastActive, verifyTail})`: with an unchanged count it makes one count request and nothing else; Task 9 passes `verifyTail: true` when `last_active` moved without the count changing. Appending is one request starting at the last saved row (it doubles as the check). A short or failed request saves nothing.
+  7. `DashboardChat.rowsFrom` takes the total from the last `messageCount` call for that chat; it remembers whether the route honours `order=latest` and falls back to `offset=start` if not.
+- Decisions for later tasks: `OfflineStore`, `ChatKey`, `CachedRow(ordinal, row: Json)`, `MarkerRecord` are in `lib/data/offline/offline_store.dart`; `ReadCache.servedFromCache` (DateTime? stream) feeds the offline line; `ReadCache.unreachable(failure)` is the shared test for "server not reachable"; `HistoryRowsSource` is implemented by `DashboardChat`.
+- segment CB2 complete. Next: CB3 (Opus), Task 5 `CachedHistory`, marker item, `OfflineChatBackend` reads.
