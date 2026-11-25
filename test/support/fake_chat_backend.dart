@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:iris/core/failure.dart';
+import 'package:iris/core/json.dart';
 import 'package:iris/core/result.dart';
 import 'package:iris/data/chat/attachment.dart';
 import 'package:iris/data/chat/chat_backend.dart';
@@ -13,9 +14,34 @@ import 'package:iris/data/chat/chat_event.dart';
 import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/data/chat/connection_models.dart';
 import 'package:iris/data/genui/genui_models.dart';
+import 'package:iris/data/offline/history_sync.dart';
 
-final class FakeChatBackend implements ChatBackend, SurfaceBackend {
+final class FakeChatBackend
+    implements ChatBackend, SurfaceBackend, HistoryRowsSource {
   final _events = StreamController<ChatEvent>.broadcast();
+
+  /// The stored rows of every chat, oldest first, as [HistoryRowsSource]
+  /// serves them.
+  List<Json> serverRows = [];
+
+  @override
+  Future<Result<int>> messageCount(String storedId) async =>
+      Ok(serverRows.length);
+
+  @override
+  Future<Result<HistoryRows>> rowsFrom(
+    String storedId, {
+    required int start,
+    required int count,
+  }) async {
+    final end = (start + count).clamp(0, serverRows.length);
+    return Ok(
+      HistoryRows(
+        serverRows.sublist(start.clamp(0, end), end),
+        serverRows.length,
+      ),
+    );
+  }
   final _reconnects = StreamController<void>.broadcast();
   final _live = StreamController<bool>.broadcast();
 

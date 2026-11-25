@@ -15,6 +15,7 @@ import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/net/server_connection.dart';
 import 'package:iris/data/offline/offline_chat_backend.dart';
 import 'package:iris/data/offline/offline_store.dart';
+import 'package:iris/data/offline/outbox_engine.dart';
 import 'package:iris/data/rpc/dashboard_session.dart';
 
 import '../../support/fake_http.dart';
@@ -220,6 +221,76 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     await sub.cancel();
     expect(got, isNotEmpty);
+  });
+
+  group('with a queue', () {
+    late OutboxEngine outbox;
+
+    setUp(() {
+      outbox = OutboxEngine(db, serverId: 's', backendFor: (_) => inner);
+      chat = OfflineChatBackend(
+        inner,
+        store: store,
+        serverId: 's',
+        live: () => live,
+        outbox: outbox,
+      );
+      addTearDown(outbox.dispose);
+      http.on(
+        'GET',
+        '/api/profiles/sessions',
+        (_) => FakeReply.json({
+          'sessions': [
+            {'id': 'a', 'title': 'Alpha', 'message_count': 3},
+            {'id': 'b', 'title': 'Beta', 'message_count': 2},
+          ],
+          'total': 2,
+        }),
+      );
+    });
+
+    test('offline rename and delete are queued and return Ok', () async {
+      live = false;
+      final requests = http.requests.length;
+      expect((await chat.rename('a', 'Renamed')).isOk, isTrue);
+      expect((await chat.delete('b')).isOk, isTrue);
+      expect(http.requests.length, requests);
+      final pending = await outbox.pending('default');
+      expect(pending.whereType<QueuedRename>().single.title, 'Renamed');
+      expect(pending.whereType<QueuedDelete>().single.sessionId, 'b');
+    });
+
+    test('online rename goes straight to the server', () async {
+      http.on('PATCH', '/api/sessions/a', (_) => FakeReply.json({'ok': true}));
+      expect((await chat.rename('a', 'Renamed')).isOk, isTrue);
+      expect(http.to('/api/sessions/a'), hasLength(1));
+      expect(await outbox.pending('default'), isEmpty);
+    });
+
+    test('the list shows queued renames, deletes and new chats', () async {
+      await outbox.queueRename('default', 'a', 'Renamed', previous: 'Alpha');
+      await outbox.queueDelete('default', 'b');
+      final fresh = await outbox.queueSend(
+        'default',
+        null,
+        'Plan a three day trip to the mountains with my family please',
+      );
+      final page = (await chat.conversations(0)).valueOrNull!;
+      expect([for (final c in page.items) c.id], [fresh.localId, 'a']);
+      expect(
+        page.items.first.title,
+        'Plan a three day trip to the mountains w',
+      );
+      expect(page.items.last.title, 'Renamed');
+      expect(page.total, 2);
+
+      final later = (await chat.conversations(50)).valueOrNull!;
+      expect(
+        later.items.map((c) => c.id),
+        isNot(contains(fresh.localId)),
+        reason: 'new chats go on the first page only',
+      );
+    });
   });
 
   test('ping offline fails as offline without a request', () async {

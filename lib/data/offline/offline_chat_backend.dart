@@ -22,6 +22,7 @@ import '../genui/genui_models.dart';
 import 'cached_history.dart';
 import 'history_sync.dart';
 import 'offline_store.dart';
+import 'outbox_engine.dart';
 import 'read_cache.dart';
 
 final class OfflineChatBackend
@@ -31,6 +32,7 @@ final class OfflineChatBackend
     required OfflineStore store,
     required this.serverId,
     required bool Function() live,
+    this.outbox,
   }) : _store = store,
        _live = live,
        _history = CachedHistory(store),
@@ -51,6 +53,9 @@ final class OfflineChatBackend
   final bool Function() _live;
 
   final String serverId;
+
+  /// Where offline renames and deletes wait; without it they fail as offline.
+  final OutboxEngine? outbox;
 
   String get profile => _inner.profile;
 
@@ -105,14 +110,77 @@ final class OfflineChatBackend
   @override
   Stream<bool> get liveChanges => _inner.liveChanges;
 
-  // Read-mostly: the ReadCache under these answers offline.
+  // Read-mostly: the ReadCache under these answers offline. What waits in the
+  // queue is laid over them, so the list shows what the person did.
   @override
-  Future<Result<ConversationPage>> conversations(int offset) =>
-      _inner.conversations(offset);
+  Future<Result<ConversationPage>> conversations(int offset) async =>
+      _overlay(await _inner.conversations(offset), newChats: offset == 0);
 
   @override
-  Future<Result<ConversationPage>> archivedConversations(int offset) =>
-      _inner.archivedConversations(offset);
+  Future<Result<ConversationPage>> archivedConversations(int offset) async =>
+      _overlay(await _inner.archivedConversations(offset), newChats: false);
+
+  /// Characters of a new chat's first message used as its title until the
+  /// server names it.
+  static const newChatTitleLength = 40;
+
+  Future<Result<ConversationPage>> _overlay(
+    Result<ConversationPage> page, {
+    required bool newChats,
+  }) async {
+    final queue = outbox;
+    if (queue == null || page is! Ok<ConversationPage>) return page;
+    final waiting = await queue.pending(profile);
+    if (waiting.isEmpty) return page;
+    final titles = <String, String>{};
+    final deleted = <String>{};
+    final fresh = <ConversationSummary>[];
+    for (final item in waiting) {
+      final id = item.sessionId;
+      if (id == null) continue;
+      switch (item) {
+        case QueuedRename(:final title):
+          titles[id] = title;
+        case QueuedDelete():
+          deleted.add(id);
+        case QueuedSend(newChat: true, :final text) when newChats:
+          final first = text.trim().replaceAll(RegExp(r'\s+'), ' ');
+          fresh.add(
+            ConversationSummary(
+              id: id,
+              title: first.length <= newChatTitleLength
+                  ? first
+                  : first.substring(0, newChatTitleLength),
+              messageCount: 1,
+              startedAt: item.createdAt,
+              profile: profile,
+            ),
+          );
+        case QueuedSend():
+      }
+    }
+    final value = page.value;
+    return Ok(
+      ConversationPage(
+        items: [
+          ...fresh.reversed,
+          for (final row in value.items)
+            if (!deleted.contains(row.id))
+              titles[row.id] == null
+                  ? row
+                  : ConversationSummary(
+                      id: row.id,
+                      title: titles[row.id]!,
+                      startedAt: row.startedAt,
+                      messageCount: row.messageCount,
+                      source: row.source,
+                      profile: row.profile,
+                    ),
+        ],
+        total: value.total,
+      ),
+    );
+  }
 
   @override
   Future<Result<List<AgentProfile>>> profiles() => _inner.profiles();
@@ -163,8 +231,14 @@ final class OfflineChatBackend
   );
 
   @override
-  Future<Result<void>> delete(String storedId) =>
-      _online(() => _inner.delete(storedId));
+  Future<Result<void>> delete(String storedId) async {
+    final queue = outbox;
+    if (_live() || queue == null) {
+      return _online(() => _inner.delete(storedId));
+    }
+    await queue.queueDelete(profile, storedId);
+    return const Ok(null);
+  }
 
   @override
   Future<Result<int>> undo(String runtimeId) =>
@@ -276,8 +350,19 @@ final class OfflineChatBackend
       _online(() => _inner.answerInput(request, value));
 
   @override
-  Future<Result<void>> rename(String storedId, String title) =>
-      _online(() => _inner.rename(storedId, title));
+  Future<Result<void>> rename(String storedId, String title) async {
+    final queue = outbox;
+    if (_live() || queue == null) {
+      return _online(() => _inner.rename(storedId, title));
+    }
+    await queue.queueRename(
+      profile,
+      storedId,
+      title,
+      previous: await _store.chatTitle(_key(storedId)),
+    );
+    return const Ok(null);
+  }
 
   @override
   Future<Result<void>> setArchived(String storedId, {required bool archived}) =>

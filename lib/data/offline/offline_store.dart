@@ -270,6 +270,16 @@ final class OfflineStore {
     }
   });
 
+  /// The saved title of [chat], for messages about it; null when unsaved or
+  /// untitled.
+  Future<String?> chatTitle(ChatKey chat) async {
+    final row = await (_db.select(
+      _db.cachedSessions,
+    )..where((t) => _sessionOf(t, chat))).getSingleOrNull();
+    final title = row?.title.trim();
+    return title == null || title.isEmpty ? null : title;
+  }
+
   /// Saved list rows in the order the server gave them.
   Future<List<Json>> sessionRows(
     String serverId,
