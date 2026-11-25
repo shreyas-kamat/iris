@@ -201,6 +201,24 @@ final class DashboardSession {
     return cache == null ? send() : cache.call(method, params, send);
   }
 
+  /// Proves the live socket still reaches the gateway. Offline without a
+  /// socket, so no request is made.
+  Future<Result<void>> ping({Duration timeout = const Duration(seconds: 10)}) {
+    final client = _client;
+    if (client == null || !client.isOpen) {
+      return Future.value(
+        const Err(
+          IrisFailure(
+            FailureKind.offline,
+            message: 'Not connected to the dashboard.',
+            endpoint: 'ping',
+          ),
+        ),
+      );
+    }
+    return client.ping(timeout: timeout);
+  }
+
   /// Answers server request [id] on the live socket. False when there is no
   /// live socket, in which case the gateway withdraws the request itself.
   bool replyToServerRequest(String id, Map<String, Object?> result) =>

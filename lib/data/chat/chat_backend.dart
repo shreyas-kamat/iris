@@ -521,6 +521,10 @@ final class DashboardChat
     }),
   );
 
+  /// Whether the gateway still answers on the live socket, within the 10 s
+  /// the session allows a ping.
+  Future<Result<void>> ping() => _session.ping();
+
   /// The row count each chat had when [messageCount] last asked, so
   /// [rowsFrom] can turn an oldest-based window into the newest-based offset
   /// the route wants without asking again.

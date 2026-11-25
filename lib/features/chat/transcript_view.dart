@@ -118,6 +118,7 @@ class TranscriptEntry extends StatelessWidget {
       onStop: onStop,
     ),
     final Notice notice => _NoticeLine(notice),
+    final OfflineMarker marker => _OfflineMarkerLine(marker),
     final PromptRecord record => SettledLine(
       title: record.title,
       detail: record.detail,
@@ -894,6 +895,48 @@ class _NoticeLine extends StatelessWidget {
         notice.text,
         textAlign: TextAlign.center,
         style: type.caption.copyWith(color: palette.inkMuted),
+      ),
+    );
+  }
+}
+
+/// "Server Offline · 14:02": a quiet divider where a reply stopped because the
+/// server went away. The time is in the device's own format.
+class _OfflineMarkerLine extends StatelessWidget {
+  const _OfflineMarkerLine(this.marker);
+
+  final OfflineMarker marker;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final type = context.type;
+    final time = MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(marker.at),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+    final rule = Expanded(
+      child: Divider(
+        color: palette.inkMuted.withValues(alpha: .3),
+        thickness: IrisStroke.hairline,
+        height: 1,
+      ),
+    );
+    return Semantics(
+      label: 'Server offline at $time',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          rule,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              'Server Offline · $time',
+              style: type.caption.copyWith(color: palette.inkMuted),
+            ),
+          ),
+          rule,
+        ],
       ),
     );
   }

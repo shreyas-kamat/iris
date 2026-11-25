@@ -1359,5 +1359,6 @@ bool _mentions(ChatState state, String secret) => state.items.any(
     ToolCall(:final output) => output ?? '',
     PromptRecord(:final title, :final detail) => '$title $detail',
     UiSurfaceItem(:final ref) => '${ref.code} ${ref.fallback}',
+    OfflineMarker() => '',
   }.contains(secret),
 );

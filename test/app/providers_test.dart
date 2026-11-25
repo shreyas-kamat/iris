@@ -83,7 +83,7 @@ void main() {
     );
   });
 
-  test('conversations wait for a live link', () async {
+  test('conversations load before the link is live and again when it is', () async {
     final backend = FakeChatBackend()
       ..conversationsResult = const Ok([
         ConversationSummary(id: 'a', title: 'A'),
@@ -101,14 +101,21 @@ void main() {
     final listening = container.listen(conversationsProvider, (_, _) {});
     addTearDown(listening.close);
 
+    // Offline the list comes from the saved copy, so it no longer waits.
     link.add(const LinkState(LinkPhase.connecting));
     await Future<void>.delayed(const Duration(milliseconds: 10));
-    expect(await container.read(conversationsProvider.future), isNull);
+    final early = await container.read(conversationsProvider.future);
+    expect(early?.items.single.id, 'a');
 
     link.add(const LinkState(LinkPhase.live));
     await Future<void>.delayed(const Duration(milliseconds: 10));
     final page = await container.read(conversationsProvider.future);
     expect(page?.items.single.id, 'a');
+    expect(
+      backend.calls.where((c) => c == 'conversations 0'),
+      hasLength(2),
+      reason: 'the list is read again when the link comes up',
+    );
   });
 
   test('the profile starts at default and resets with the server', () {

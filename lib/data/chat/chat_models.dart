@@ -284,6 +284,16 @@ final class Notice extends TranscriptItem {
   );
 }
 
+/// "Server Offline": the server went quiet mid-reply and did not answer a
+/// ping. Kept on this phone, in the chat's saved history, so the gap stays
+/// explained after the server is back.
+final class OfflineMarker extends TranscriptItem {
+  const OfflineMarker({required String id, required this.at}) : super(id);
+
+  /// When the outage was noticed.
+  final DateTime at;
+}
+
 /// The agent wants permission to run something.
 @immutable
 final class ApprovalRequest {

@@ -1,0 +1,239 @@
+/// The chat backend wrapper: history from the saved copy, and offline calls
+/// that fail without touching the network.
+library;
+
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:iris/core/failure.dart';
+import 'package:iris/core/json.dart';
+import 'package:iris/core/result.dart';
+import 'package:iris/data/chat/chat_backend.dart';
+import 'package:iris/data/chat/chat_event.dart';
+import 'package:iris/data/chat/chat_models.dart';
+import 'package:iris/data/db/database.dart';
+import 'package:iris/data/net/server_config.dart';
+import 'package:iris/data/net/server_connection.dart';
+import 'package:iris/data/offline/offline_chat_backend.dart';
+import 'package:iris/data/offline/offline_store.dart';
+import 'package:iris/data/rpc/dashboard_session.dart';
+
+import '../../support/fake_http.dart';
+import '../../support/fake_wire_socket.dart';
+
+void main() {
+  late FakeHttp http;
+  late FakeWireSocket socket;
+  late DashboardSession session;
+  late DashboardChat inner;
+  late IrisDatabase db;
+  late OfflineStore store;
+  late OfflineChatBackend chat;
+  var live = true;
+  const key = ChatKey('s', 'default', 'abc');
+
+  /// The server's chat: [n] rows, ids 1..n, paged with `order=latest`.
+  void serve(int n) {
+    final all = [
+      for (var i = 1; i <= n; i++)
+        {'id': i, 'role': i.isOdd ? 'user' : 'assistant', 'content': 'm$i'},
+    ];
+    http
+      ..on('GET', '/api/sessions/abc/messages', (request) {
+        final q = request.uri.queryParameters;
+        final limit = int.parse(q['limit']!);
+        final offset = int.parse(q['offset']!);
+        final end = (all.length - offset).clamp(0, all.length);
+        final start = (end - limit).clamp(0, end);
+        return FakeReply.json({
+          'messages': all.sublist(start, end),
+          'pagination': {'order': 'latest'},
+        });
+      })
+      ..on(
+        'GET',
+        '/api/sessions/abc',
+        (_) => FakeReply.json({'id': 'abc', 'message_count': n}),
+      );
+  }
+
+  setUp(() async {
+    live = true;
+    http = FakeHttp()
+      ..on(
+        'POST',
+        '/api/auth/ws-ticket',
+        (_) => FakeReply.json({'ticket': 't'}),
+      );
+    final connection = ServerConnection.create(
+      const ServerConfig(id: 's', baseUrl: 'https://h.example', label: 'H'),
+      adapter: http,
+    );
+    session = DashboardSession(
+      http: connection,
+      backoff: (_) => Duration.zero,
+      connector: (uri, headers) async => socket = FakeWireSocket(),
+    );
+    await session.start();
+    inner = DashboardChat(session);
+    db = IrisDatabase(NativeDatabase.memory());
+    store = OfflineStore(db);
+    await db
+        .into(db.servers)
+        .insert(
+          ServersCompanion.insert(id: 's', baseUrl: 'http://x', label: 'x'),
+        );
+    await store.upsertSessions('s', 'default', [
+      Json.of({'id': 'abc'}),
+    ], archived: false);
+    chat = OfflineChatBackend(
+      inner,
+      store: store,
+      serverId: 's',
+      live: () => live,
+    );
+    addTearDown(() async {
+      await inner.dispose();
+      await session.dispose();
+      connection.close();
+      await db.close();
+    });
+  });
+
+  List<String> texts(HistoryPage page) => [
+    for (final item in page.items)
+      switch (item) {
+        UserTurn(:final text) => text,
+        AssistantTurn(:final text) => text,
+        _ => '?',
+      },
+  ];
+
+  test('online history refreshes the saved rows then serves them', () async {
+    serve(5);
+    final page = (await chat.history('abc')).valueOrNull!;
+    expect(texts(page), ['m1', 'm2', 'm3', 'm4', 'm5']);
+    expect(await store.rowCount(key), 5);
+    expect(http.to('/api/sessions/abc/messages'), isNotEmpty);
+  });
+
+  test('offline history is served from saved rows without a request', () async {
+    serve(5);
+    await chat.history('abc');
+    final before = http.requests.length;
+    live = false;
+    final page = (await chat.history('abc')).valueOrNull!;
+    expect(texts(page), ['m1', 'm2', 'm3', 'm4', 'm5']);
+    expect(http.requests.length, before);
+  });
+
+  test('an unreachable server serves the saved page', () async {
+    serve(5);
+    await chat.history('abc');
+    http
+      ..on(
+        'GET',
+        '/api/sessions/abc',
+        (_) => FakeReply.json({'detail': 'bad gateway'}, status: 530),
+      )
+      ..on(
+        'GET',
+        '/api/sessions/abc/messages',
+        (_) => FakeReply.json({'detail': 'bad gateway'}, status: 530),
+      );
+    final page = (await chat.history('abc')).valueOrNull!;
+    expect(texts(page), hasLength(5));
+  });
+
+  test('a refusal with nothing saved is returned as is', () async {
+    http.on(
+      'GET',
+      '/api/sessions/abc',
+      (_) => FakeReply.json({'detail': 'nope'}, status: 404),
+    );
+    final result = await chat.history('abc');
+    expect(result.failureOrNull?.kind, isNot(FailureKind.offline));
+    expect(result.failureOrNull, isNotNull);
+  });
+
+  test('offline resume fails as offline', () async {
+    live = false;
+    final sent = socket.sent.length;
+    final result = await chat.resume('abc');
+    expect(result.failureOrNull?.kind, FailureKind.offline);
+    expect(socket.sent.length, sent);
+  });
+
+  group(
+    'offline calls outside the queue fail as offline without a request',
+    () {
+      late int sent;
+      late int requests;
+
+      setUp(() {
+        live = false;
+        sent = socket.sent.length;
+        requests = http.requests.length;
+      });
+
+      void expectOffline(Result<Object?> result) {
+        expect(result.failureOrNull?.kind, FailureKind.offline);
+        expect(socket.sent.length, sent);
+        expect(http.requests.length, requests);
+      }
+
+      test('steer', () async => expectOffline(await chat.steer('r', 'x')));
+      test('undo', () async => expectOffline(await chat.undo('r')));
+      test('answerApproval', () async {
+        expectOffline(
+          await chat.answerApproval(
+            const ApprovalRequest(
+              sessionId: 'r',
+              command: 'ls',
+              description: 'list',
+              choices: ['once'],
+            ),
+            'once',
+          ),
+        );
+      });
+      test('switchModel', () async {
+        expectOffline(
+          await chat.switchModel(
+            'r',
+            model: 'm',
+            provider: 'p',
+            confirmed: false,
+          ),
+        );
+      });
+      test('search', () async => expectOffline(await chat.search('x')));
+    },
+  );
+
+  test('events, reconnected and liveChanges pass through', () async {
+    expect(chat.events, inner.events);
+    expect(chat.reconnected, inner.reconnected);
+    expect(chat.liveChanges, inner.liveChanges);
+    final got = <ChatEvent>[];
+    final sub = chat.events.listen(got.add);
+    socket.pushEvent('message.delta', 'r', {'text': 'hi'});
+    await Future<void>.delayed(Duration.zero);
+    await sub.cancel();
+    expect(got, isNotEmpty);
+  });
+
+  test('ping offline fails as offline without a request', () async {
+    live = false;
+    final sent = socket.sent.length;
+    expect((await chat.ping()).failureOrNull?.kind, FailureKind.offline);
+    expect(socket.sent.length, sent);
+  });
+
+  test('ping online asks the gateway', () async {
+    final pinged = chat.ping();
+    await Future<void>.delayed(Duration.zero);
+    expect(socket.lastSent['method'].string(), 'ping');
+    socket.replyToLast(result: <String, Object?>{});
+    expect((await pinged).isOk, isTrue);
+  });
+}

@@ -22,6 +22,7 @@ import '../data/genui/genui_controller.dart';
 import '../data/net/capabilities.dart';
 import '../data/net/credentials.dart';
 import '../data/net/server_config.dart';
+import '../data/offline/offline_chat_backend.dart';
 import '../data/prefs/preferences_store.dart';
 import '../data/push/push_api.dart';
 import '../data/push/push_controller.dart';
@@ -31,6 +32,7 @@ import '../data/rpc/rpc_frame.dart';
 import '../demo/demo_chat_backend.dart';
 import '../demo/demo_mode.dart';
 import 'genui_providers.dart';
+import 'offline_providers.dart';
 import 'preferences.dart';
 import 'push_providers.dart';
 
@@ -212,8 +214,10 @@ final activeChatProvider = FutureProvider<ChatBackend?>((ref) async {
   if (world != null) return DemoChatBackend(world, profile: profile);
   final session = await ref.watch(activeSessionProvider.future);
   if (session == null) return null;
+  final config = ref.watch(activeServerProvider);
+  if (config == null) return null;
   final connection = session.connection;
-  final chat = DashboardChat(
+  final inner = DashboardChat(
     session,
     profile: profile,
     // Read at each attach, so the switch in Settings applies to the next conversation opened.
@@ -231,19 +235,26 @@ final activeChatProvider = FutureProvider<ChatBackend?>((ref) async {
       settings: () => ref.read(pushSettingsProvider),
     ),
   );
+  // History from the saved copy, and no request while the link is known to be
+  // down (the same rule the read cache follows).
+  final chat = OfflineChatBackend(
+    inner,
+    store: ref.watch(offlineStoreProvider),
+    serverId: config.id,
+    live: () => session.state.phase != LinkPhase.retrying,
+  );
   ref.onDispose(() => unawaited(chat.dispose()));
   return chat;
 });
 
 /// The first page of the active profile's conversations, newest first.
 ///
-/// Null until the link is live. Read again each time the link comes back, so
-/// a list loaded before a drop catches up.
+/// Offline it comes from the saved copy (the read cache answers). Read again
+/// each time the link comes or goes, so a list loaded before a drop catches up.
 final conversationsProvider = FutureProvider<ConversationPage?>((ref) async {
-  final live = ref.watch(
+  ref.watch(
     activeLinkProvider.select((link) => link.value?.phase == LinkPhase.live),
   );
-  if (!live) return null;
   final chat = await ref.watch(activeChatProvider.future);
   if (chat == null) return null;
   return switch (await chat.conversations(0)) {
@@ -252,12 +263,11 @@ final conversationsProvider = FutureProvider<ConversationPage?>((ref) async {
   };
 });
 
-/// The active server's agent profiles. Null until the link is live.
+/// The active server's agent profiles; offline, the saved list.
 final profilesProvider = FutureProvider<List<AgentProfile>?>((ref) async {
-  final live = ref.watch(
+  ref.watch(
     activeLinkProvider.select((link) => link.value?.phase == LinkPhase.live),
   );
-  if (!live) return null;
   final chat = await ref.watch(activeChatProvider.future);
   if (chat == null) return null;
   final profiles = switch (await chat.profiles()) {
