@@ -22,6 +22,7 @@ import '../data/push/ios_push_channel.dart';
 import '../data/push/push_intents.dart';
 import '../data/push/push_stream_client.dart';
 import '../demo/demo_mode.dart';
+import 'offline_providers.dart';
 import 'providers.dart';
 import 'push_providers.dart';
 import 'push_router.dart';
@@ -188,6 +189,9 @@ class PushHost {
         PushTaskMessages.holder: (_arbiter.shown ?? ServiceOwner.push).name,
         PushTaskMessages.foreground: _foreground,
       });
+    }
+    if (data[PushTaskMessages.notice] case final String sessionId) {
+      unawaited(prioritiseSync(_ref, sessionId));
     }
     final state = PushConnection.fromWire(data[PushTaskMessages.state]);
     if (state != null) {

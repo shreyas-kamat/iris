@@ -431,6 +431,20 @@ void main() {
     expect(controller.value.commands.first.name, '/new');
   });
 
+  test('a running turn is counted until its chat closes', () async {
+    final before = ChatController.runningTurns.value;
+    final controller = ChatController(backend, conversationId: 'stored-1');
+    await controller.open();
+    await settle();
+    backend.emit(const MessageStarted('run-1'));
+    await settle();
+    expect(ChatController.runningTurns.value, before + 1);
+
+    controller.dispose();
+
+    expect(ChatController.runningTurns.value, before);
+  });
+
   group('steering', () {
     Future<ChatController> running() async {
       backend.busyModeResult = const Ok(BusyMode.steer);

@@ -52,6 +52,16 @@ abstract final class PushTaskMessages {
 
   /// Android (`MainActivity.onDestroy`) → service: the app's engine, and any call in it, is gone.
   static const appGone = 'app_gone';
+
+  /// Service → app: the stored id of a chat (or job run) a notice was about, so the app's sync fetches it first.
+  static const notice = 'notice';
+
+  /// What tells the app about [notice], or null for a notice about no chat (a withdrawal, a test).
+  static Map<String, Object?>? aboutChat(PushNotice notice) =>
+      const {'reply', 'approval', 'job'}.contains(notice.kind) &&
+          notice.sessionId.isNotEmpty
+      ? {PushTaskMessages.notice: notice.sessionId}
+      : null;
 }
 
 /// What the service needs to reach the server on its own. No secrets: the login stays in the keystore.
@@ -471,7 +481,12 @@ final class IrisServiceTask extends TaskHandler {
       onCursor: (cursor) => unawaited(
         FlutterForegroundTask.saveData(key: config.cursorKey, value: cursor),
       ),
-      onNotice: (notice) => unawaited(_notifier.handle(notice)),
+      onNotice: (notice) {
+        unawaited(_notifier.handle(notice));
+        if (PushTaskMessages.aboutChat(notice) case final message?) {
+          FlutterForegroundTask.sendDataToMain(message);
+        }
+      },
       onState: _setState,
     );
     unawaited(client.run());

@@ -71,10 +71,14 @@ final class ApiClient {
   ReadCache? readCache;
 
   /// GETs [path] and returns its body as tolerant JSON.
+  ///
+  /// [fresh] asks the server only, never the saved copy: for callers that
+  /// act on the answer being current (the sync forgets chats missing from it).
   Future<Result<Json>> get(
     String path, {
     Map<String, Object?>? query,
     CancelToken? cancelToken,
+    bool fresh = false,
   }) {
     Future<Result<Json>> fetch() => _send(
       path,
@@ -86,7 +90,7 @@ final class ApiClient {
       ),
     );
     final cache = readCache;
-    return cache == null ? fetch() : cache.get(path, query, fetch);
+    return cache == null || fresh ? fetch() : cache.get(path, query, fetch);
   }
 
   /// POSTs a JSON body to [path] and returns its response as tolerant JSON.

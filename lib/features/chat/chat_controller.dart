@@ -71,6 +71,20 @@ final class ChatController extends ValueNotifier<ChatState> {
          ),
        );
 
+  /// How many chats have a turn running, app-wide: the background sync waits
+  /// while any does, so it never slows a live reply.
+  static ValueListenable<int> get runningTurns => _runningTurns;
+  static final _runningTurns = ValueNotifier<int>(0);
+
+  /// Every change of state passes here, so the count follows each start and
+  /// end of a turn however it came about.
+  @override
+  set value(ChatState next) {
+    final was = super.value.running;
+    super.value = next;
+    if (was != next.running) _runningTurns.value += next.running ? 1 : -1;
+  }
+
   static OfflineChatBackend? _offlineOf(ChatBackend backend) =>
       backend is OfflineChatBackend ? backend : null;
 
@@ -1584,6 +1598,7 @@ final class ChatController extends ValueNotifier<ChatState> {
     unawaited(_createdWatch?.cancel());
     unawaited(_noticeWatch?.cancel());
     _offlineWatch?.dispose();
+    if (value.running) _runningTurns.value--;
     super.dispose();
   }
 }

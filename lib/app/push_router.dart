@@ -13,6 +13,7 @@ import '../design/platform/platform_feel.dart';
 import '../features/chat/chat_route.dart';
 import '../features/scheduled/job_detail_screen.dart';
 import 'automation_providers.dart';
+import 'offline_providers.dart';
 import 'providers.dart';
 
 /// The navigator the app's `MaterialApp` uses, so a notification can open a screen from outside any widget.
@@ -34,8 +35,10 @@ class PushRouter {
   Future<void> open(PushTap tap) async {
     switch (tap.kind) {
       case 'reply' || 'approval':
+        unawaited(prioritiseSync(_ref, tap.sessionId));
         await _openChat(tap);
       case 'job':
+        unawaited(prioritiseSync(_ref, tap.sessionId));
         await _openJob(tap);
       default:
         return;

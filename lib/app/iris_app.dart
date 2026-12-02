@@ -12,6 +12,7 @@ import '../features/chat/conversation_list_screen.dart';
 import '../features/plugin/plugin_onboarding_host.dart';
 import '../features/servers/server_gate.dart';
 import 'device_state.dart';
+import 'offline_providers.dart';
 import 'push_host.dart';
 import 'push_router.dart';
 import 'theme_controller.dart';
@@ -23,7 +24,11 @@ class IrisApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final preference = ref.watch(themeControllerProvider);
     // Android push: the service's connection follows the person's switch; taps open their chat.
-    ref.watch(pushHostProvider);
+    ref
+      ..watch(pushHostProvider)
+      // Offline copy: every chat downloads while the app is open. Listened, not watched, so a pass never rebuilds
+      // the app.
+      ..listen(activeSyncProvider, (_, _) {});
 
     return Builder(
       builder: (context) {

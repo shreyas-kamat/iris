@@ -454,7 +454,7 @@ field) chats in the first page. Fetch two at a time with `ChatHistorySync.refres
 `turnRunning()` is true, wait. Progress is stored with `putDoc(serverId, 'sync:state', …)` so a restart resumes: chats
 already refreshed are skipped by the change check. `lastSynced` = the end time of the last full pass.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `a first sync saves every chat in every profile`.
   - `a second sync fetches only changed chats`.
   - `chats gone from the server are forgotten`.
@@ -462,12 +462,12 @@ already refreshed are skipped by the change check. `lastSynced` = the end time o
   - `push-flagged chats go first`.
   - `sync waits while a turn is running`.
   - `never more than two chats at once`.
-- [ ] **Step 2: Run** the test file — expected FAIL.
-- [ ] **Step 3: Implement** and wire: run on app resume when the link is live, and on each `reconnected`; stop on pause
+- [x] **Step 2: Run** the test file — expected FAIL.
+- [x] **Step 3: Implement** and wire: run on app resume when the link is live, and on each `reconnected`; stop on pause
   or server switch. Push: when the push layer handles a reply/approval/job event or tap naming a stored session, call
   `setSyncPriority`.
-- [ ] **Step 4: Run** the tests, then the full suite — expected PASS.
-- [ ] **Step 5: Commit** `feat(offline): download every chat while the app is open`.
+- [x] **Step 4: Run** the tests, then the full suite — expected PASS.
+- [x] **Step 5: Commit** `feat(offline): download every chat while the app is open`.
 
 ---
 

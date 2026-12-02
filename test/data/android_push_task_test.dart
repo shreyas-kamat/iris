@@ -117,23 +117,26 @@ void main() {
     expect(poster.shown, isEmpty);
   });
 
-  test('a replayed approval and its approval_done leave nothing showing', () async {
-    // show() takes longer than cancel(), as it does on the phone; handled back to back, as a reconnect replays them.
-    final live = <String>{};
-    final slow = _SlowPoster(live);
-    final n = PushNotifier(slow);
-    final approval = _notice(kind: 'approval', body: 'curl x | sh');
-    final done = PushNotice.fromJson({
-      'event_id': '13',
-      'kind': 'approval_done',
-      'session_id': 's1',
-      'collapse': 'approval-s1',
-    })!;
-    final first = n.handle(approval);
-    final second = n.handle(done);
-    await Future.wait([first, second]);
-    expect(live, isEmpty);
-  });
+  test(
+    'a replayed approval and its approval_done leave nothing showing',
+    () async {
+      // show() takes longer than cancel(), as it does on the phone; handled back to back, as a reconnect replays them.
+      final live = <String>{};
+      final slow = _SlowPoster(live);
+      final n = PushNotifier(slow);
+      final approval = _notice(kind: 'approval', body: 'curl x | sh');
+      final done = PushNotice.fromJson({
+        'event_id': '13',
+        'kind': 'approval_done',
+        'session_id': 's1',
+        'collapse': 'approval-s1',
+      })!;
+      final first = n.handle(approval);
+      final second = n.handle(done);
+      await Future.wait([first, second]);
+      expect(live, isEmpty);
+    },
+  );
 
   test('the chat on screen gets no notification; another chat does', () async {
     notifier.foregroundChat = 's1';
@@ -217,5 +220,16 @@ void main() {
       expect(PushTaskConfig.decode('{'), isNull);
       expect(PushTaskConfig.decode('{"profile":"x"}'), isNull);
     });
+  });
+
+  test('a notice about a chat tells the app which, so its sync goes first', () {
+    for (final kind in ['reply', 'approval', 'job']) {
+      expect(
+        PushTaskMessages.aboutChat(_notice(kind: kind, session: 'chat-9')),
+        {PushTaskMessages.notice: 'chat-9'},
+      );
+    }
+    expect(PushTaskMessages.aboutChat(_notice(kind: 'approval_done')), isNull);
+    expect(PushTaskMessages.aboutChat(_notice(kind: 'test')), isNull);
   });
 }

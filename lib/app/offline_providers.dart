@@ -4,14 +4,18 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/chat/chat_backend.dart';
 import '../data/offline/cached_history.dart';
+import '../data/offline/history_sync.dart';
 import '../data/offline/offline_store.dart';
 import '../data/offline/outbox_engine.dart';
+import '../data/offline/sync_engine.dart';
 import '../data/rpc/dashboard_session.dart';
 import '../demo/demo_mode.dart';
+import '../features/chat/chat_controller.dart';
 import 'providers.dart';
 
 /// Every saved chat, list and answer, over the app's database.
@@ -57,3 +61,88 @@ final activeOutboxProvider = FutureProvider<OutboxEngine?>((ref) async {
   });
   return engine;
 });
+
+/// The active server's background download of every chat. A pass runs when
+/// the app comes to the front with the link live and each time the link comes
+/// back; it stops when the app goes to the background. Switching server
+/// rebuilds this, which stops the old one. Null in the demo and with no server.
+final activeSyncProvider = FutureProvider<SyncEngine?>((ref) async {
+  if (ref.watch(demoModeProvider)) return null;
+  final config = ref.watch(activeServerProvider);
+  if (config == null) return null;
+  final session = await ref.watch(activeSessionProvider.future);
+  if (session == null) return null;
+  final store = ref.watch(offlineStoreProvider);
+  final chats = <String, DashboardChat>{};
+  DashboardChat chatFor(String profile) => chats.putIfAbsent(
+    profile,
+    () => DashboardChat(session, profile: profile),
+  );
+  final engine = SyncEngine(
+    sourceFor: chatFor,
+    historyFor: (profile) => ChatHistorySync(
+      store,
+      chatFor(profile),
+      serverId: config.id,
+      profile: profile,
+    ),
+    store: store,
+    serverId: config.id,
+    turnRunning: () => ChatController.runningTurns.value > 0,
+  );
+
+  var resumed = switch (WidgetsBinding.instance.lifecycleState) {
+    null || AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+    _ => false,
+  };
+  void start() {
+    if (resumed && session.state.phase == LinkPhase.live) {
+      unawaited(engine.run());
+    }
+  }
+
+  var phase = session.state.phase;
+  final link = session.states.listen((state) {
+    final cameUp = state.phase == LinkPhase.live && phase != LinkPhase.live;
+    phase = state.phase;
+    if (cameUp) start();
+  });
+  final lifecycle = AppLifecycleListener(
+    onResume: () {
+      resumed = true;
+      start();
+    },
+    onPause: () {
+      resumed = false;
+      engine.stop();
+    },
+  );
+  start();
+  ref.onDispose(() {
+    unawaited(link.cancel());
+    lifecycle.dispose();
+    unawaited(engine.dispose());
+    for (final chat in chats.values) {
+      unawaited(chat.dispose());
+    }
+  });
+  return engine;
+});
+
+/// A notification named [sessionId] (a chat or a job's run) on the active
+/// server and profile: the next sync fetches it first. Does nothing in the
+/// demo, with no server, or for a chat not saved yet.
+Future<void> prioritiseSync(Ref ref, String sessionId) async {
+  if (ref.read(demoModeProvider) || sessionId.isEmpty) return;
+  final config = ref.read(activeServerProvider);
+  if (config == null) return;
+  try {
+    await ref
+        .read(offlineStoreProvider)
+        .setSyncPriority(
+          ChatKey(config.id, ref.read(activeProfileProvider), sessionId),
+        );
+  } on Object {
+    // Only an ordering hint: a failed write changes nothing that matters.
+  }
+}

@@ -19,6 +19,7 @@ import '../genui/genui_api.dart';
 import '../genui/genui_controller.dart';
 import '../genui/genui_models.dart';
 import '../offline/history_sync.dart';
+import '../offline/sync_engine.dart';
 import '../push/push_controller.dart';
 import '../rpc/dashboard_session.dart';
 import '../rpc/rpc_frame.dart';
@@ -270,7 +271,8 @@ final class DashboardChat
         ChatBackend,
         MediaImageBackend,
         SurfaceBackend,
-        HistoryRowsSource {
+        HistoryRowsSource,
+        SyncSource {
   DashboardChat(
     this._session, {
     this.profile = 'default',
@@ -400,8 +402,37 @@ final class DashboardChat
   Future<Result<ConversationPage>> _page(
     int offset, {
     required String archived,
-  }) async => (await _session.connection.client.get(
+  }) async => (await _listPage(
+    offset,
+    archived: archived,
+  )).map(CatalogParser.conversationPage);
+
+  /// The same page as the conversation list, unparsed: the sync compares
+  /// each row's `message_count` and `last_active`.
+  @override
+  Future<Result<SessionRows>> sessionRows(
+    int offset, {
+    required bool archived,
+  }) async =>
+      (await _listPage(
+        offset,
+        archived: archived ? 'only' : 'exclude',
+        fresh: true,
+      )).map((body) {
+        final rows = body.isList ? body.list : body['sessions'].list;
+        return SessionRows(
+          rows,
+          body['total'].intOrNull ?? offset + rows.length,
+        );
+      });
+
+  Future<Result<Json>> _listPage(
+    int offset, {
+    required String archived,
+    bool fresh = false,
+  }) => _session.connection.client.get(
     '/api/profiles/sessions',
+    fresh: fresh,
     // Always named, even for the default: without it the route merges
     // every profile's conversations.
     query: {
@@ -412,7 +443,7 @@ final class DashboardChat
       'archived': archived,
       'order': 'recent',
     },
-  )).map(CatalogParser.conversationPage);
+  );
 
   @override
   Future<Result<List<AgentProfile>>> profiles() async =>
