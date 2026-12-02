@@ -489,7 +489,7 @@ already refreshed are skipped by the change check. `lastSynced` = the end time o
 - `Future<Uint8List?> loadWebImage(String url)` helper used by `MarkdownImage` (via `Image.memory` once loaded; the
   existing tap-to-load consent is unchanged and still required before a first network fetch).
 
-- [ ] **Step 1: Write the failing tests** (temp directory):
+- [x] **Step 1: Write the failing tests** (temp directory):
   - `a write then read returns the bytes`.
   - `going over the cap removes the least recently used first` (cap 1000 bytes; writes of 400 ×3, read #1, write #4 →
     #2 removed).
@@ -498,11 +498,11 @@ already refreshed are skipped by the change check. `lastSynced` = the end time o
   - `forgetServer removes that server's files only`.
   - widget: `an image seen online shows offline from the store`; `an image never seen shows the placeholder offline`
     ("Saved copy cleared; open online to load" when a row was evicted, the existing tap card otherwise).
-- [ ] **Step 2: Run** — expected FAIL.
-- [ ] **Step 3: Implement** and wire. `forgetServer` in `ServerRepository.remove` (or wherever `IrisDatabase.forgetServer`
+- [x] **Step 2: Run** — expected FAIL.
+- [x] **Step 3: Implement** and wire. `forgetServer` in `ServerRepository.remove` (or wherever `IrisDatabase.forgetServer`
   is called) also calls `FileStore.forgetServer`.
-- [ ] **Step 4: Run** the tests, then the full suite — expected PASS.
-- [ ] **Step 5: Commit** `feat(offline): keep seen images on the phone under a 500 MB cap`.
+- [x] **Step 4: Run** the tests, then the full suite — expected PASS.
+- [x] **Step 5: Commit** `feat(offline): keep seen images on the phone under a 500 MB cap`.
 
 ---
 

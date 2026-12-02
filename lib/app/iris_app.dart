@@ -5,7 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/net/web_image.dart';
+import '../data/rpc/dashboard_session.dart';
+import '../demo/demo_mode.dart';
 import '../design/components/image_host_scope.dart';
+import '../design/components/saved_image_scope.dart';
 import '../design/platform/platform_feel.dart';
 import '../design/theme/iris_theme.dart';
 import '../features/chat/conversation_list_screen.dart';
@@ -13,6 +17,7 @@ import '../features/plugin/plugin_onboarding_host.dart';
 import '../features/servers/server_gate.dart';
 import 'device_state.dart';
 import 'offline_providers.dart';
+import 'providers.dart';
 import 'push_host.dart';
 import 'push_router.dart';
 import 'theme_controller.dart';
@@ -76,9 +81,11 @@ class IrisApp extends ConsumerWidget {
             child: ImageHostScope(
               hosts: ref.watch(imageHostsProvider),
               onAllow: ref.read(imageHostsProvider.notifier).allow,
-              child: Material(
-                type: MaterialType.transparency,
-                child: navigator,
+              child: _SavedImages(
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: navigator,
+                ),
               ),
             ),
           ),
@@ -90,6 +97,34 @@ class IrisApp extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Web images a reply links to are kept on the phone once seen, and shown
+/// from there offline. Without a file store (tests) or in the demo, images
+/// load as they always did.
+class _SavedImages extends ConsumerWidget {
+  const _SavedImages({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final files = ref.watch(fileStoreProvider);
+    if (files == null || ref.watch(demoModeProvider)) return child;
+    final offline =
+        ref.watch(activeLinkProvider).value?.phase == LinkPhase.retrying;
+    return SavedImageScope(
+      offline: offline,
+      saved: (url) => files.read('web:$url'),
+      load: (url) => files.remember(
+        'web:$url',
+        '',
+        () => fetchWebImage(url),
+        live: !offline,
+      ),
+      child: child,
     );
   }
 }

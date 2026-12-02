@@ -3,12 +3,17 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../data/chat/chat_backend.dart';
+import '../data/db/database.dart';
 import '../data/offline/cached_history.dart';
+import '../data/offline/file_store.dart';
 import '../data/offline/history_sync.dart';
 import '../data/offline/offline_store.dart';
 import '../data/offline/outbox_engine.dart';
@@ -17,6 +22,18 @@ import '../data/rpc/dashboard_session.dart';
 import '../demo/demo_mode.dart';
 import '../features/chat/chat_controller.dart';
 import 'providers.dart';
+
+/// Seen images kept on the phone. Set at startup ([openFileStore]); null in
+/// tests and wherever it was not, which means images are not kept.
+final fileStoreProvider = Provider<FileStore?>((ref) => null);
+
+/// The store under the app's cache directory: the OS may clear it when space
+/// runs out (a cleared file is fetched again online), and iOS never backs it
+/// up.
+Future<FileStore> openFileStore(IrisDatabase database) async {
+  final cache = await getApplicationCacheDirectory();
+  return FileStore(database, Directory(p.join(cache.path, 'iris-files')));
+}
 
 /// Every saved chat, list and answer, over the app's database.
 final offlineStoreProvider = Provider<OfflineStore>(

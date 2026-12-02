@@ -59,6 +59,7 @@ final serverRepositoryProvider = Provider<ServerRepository>((ref) {
   final repository = ServerRepository(
     database: ref.watch(databaseProvider),
     credentials: ref.watch(credentialStoreProvider),
+    files: ref.watch(fileStoreProvider),
   );
   ref.onDispose(repository.dispose);
   return repository;
@@ -243,6 +244,7 @@ final activeChatProvider = FutureProvider<ChatBackend?>((ref) async {
     serverId: config.id,
     live: () => session.state.phase != LinkPhase.retrying,
     outbox: await ref.watch(activeOutboxProvider.future),
+    files: ref.watch(fileStoreProvider),
   );
   ref.onDispose(() => unawaited(chat.dispose()));
   return chat;

@@ -20,6 +20,7 @@ import '../chat/chat_models.dart';
 import '../chat/connection_models.dart';
 import '../genui/genui_models.dart';
 import 'cached_history.dart';
+import 'file_store.dart';
 import 'history_sync.dart';
 import 'offline_store.dart';
 import 'outbox_engine.dart';
@@ -33,7 +34,9 @@ final class OfflineChatBackend
     required this.serverId,
     required bool Function() live,
     this.outbox,
+    FileStore? files,
   }) : _store = store,
+       _files = files,
        _live = live,
        _history = CachedHistory(store),
        _sync = ChatHistorySync(
@@ -56,6 +59,10 @@ final class OfflineChatBackend
 
   /// Where offline renames and deletes wait; without it they fail as offline.
   final OutboxEngine? outbox;
+
+  /// Where seen images are kept; without it they are fetched each time and
+  /// absent offline.
+  final FileStore? _files;
 
   String get profile => _inner.profile;
 
@@ -224,8 +231,18 @@ final class OfflineChatBackend
   Future<Result<BusyMode>> busyMode() => _inner.busyMode();
 
   @override
-  Future<Uint8List?> loadMediaImage(String path) =>
-      _live() ? _inner.loadMediaImage(path) : Future.value();
+  Future<Uint8List?> loadMediaImage(String path) {
+    final files = _files;
+    if (files == null) {
+      return _live() ? _inner.loadMediaImage(path) : Future.value();
+    }
+    return files.remember(
+      'media:$serverId:$path',
+      serverId,
+      () => _inner.loadMediaImage(path),
+      live: _live(),
+    );
+  }
 
   @override
   Future<Result<GenUiCapabilities>> genUiCapabilities() =>

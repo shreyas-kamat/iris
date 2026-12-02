@@ -2,6 +2,8 @@
 /// that fail without touching the network.
 library;
 
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iris/core/failure.dart';
@@ -13,6 +15,7 @@ import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/data/db/database.dart';
 import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/net/server_connection.dart';
+import 'package:iris/data/offline/file_store.dart';
 import 'package:iris/data/offline/offline_chat_backend.dart';
 import 'package:iris/data/offline/offline_store.dart';
 import 'package:iris/data/offline/outbox_engine.dart';
@@ -108,6 +111,31 @@ void main() {
         _ => '?',
       },
   ];
+
+  test('a media image seen online is served offline from the store', () async {
+    final root = await Directory.systemTemp.createTemp('iris-media-');
+    addTearDown(() => root.delete(recursive: true));
+    final files = FileStore(db, root);
+    chat = OfflineChatBackend(
+      inner,
+      store: store,
+      serverId: 's',
+      live: () => live,
+      files: files,
+    );
+    http.on(
+      'GET',
+      '/api/media',
+      (_) => FakeReply.json({'data_url': 'data:image/png;base64,AQID'}),
+    );
+
+    expect(await chat.loadMediaImage('/cache/dog.png'), [1, 2, 3]);
+    live = false;
+
+    expect(await chat.loadMediaImage('/cache/dog.png'), [1, 2, 3]);
+    expect(await chat.loadMediaImage('/cache/cat.png'), isNull);
+    expect(http.to('/api/media'), hasLength(1));
+  });
 
   test('online history refreshes the saved rows then serves them', () async {
     serve(5);

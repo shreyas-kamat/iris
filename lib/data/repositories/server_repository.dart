@@ -24,6 +24,7 @@ import '../net/credentials.dart';
 import '../net/dashboard_auth.dart';
 import '../net/server_config.dart';
 import '../net/server_connection.dart';
+import '../offline/file_store.dart';
 import '../offline/offline_store.dart';
 import '../offline/read_cache.dart';
 import '../rpc/dashboard_session.dart';
@@ -111,7 +112,9 @@ final class ServerRepository {
     required CredentialStore credentials,
     ServerConnectionFactory? connect,
     WireConnector? connector,
+    FileStore? files,
   }) : _db = database,
+       _files = files,
        _credentials = credentials,
        _connect =
            connect ??
@@ -120,6 +123,9 @@ final class ServerRepository {
        _connector = connector;
 
   static const _log = IrisLog('servers');
+
+  /// Seen images kept on the phone; a removed server's go with it.
+  final FileStore? _files;
 
   final IrisDatabase _db;
   final CredentialStore _credentials;
@@ -420,6 +426,8 @@ final class ServerRepository {
     await release(config.id);
     _connections.remove(config.id)?.close();
     _caches.remove(config.id)?.dispose();
+    // Before the rows go: they name the files.
+    await _files?.forgetServer(config.id);
     await _db.forgetServer(config.id);
     _log.info('forgot ${config.label}');
   }
