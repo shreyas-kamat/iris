@@ -37,7 +37,7 @@ newest last. Models are the minimum; a higher one is fine.
 | CB1 | Task 1: read-only live probe | Sonnet | done | `0416ead` |
 | CB2 | Tasks 2–4: schema v5, read cache, history sync | Sonnet | done | `05b8e1e` |
 | CB3 | Tasks 5–8: cached history, outbox, offline chat, marker | Opus | done | `bdbbcec` |
-| CB4 | Tasks 9–10: sync engine, file store | Sonnet | doing | |
+| CB4 | Tasks 9–10: sync engine, file store | Sonnet | done | `5da75b5` |
 | CB5 | Tasks 11–12: offline line, storage, demo and phase check | Sonnet | todo | |
 | CB6 | Task 13: device pass (Moto G45) | Sonnet | todo | |
 | CB7 | Task 14: final review, PR | Opus | todo | |
@@ -898,4 +898,17 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
   5. Pause applies between chats, not between the requests inside one chat's refresh. `lastSynced` is saved only after a pass with every list complete and every fetch ok. `run()` joins a running pass; `syncNow()` is `run()`. Added `lastSynced()` (reads `sync:state`) for Settings (Task 11).
   6. A forgotten chat's queued outbox items are not removed by the sync (the spec mentions it); Task 6's refusal path drops them on flush.
 - Next: Task 10 `FileStore`.
+
+### CB4 - Task 10 - done - 2026-12-02 - Opus 5.5
+- Commits: 5da75b5 keep seen images on the phone under a 500 MB cap
+- Verified: `file_store_test` failed to compile first (no module), then 6 pass; `saved_image_test` failed first (no scope), then 3 pass, with `markdown_test` 28 still passing; the new `offline_chat_backend_test` case failed first (no `files`), then 17 pass; the new `server_repository_test` case failed first (no `files`), then passes; `flutter test --exclude-tags live` -> 2,074 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only.
+- Deviations (rulings):
+  1. LRU test sizes: the plan's 400 x3 under a 1000-byte cap evicts at the third write, before the read the test depends on; used 300 x3 (same sequence, #2 evicted).
+  2. Root is `<application cache>/iris-files`, not application support: iOS never backs up Caches, so no `NSURLIsExcludedFromBackupKey` native code. The OS may purge it under space pressure; a missing file drops its row on read and is fetched again online. Opened in `main` (`openFileStore`) and injected as `fileStoreProvider` (null by default: tests and anything without it load images as before).
+  3. Queued attachments are not written to the store: they already live in their outbox row (base64 in the payload) and can never be evicted. `pinned` stays in the store's API (tested) for later use.
+  4. Images reach the store through `SavedImageScope`, a design-layer InheritedWidget at the app root (offline flag, `saved`, `load`). `MarkdownImage` (and so GenUI `Image`, which uses it) shows a saved copy at once with no network and no tap (the person chose it before); unsaved keeps the tap card; after the tap it fetches and saves (new `fetchWebImage`, dart:io, 20 s, 25 MB, image types only); offline with no copy shows "Saved copy cleared; open online to load". `MediaImage` shows the same text offline instead of Retry. Without the scope, `Image.network` as before. Evictions are not tracked, so the text appears for any offline miss.
+  5. Media keys `media:<serverId>:<path>` belong to the server; web keys `web:<url>` use server id `''` (shared across servers), so removing a server keeps them; the cap and Clear remove them.
+  6. Offline for images means the link is `retrying`, the same rule `OfflineChatBackend` uses.
+  7. I ran `dart format` over `lib/app` once by mistake; it reflowed `licenses.dart` and `usage.dart`, which I restored with `git checkout` before committing (format-only diffs).
+- segment CB4 complete. Next: CB5 (Sonnet), Task 11 offline line, disabled controls and Settings → Storage.
 
