@@ -37,7 +37,7 @@ newest last. Models are the minimum; a higher one is fine.
 | CB1 | Task 1: read-only live probe | Sonnet | done | `0416ead` |
 | CB2 | Tasks 2–4: schema v5, read cache, history sync | Sonnet | done | `05b8e1e` |
 | CB3 | Tasks 5–8: cached history, outbox, offline chat, marker | Opus | done | `bdbbcec` |
-| CB4 | Tasks 9–10: sync engine, file store | Sonnet | todo | |
+| CB4 | Tasks 9–10: sync engine, file store | Sonnet | doing | |
 | CB5 | Tasks 11–12: offline line, storage, demo and phase check | Sonnet | todo | |
 | CB6 | Task 13: device pass (Moto G45) | Sonnet | todo | |
 | CB7 | Task 14: final review, PR | Opus | todo | |
@@ -885,3 +885,17 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
   3. Marking also settles the reply (no endless thinking state); a later event from a server that came back starts it again.
   4. An event that arrives while a ping is in flight discards that ping's answer and restarts the silence.
 - segment CB3 complete. Next: CB4 (Sonnet), Task 9 `SyncEngine` and push priority.
+
+### CB4 - Task 9 - done - 2026-12-02 - Opus 5.5
+- Running as Opus 5.5 (higher than Sonnet: allowed). Git matched the log (CB3 `bdbbcec`); uncommitted on arrival and left alone: a formatter reflow of `read_cache_test.dart`, regenerated `windows/flutter/*`, the user's new run books and `/phase10`–`/phase15` commands.
+- Commits: bb48998 download every chat while the app is open
+- Verified: `sync_engine_test` failed to compile first (no module), then its 7 pass; `api_client_test` new case failed first (no `fresh`), then 11 pass; the new `chat_controller_test` case failed first (no `runningTurns`), then 85 pass; `android_push_task_test` 15 pass; `flutter test --exclude-tags live` -> 2,063 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only.
+- Deviations (rulings):
+  1. `SyncEngine` takes `sourceFor: SyncSource Function(profile)` instead of `backendFor: ChatBackend Function(profile)`. `SyncSource` = `profiles()` + `sessionRows(offset, archived:)`, the list page unparsed, because `ConversationPage` drops `message_count`/`last_active` (F3). `DashboardChat` implements it over the same query as the list. Cost if wrong: one more small interface.
+  2. `sessionRows` reads with the new `ApiClient.get(fresh: true)`, which skips the `ReadCache`: a cached list served during a 530 mid-pass would look complete and make the sync forget chats. Pinned by `a fresh read never answers with the saved copy`.
+  3. "Turn running" is a static `ChatController.runningTurns` count, kept in an override of the `value` setter (catches every start/end) and released on dispose. There was no app-wide signal; chat screens own their controllers outside Riverpod. Cost if wrong: one piece of global state.
+  4. Push priority: taps on both platforms in `PushRouter.open` (reply, approval, job); Android notices while the app is open reach the app as `{notice: sessionId}` from the service (`PushTaskMessages.aboutChat`). The service hook and `PushHost` wiring have no unit seam (as before); the helper is tested, but its test was written after it (not red first). Priority is set for the active profile only (the push config's profile).
+  5. Pause applies between chats, not between the requests inside one chat's refresh. `lastSynced` is saved only after a pass with every list complete and every fetch ok. `run()` joins a running pass; `syncNow()` is `run()`. Added `lastSynced()` (reads `sync:state`) for Settings (Task 11).
+  6. A forgotten chat's queued outbox items are not removed by the sync (the spec mentions it); Task 6's refusal path drops them on flush.
+- Next: Task 10 `FileStore`.
+
