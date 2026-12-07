@@ -39,6 +39,7 @@ final class FakeServer {
   final listed = <String>[];
   bool failArchived = false;
   Duration delay = Duration.zero;
+  Duration listDelay = Duration.zero;
   int running = 0;
   int mostRunning = 0;
 
@@ -66,6 +67,7 @@ final class ProfileSource implements SyncSource, HistoryRowsSource {
     required bool archived,
   }) async {
     server.listed.add('$profile:${archived ? 'archived' : 'active'}:$offset');
+    await Future<void>.delayed(server.listDelay);
     if (archived && server.failArchived) {
       return const Err(IrisFailure.offline());
     }
@@ -193,6 +195,25 @@ void main() {
     expect(await engineFor(server).lastSynced(), progress.last.lastSynced);
     await sub.cancel();
     engine.stop();
+  });
+
+  test('a pass says it is running while it still lists the chats', () async {
+    server.listDelay = const Duration(milliseconds: 40);
+    final engine = engineFor(server);
+    final progress = <SyncProgress>[];
+    final sub = engine.progress.listen(progress.add);
+
+    final pass = engine.run();
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+
+    // Nothing is fetched yet, but Settings already has "Syncing" to show.
+    expect(server.asked, isEmpty);
+    expect(progress, isNotEmpty);
+    expect(progress.last.running, isTrue);
+    expect(progress.last.total, 0);
+
+    await pass;
+    await sub.cancel();
   });
 
   test('a second sync fetches only changed chats', () async {

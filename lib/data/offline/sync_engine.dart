@@ -134,6 +134,9 @@ final class SyncEngine {
     var synced = await lastSynced();
     var done = 0;
     var total = 0;
+    // Listing a big profile takes minutes before the first chat is known;
+    // Settings shows "Syncing" for all of it.
+    _emit(SyncProgress(0, 0, synced));
     try {
       final profiles = await _profiles();
       if (profiles == null || !live()) return;
