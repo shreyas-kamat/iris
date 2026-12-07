@@ -39,7 +39,7 @@ newest last. Models are the minimum; a higher one is fine.
 | CB3 | Tasks 5–8: cached history, outbox, offline chat, marker | Opus | done | `bdbbcec` |
 | CB4 | Tasks 9–10: sync engine, file store | Sonnet | done | `5da75b5` |
 | CB5 | Tasks 11–12: offline line, storage, demo and phase check | Sonnet | done | `1c98c08` |
-| CB6 | Task 13: device pass (Moto G45) | Sonnet | doing | |
+| CB6 | Task 13: device pass (Moto G45) | Sonnet | blocked | `864f700` |
 | CB7 | Task 14: final review, PR | Opus | todo | |
 | 9.4 | **Native PKCE OAuth** (`feat/native-oauth`) | | | |
 | O-spec | Brainstorm and design | Opus | todo | |
@@ -937,3 +937,11 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 ### CB6 - doing - 2026-12-08 (checkpoint after Step 1 install)
 - Installed the debug APK over the existing data (`adb install -r` -> Success). The phone is asleep behind the lock screen, so I could not look at the app. Nothing committed for CB6 yet; no screenshots kept.
 - Next: Step 1 (Settings -> Storage -> Sync now, wait for "Last synced") once the user has unlocked the phone, then Steps 2-5 with the user.
+
+### CB6 - blocked - 2026-12-08 - Step 1 (Sync now)
+- Moto G45 unlocked; debug APK installed over the data. Settings -> Storage shows Saved chats 2.6 MB, Saved files 0 B of 500 MB, Last synced Never. I tapped Sync now (twice) and watched for about 5 minutes: the row never showed "Syncing", Last synced stayed "Never".
+- Read from the app's database over `run-as` (debug build): `cached_messages` stayed 0 and no sync-state document was written, but `cached_sessions` grew from 1,929 to 2,029 rows during that time (six profiles: default 830, warren 850, indra 224, others small). So the pass is alive, still paging the conversation lists, and has not started fetching any chat history.
+- Reading `sync_engine.dart`: `_runPass` emits nothing until every profile is listed (`_emit` comes after the list loop), so Settings has no "Syncing" text during the listing phase; with about 1,900 chats the listing took over 5 minutes and was not done. Not yet known: whether the listing is just slow (about 100 rows in several minutes) or stuck on retries; whether this is wanted behaviour for a phone that holds 6 profiles.
+- Not done: Steps 2-5. The airplane-mode checks would only show what the list pass has saved so far, so they would not test the plan's saved-copy claims.
+- Screenshots kept (Iris-only): `2026-11-23-offline-device/02-settings.png`. A first capture of the notification shade was deleted (not Iris-only).
+- Next: the user decides (see the chat); then continue Step 1 once "Last synced" shows a time.
