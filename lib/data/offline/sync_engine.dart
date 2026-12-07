@@ -94,6 +94,11 @@ final class SyncEngine {
 
   Stream<SyncProgress> get progress => _progress.stream;
 
+  /// The latest report, for a screen opened after the pass began (the stream
+  /// does not replay). Null before the first pass.
+  SyncProgress? get current => _current;
+  SyncProgress? _current;
+
   /// The end of the last full pass, from the saved state.
   Future<DateTime?> lastSynced() async {
     final saved = await _store.doc(serverId, stateKey);
@@ -205,6 +210,7 @@ final class SyncEngine {
       pause > Duration.zero ? pause : const Duration(milliseconds: 5);
 
   void _emit(SyncProgress progress) {
+    _current = progress;
     if (!_progress.isClosed) _progress.add(progress);
   }
 

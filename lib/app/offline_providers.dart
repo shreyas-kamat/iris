@@ -191,7 +191,8 @@ final syncStatusProvider = StreamProvider.autoDispose<SyncProgress?>((
     yield null;
     return;
   }
-  yield SyncProgress(0, 0, await engine.lastSynced(), running: false);
+  final idle = SyncProgress(0, 0, await engine.lastSynced(), running: false);
+  yield engine.current ?? idle;
   yield* engine.progress;
 });
 

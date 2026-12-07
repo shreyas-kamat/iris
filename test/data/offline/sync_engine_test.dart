@@ -212,7 +212,12 @@ void main() {
     expect(progress.last.running, isTrue);
     expect(progress.last.total, 0);
 
+    // Settings opened later has no event to wait for: it asks.
+    expect(engine.current?.running, isTrue);
+
     await pass;
+    await Future<void>.delayed(Duration.zero);
+    expect(engine.current?.running, isFalse);
     await sub.cancel();
   });
 
