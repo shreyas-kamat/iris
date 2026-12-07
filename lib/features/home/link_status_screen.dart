@@ -87,6 +87,7 @@ class LinkStatusScreen extends ConsumerWidget {
     };
 
     return IrisScaffold(
+      showsOfflineLine: false,
       body: SingleChildScrollView(
         padding: EdgeInsets.symmetric(horizontal: context.window.gutter),
         child: ReadableColumn(

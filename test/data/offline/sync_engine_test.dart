@@ -187,6 +187,8 @@ void main() {
     expect(progress.last.done, 4);
     expect(progress.last.total, 4);
     expect(progress.last.lastSynced, isNotNull);
+    expect(progress.last.running, isFalse);
+    expect(progress.where((p) => p.running), isNotEmpty);
     // A restart reads the last full pass back.
     expect(await engineFor(server).lastSynced(), progress.last.lastSynced);
     await sub.cancel();
@@ -230,6 +232,20 @@ void main() {
     expect(await saved('default', 'c'), 2);
     // An incomplete pass is not a full sync.
     expect(await engine.lastSynced(), before);
+  });
+
+  test('a pass that ends early still reports that it is over', () async {
+    server.failArchived = true;
+    final engine = engineFor(server);
+    final progress = <SyncProgress>[];
+    final sub = engine.progress.listen(progress.add);
+
+    await engine.run();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(progress.last.running, isFalse);
+    expect(progress.last.lastSynced, isNull);
+    await sub.cancel();
   });
 
   test('push-flagged chats go first', () async {

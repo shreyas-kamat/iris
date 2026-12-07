@@ -38,11 +38,21 @@ abstract interface class SyncSource {
 
 /// How far the current pass is, and when the last full pass ended.
 final class SyncProgress {
-  const SyncProgress(this.done, this.total, this.lastSynced);
+  const SyncProgress(
+    this.done,
+    this.total,
+    this.lastSynced, {
+    this.running = true,
+  });
 
   final int done;
   final int total;
   final DateTime? lastSynced;
+
+  /// False on the last report of a pass, whether it finished, failed or was
+  /// stopped, so Settings never shows "Syncing 12 of 140" for a pass that is
+  /// over.
+  final bool running;
 }
 
 final class SyncEngine {
@@ -122,6 +132,8 @@ final class SyncEngine {
   Future<void> _runPass(int generation) async {
     bool live() => generation == _generation;
     var synced = await lastSynced();
+    var done = 0;
+    var total = 0;
     try {
       final profiles = await _profiles();
       if (profiles == null || !live()) return;
@@ -144,9 +156,9 @@ final class SyncEngine {
           ...jobs.where((j) => j.tier == tier),
       ];
 
-      var done = 0;
+      total = ordered.length;
       var failed = false;
-      _emit(SyncProgress(0, ordered.length, synced));
+      _emit(SyncProgress(0, total, synced));
       final queue = ordered.iterator;
       Future<void> worker() async {
         while (live()) {
@@ -165,7 +177,7 @@ final class SyncEngine {
           }
           failed |= result is Err;
           done++;
-          _emit(SyncProgress(done, ordered.length, synced));
+          _emit(SyncProgress(done, total, synced));
           await Future<void>.delayed(pause);
         }
       }
@@ -178,9 +190,10 @@ final class SyncEngine {
         stateKey,
         Json.of({'last_synced': synced.toIso8601String()}),
       );
-      _emit(SyncProgress(done, ordered.length, synced));
     } on Object {
       // A pass that breaks leaves what it saved; the next one carries on.
+    } finally {
+      _emit(SyncProgress(done, total, synced, running: false));
     }
   }
 

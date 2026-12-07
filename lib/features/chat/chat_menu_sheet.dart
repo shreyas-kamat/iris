@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../design/components/offline_line.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/sheet.dart';
 import '../../design/platform/platform_feel.dart';
@@ -71,10 +72,16 @@ Future<ChatMenuAction?> showChatMenu(
         );
       }
 
+      // Rename and delete wait in the queue offline; what rewrites history or
+      // moves a chat needs the server itself.
+      final offline = OfflineScope.isOffline(sheetContext);
+      const needsServer = NeedsServer.hint;
       String? needsIdle() => replying ? 'Stop the reply first' : null;
+      String? needsIdleOnline() =>
+          needsIdle() ?? (offline ? needsServer : null);
       String? needsLive() => replying
           ? 'Stop the reply first'
-          : (live ? null : 'Not connected yet');
+          : (live ? (offline ? needsServer : null) : 'Not connected yet');
 
       Widget group(String name, List<Widget> rows) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -106,14 +113,14 @@ Future<ChatMenuAction?> showChatMenu(
                 ChatMenuAction.branch,
                 'Branch',
                 Icons.call_split,
-                disabledReason: needsIdle(),
+                disabledReason: needsIdleOnline(),
               ),
               if (canArchive)
                 row(
                   ChatMenuAction.archive,
                   'Archive',
                   Icons.archive_outlined,
-                  disabledReason: needsIdle(),
+                  disabledReason: needsIdleOnline(),
                 ),
             ]),
             group('Context', [

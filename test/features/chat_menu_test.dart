@@ -14,6 +14,7 @@ void main() {
     bool canDelete = true,
     bool canUndo = true,
     bool pinned = false,
+    bool offline = false,
   }) async {
     ChatMenuAction? chosen;
     await tester.pumpWidget(
@@ -36,6 +37,7 @@ void main() {
             ),
           ),
         ),
+        offline: offline,
       ),
     );
     await tester.tap(find.text('open'));
@@ -164,5 +166,30 @@ void main() {
     addTearDown(tester.view.reset);
     await open(tester, replying: true);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('offline: what needs the server is dimmed and says so', (
+    tester,
+  ) async {
+    await open(tester, offline: true);
+
+    expect(find.text('Needs your server'), findsNWidgets(4));
+    for (final label in ['Branch', 'Archive', 'Compress', 'Undo last turn']) {
+      await tester.tap(find.text(label), warnIfMissed: false);
+    }
+    // Rename and delete wait in the queue; export and info read what the
+    // phone has.
+    for (final label in [
+      'Rename',
+      'Export as Markdown',
+      'Session info',
+      'Delete',
+    ]) {
+      final row = find.ancestor(
+        of: find.text(label),
+        matching: find.byType(Opacity),
+      );
+      expect(tester.widget<Opacity>(row.first).opacity, 1, reason: label);
+    }
   });
 }

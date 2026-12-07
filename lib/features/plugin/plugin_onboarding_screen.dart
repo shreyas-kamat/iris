@@ -64,6 +64,7 @@ class PluginOnboardingScreen extends ConsumerWidget {
         unawaited(ref.read(pluginInstallProvider.notifier).install());
 
     return IrisScaffold(
+      showsOfflineLine: false,
       onBack: installing ? null : () => _leave(context, ref),
       body: SingleChildScrollView(
         padding: EdgeInsets.symmetric(horizontal: window.gutter),

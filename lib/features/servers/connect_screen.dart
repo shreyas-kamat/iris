@@ -228,6 +228,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     final window = context.window;
 
     return IrisScaffold(
+      showsOfflineLine: false,
       body: SingleChildScrollView(
         padding: EdgeInsets.symmetric(horizontal: window.gutter),
         child: ReadableColumn(

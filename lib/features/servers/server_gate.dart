@@ -61,6 +61,7 @@ class _Booting extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const IrisScaffold(
+    showsOfflineLine: false,
     body: Center(child: IrisOrb(state: AgentState.thinking, size: 32)),
   );
 }
@@ -72,6 +73,7 @@ class _Unrecoverable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IrisScaffold(
+    showsOfflineLine: false,
     body: IrisEmptyState(
       icon: const IrisOrb(state: AgentState.failed, size: 40),
       title: 'Iris could not start',
@@ -99,6 +101,7 @@ class _ChooseServer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => IrisScaffold(
+    showsOfflineLine: false,
     body: Center(
       child: Padding(
         padding: const EdgeInsets.all(IrisSpace.lg),

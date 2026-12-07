@@ -12,6 +12,7 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import '../components/offline_line.dart';
 import '../theme/iris_theme.dart';
 import '../tokens/motion.dart';
 import 'adaptive.dart';
@@ -24,6 +25,7 @@ class IrisScaffold extends StatelessWidget {
     this.footer,
     this.onBack,
     this.resizeForKeyboard = true,
+    this.showsOfflineLine = true,
     super.key,
   });
 
@@ -49,6 +51,11 @@ class IrisScaffold extends StatelessWidget {
   /// input; false for a static action bar, which should stay put.
   final bool resizeForKeyboard;
 
+  /// Whether the "Offline · saved …" line sits under [header]. True for every
+  /// screen that shows the server's data; false for the screens that explain
+  /// the link themselves.
+  final bool showsOfflineLine;
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -63,6 +70,7 @@ class IrisScaffold extends StatelessWidget {
             padding: EdgeInsets.only(top: window.safeArea.top),
             child: header,
           ),
+        if (showsOfflineLine) const OfflineLine(),
         Expanded(
           child: MediaQuery.removePadding(
             context: context,

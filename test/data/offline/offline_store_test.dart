@@ -267,4 +267,19 @@ void main() {
   test('the database size is reported', () async {
     expect(await store.databaseBytes(), greaterThan(0));
   });
+
+  test('the newest save is the latest saved answer of that server', () async {
+    expect(await store.newestSave('s1'), isNull);
+
+    final early = OfflineStore(db, clock: () => DateTime.utc(2026, 12));
+    final late = OfflineStore(db, clock: () => DateTime.utc(2026, 12, 3));
+    await early.putDoc('s1', 'a', Json.of({}));
+    await late.putDoc('s1', 'b', Json.of({}));
+    await late.putDoc('s2', 'c', Json.of({}));
+
+    expect((await store.newestSave('s1'))?.toUtc(), DateTime.utc(2026, 12, 3));
+    await db.delete(db.cachedDocuments).go();
+    await early.putDoc('s1', 'a', Json.of({}));
+    expect((await store.newestSave('s1'))?.toUtc(), DateTime.utc(2026, 12));
+  });
 }

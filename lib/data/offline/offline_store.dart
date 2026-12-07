@@ -390,6 +390,20 @@ final class OfflineStore {
     return SavedDoc(Json.decode(row.bodyJson), row.fetchedAt);
   }
 
+  /// When [serverId]'s newest saved answer was written, for the "Offline ·
+  /// saved 2h ago" line. Every read the cache keeps and the end of every sync
+  /// pass leave a document, so this is the age of the copy on the phone. Null
+  /// when nothing was saved yet.
+  Future<DateTime?> newestSave(String serverId) async {
+    final newest = _db.cachedDocuments.fetchedAt.max();
+    final row =
+        await (_db.selectOnly(_db.cachedDocuments)
+              ..addColumns([newest])
+              ..where(_db.cachedDocuments.serverId.equals(serverId)))
+            .getSingle();
+    return row.read(newest);
+  }
+
   /// The database file's size, for Settings → Storage.
   Future<int> databaseBytes() async {
     final pages = await _db.customSelect('PRAGMA page_count').getSingle();

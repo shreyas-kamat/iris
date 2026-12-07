@@ -6,9 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/net/web_image.dart';
-import '../data/rpc/dashboard_session.dart';
 import '../demo/demo_mode.dart';
 import '../design/components/image_host_scope.dart';
+import '../design/components/offline_line.dart';
 import '../design/components/saved_image_scope.dart';
 import '../design/platform/platform_feel.dart';
 import '../design/theme/iris_theme.dart';
@@ -17,7 +17,6 @@ import '../features/plugin/plugin_onboarding_host.dart';
 import '../features/servers/server_gate.dart';
 import 'device_state.dart';
 import 'offline_providers.dart';
-import 'providers.dart';
 import 'push_host.dart';
 import 'push_router.dart';
 import 'theme_controller.dart';
@@ -82,9 +81,11 @@ class IrisApp extends ConsumerWidget {
               hosts: ref.watch(imageHostsProvider),
               onAllow: ref.read(imageHostsProvider.notifier).allow,
               child: _SavedImages(
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: navigator,
+                child: _OfflineHost(
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: navigator,
+                  ),
                 ),
               ),
             ),
@@ -113,8 +114,7 @@ class _SavedImages extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final files = ref.watch(fileStoreProvider);
     if (files == null || ref.watch(demoModeProvider)) return child;
-    final offline =
-        ref.watch(activeLinkProvider).value?.phase == LinkPhase.retrying;
+    final offline = ref.watch(isOfflineProvider);
     return SavedImageScope(
       offline: offline,
       saved: (url) => files.read('web:$url'),
@@ -127,4 +127,20 @@ class _SavedImages extends ConsumerWidget {
       child: child,
     );
   }
+}
+
+/// Tells every screen when the server cannot be reached and what the phone
+/// holds, so each can show its "Offline · saved …" line and turn off what
+/// needs the server.
+class _OfflineHost extends ConsumerWidget {
+  const _OfflineHost({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => OfflineScope(
+    offline: ref.watch(isOfflineProvider),
+    line: ref.watch(offlineLineProvider).value,
+    child: child,
+  );
 }

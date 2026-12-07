@@ -21,6 +21,7 @@ import '../data/offline/sync_engine.dart';
 import '../data/rpc/dashboard_session.dart';
 import '../demo/demo_mode.dart';
 import '../features/chat/chat_controller.dart';
+import '../features/chat/relative_time.dart';
 import 'providers.dart';
 
 /// Seen images kept on the phone. Set at startup ([openFileStore]); null in
@@ -144,6 +145,54 @@ final activeSyncProvider = FutureProvider<SyncEngine?>((ref) async {
     }
   });
   return engine;
+});
+
+/// Whether the active server cannot be reached: the link is trying again.
+/// Signed out or blocked still reach the server to say so, so they are not
+/// "offline". Never in the demo, which has no server.
+final isOfflineProvider = Provider<bool>((ref) {
+  if (ref.watch(demoModeProvider)) return false;
+  return ref.watch(activeLinkProvider).value?.phase == LinkPhase.retrying;
+});
+
+/// "Offline · saved 2h ago", or "Offline · not saved yet" when the phone
+/// holds nothing from this server.
+String offlineLineText(DateTime? savedAt, DateTime now) => savedAt == null
+    ? 'Offline · not saved yet'
+    : 'Offline · saved ${relativeTime(savedAt, now)}';
+
+/// The words under every header while offline; null while online. The age is
+/// that of the newest answer saved from the active server.
+final offlineLineProvider = FutureProvider<String?>((ref) async {
+  if (!ref.watch(isOfflineProvider)) return null;
+  final server = ref.watch(activeServerProvider);
+  if (server == null) return null;
+  final savedAt = await ref.watch(offlineStoreProvider).newestSave(server.id);
+  return offlineLineText(savedAt, ref.read(clockProvider)());
+});
+
+/// The size of the saved chats, for Settings → Storage.
+final savedChatsBytesProvider = FutureProvider.autoDispose<int>(
+  (ref) => ref.watch(offlineStoreProvider).databaseBytes(),
+);
+
+/// The size of the saved images, for Settings → Storage.
+final savedFilesBytesProvider = FutureProvider.autoDispose<int>(
+  (ref) async => await ref.watch(fileStoreProvider)?.totalBytes() ?? 0,
+);
+
+/// When the last full sync ended, then each step of the pass that is running.
+/// Null with no sync (the demo, no server).
+final syncStatusProvider = StreamProvider.autoDispose<SyncProgress?>((
+  ref,
+) async* {
+  final engine = await ref.watch(activeSyncProvider.future);
+  if (engine == null) {
+    yield null;
+    return;
+  }
+  yield SyncProgress(0, 0, await engine.lastSynced(), running: false);
+  yield* engine.progress;
 });
 
 /// A notification named [sessionId] (a chat or a job's run) on the active
