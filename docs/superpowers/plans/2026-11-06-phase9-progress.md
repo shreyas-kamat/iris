@@ -945,3 +945,10 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Not done: Steps 2-5. The airplane-mode checks would only show what the list pass has saved so far, so they would not test the plan's saved-copy claims.
 - Screenshots kept (Iris-only): `2026-11-23-offline-device/02-settings.png`. A first capture of the notification shade was deleted (not Iris-only).
 - Next: the user decides (see the chat); then continue Step 1 once "Last synced" shows a time.
+
+### CB6 - blocked - 2026-12-08 - Step 1 findings and first fix
+- Commits: 0dcdd31 fix(offline): report a running sync while the chat lists load; 9bf0667 fix(offline): Settings opened mid-sync shows the running pass
+- Found on the phone: (1) `_runPass` reported nothing until every profile was listed, and `SyncEngine.progress` is a broadcast stream that does not replay, so a Settings screen opened after the pass began (the pass starts at app launch) never saw it: "Last synced: Never" for minutes. Fixed: the pass reports "running" at once and the engine keeps `current`, which `syncStatusProvider` starts from. (2) The `warren` profile is far bigger than first thought: its cached list went 850 -> 1,950 rows in about 25 minutes, about 50 rows per 10 s page, so the listing alone takes a long time. The server's `total` for it is not known yet.
+- Verified: red first (`a pass says it is running while it still lists the chats`: no report during listing; then `engine.current` missing), then `flutter test test/data/offline test/features/settings test/app` -> all 172 pass; `flutter analyze lib/data/offline lib/app test/data/offline` -> No issues found!; debug APK rebuilt and installed over the data: Settings -> Storage shows "Last synced: Syncing" (`03-syncing-label.png`).
+- Still open (a design question, not changed): the pass lists every profile first and fetches history only after that, so no chat history is on the phone until the biggest profile has finished listing. `cached_messages` was still 0 after about 25 minutes.
+- Next: the user decides how to order the pass (see the chat), then finish Step 1.
