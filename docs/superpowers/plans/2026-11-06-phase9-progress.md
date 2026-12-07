@@ -980,3 +980,12 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Test-harness notes: `adb input tap` on the composer's send arrow does not send (only the text field's "Select all" appears); the user's finger does. A blind tap landed on a real chat once because the list moves down when the offline line appears; nothing was sent (draft deleted). An earlier batch of taps went into Android Settings -> Languages (phone was not on Iris); nothing was seen to change.
 - Screenshots with message text were kept out of the repo.
 - Next: the user rules on findings 1-3 (fix now, in CB6, or leave for CB7); then finish Step 3 and do Steps 4-5.
+
+### CB6 - doing - 2026-12-08 - finding 3 fixed (queued message dropped)
+- Commit: the `fix(offline): a queued message waits when the link is not signed in yet, not refused` commit (message in `git log`).
+- Cause (inferred from the code and the symptoms, not seen directly): `OutboxEngine` kept an item only for `ReadCache.unreachable` failures (offline, timeout, 502/503/504, 520-530); every other failure was a refusal: the row was deleted and a notice posted. While the link signs in again (the cold-start screen showed "unauthenticated") a try can fail as `unauthorized`, `accessGate`, `tls` or `cancelled`, so a message waiting offline was deleted although nothing had refused it. That fits the one outbox row left of two. The notice was shown and removed with the transcript, which is why nothing stayed on screen.
+- Change: new `OutboxEngine._waits(failure)` = `unreachable` or one of `unauthorized`, `accessGate`, `tls`, `cancelled`; used by both retry paths (sends, and renames/deletes through `_after`). Real refusals (`notFound`, `rejected`, a server answer with a message) still drop the item and say why.
+- Verified: new test `a link that is not signed in yet keeps every kind of item` (send, rename, delete; four kinds) was red (notices posted, items gone) and passes; `flutter test --exclude-tags live` -> 2,098 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only.
+- Not verified on the phone: the original loss needs the link to flap while airplane mode is on and could not be reproduced on demand. `unknown` and `malformed` failures are still treated as refusals (kept as is: retrying forever on an unclassified error is the worse trade).
+- Still open from the finding list: 1 (live chat not saved), 2 (stuck connecting), 4-6. Step 3 remainder, Steps 4-5 not done.
+- Next: the user rules on finding 1 next, or the device steps.
