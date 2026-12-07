@@ -4,6 +4,7 @@ library;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:iris/app/offline_providers.dart';
 import 'package:iris/app/preferences.dart';
 import 'package:iris/app/providers.dart';
 import 'package:iris/data/db/database.dart';
@@ -95,5 +96,30 @@ void main() {
     // Kept in memory for the session, but nothing reaches the store.
     expect(prefs.get(demoServer.id, PreferenceKeys.profile), 'homelab');
     expect(store.values.keys.map((key) => key.$1), ['real-server']);
+  });
+
+  test('demo mode writes nothing to the offline tables', () async {
+    container.read(demoSessionProvider.notifier).enter();
+    for (final provider in [
+      activeChatProvider,
+      activeOutboxProvider,
+      activeSyncProvider,
+      offlineLineProvider,
+    ]) {
+      container.listen(provider, (_, _) {});
+    }
+    final chat = (await container.read(activeChatProvider.future))!;
+    final page = (await chat.conversations(0)).valueOrNull!;
+    await chat.history(page.items.first.id);
+    expect(await container.read(activeOutboxProvider.future), isNull);
+    expect(await container.read(activeSyncProvider.future), isNull);
+    expect(await container.read(offlineLineProvider.future), isNull);
+
+    expect(await db.select(db.cachedMessages).get(), isEmpty);
+    expect(await db.select(db.cachedSessions).get(), isEmpty);
+    expect(await db.select(db.cachedDocuments).get(), isEmpty);
+    expect(await db.select(db.outbox).get(), isEmpty);
+    expect(await db.select(db.offlineMarkers).get(), isEmpty);
+    expect(await db.select(db.cachedFiles).get(), isEmpty);
   });
 }
