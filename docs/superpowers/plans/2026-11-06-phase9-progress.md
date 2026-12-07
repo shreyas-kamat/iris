@@ -38,7 +38,7 @@ newest last. Models are the minimum; a higher one is fine.
 | CB2 | Tasks 2–4: schema v5, read cache, history sync | Sonnet | done | `05b8e1e` |
 | CB3 | Tasks 5–8: cached history, outbox, offline chat, marker | Opus | done | `bdbbcec` |
 | CB4 | Tasks 9–10: sync engine, file store | Sonnet | done | `5da75b5` |
-| CB5 | Tasks 11–12: offline line, storage, demo and phase check | Sonnet | todo | |
+| CB5 | Tasks 11–12: offline line, storage, demo and phase check | Sonnet | done | `1c98c08` |
 | CB6 | Task 13: device pass (Moto G45) | Sonnet | todo | |
 | CB7 | Task 14: final review, PR | Opus | todo | |
 | 9.4 | **Native PKCE OAuth** (`feat/native-oauth`) | | | |
@@ -912,3 +912,20 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
   7. I ran `dart format` over `lib/app` once by mistake; it reflowed `licenses.dart` and `usage.dart`, which I restored with `git checkout` before committing (format-only diffs).
 - segment CB4 complete. Next: CB5 (Sonnet), Task 11 offline line, disabled controls and Settings → Storage.
 
+
+### CB5 - doing - 2026-12-07
+- Running as Sonnet 5.5. Git matches the log (CB4 `5da75b5`, log `94f1adf`). Uncommitted and left alone: `read_cache_test.dart` reflow, `windows/flutter/*`, user run books, `store/screenshots/`.
+- Next: Task 11 offline line, disabled controls, Settings -> Storage.
+
+### CB5 - Tasks 11-12 - done - 2026-12-07 - Sonnet 5.5
+- Commits: 8bb80da offline line, disabled controls and Settings storage; 1c98c08 demo mode stays out of the cache
+- Verified: red first for the line/NeedsServer widgets (no module), `newestSave`, the offline providers, the `running` flag and Storage (no module); the chat-menu offline test was written with its change, then shown red by stashing the change. Phase check: `flutter analyze lib test` -> the 3 old infos only; `flutter test --exclude-tags live` -> 2,093 pass, 4 skipped; `flutter build apk --debug --target-platform android-arm64` built. Demo test passed on first run (providers already skip the demo). Four Settings goldens regenerated (settings and E1a voice, light and dark) and two looked at.
+- Deviations (rulings):
+  1. "Saved <age>" comes from `OfflineStore.newestSave` (latest `CachedDocuments.fetchedAt` of the server: every cached read and each sync pass leaves one), not `lastConnectedAt`, which is only written when a server is added. `offlineLineProvider` is a `FutureProvider<String?>` of the finished text, not a record.
+  2. The line lives once in `IrisScaffold` (`showsOfflineLine`, default true) fed by a design-layer `OfflineScope` at the app root, not per screen. Opted out: link status, connect, welcome, server gate, plugin onboarding. `isOfflineProvider` (link retrying, never in the demo) is the one offline rule; the image scope uses it too.
+  3. `NeedsServer` dims and blocks its child and sets the semantics hint "Needs your server"; there is no visible per-control caption (the line above says why). The chat menu uses its own disabled-reason subtitle instead.
+  4. `SyncProgress` gained `running` (false on a pass's last report, in a finally) so Settings cannot stay on "Syncing 12 of 140".
+  5. Wrapped in `NeedsServer`: Profiles, While Hermes is replying, Voice, Plugin and Notifications sections in Settings; Branch and Archive in the list's action sheet; Unarchive in Archived. Chat menu: Branch, Archive, Compress, Undo say "Needs your server" (rename and delete stay on: the outbox queues them). The composer already handled model chip, dictation and calls offline.
+  6. NOT done: the list's search field (its local title filter still works offline; server hits already fail as "Needs your server" in `OfflineChatBackend`), approval cards and interrupt (nothing arrives or runs offline). Storage "Saved chats" is the whole database size.
+  7. Test harness: `themed(..., offline:)` puts `OfflineScope` above the navigator.
+- segment CB5 complete. Next: CB6 (Sonnet), Task 13 device pass (Moto G45, with the user).
