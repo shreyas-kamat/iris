@@ -479,6 +479,21 @@ final class OutboxEngine {
     }
   }
 
+  /// Whether a failed try leaves the item waiting for the next one. The
+  /// server being out of reach is one case; the link not being signed in
+  /// yet, its cookie or access pass needing renewal, or the connection being
+  /// replaced mid-call, is the other: nothing was refused, so a person's message must not be dropped for it. Only an
+  /// answer from the server ("no such chat", "title too long") is a refusal.
+  static bool _waits(IrisFailure failure) =>
+      ReadCache.unreachable(failure) ||
+      switch (failure.kind) {
+        FailureKind.unauthorized ||
+        FailureKind.accessGate ||
+        FailureKind.tls ||
+        FailureKind.cancelled => true,
+        _ => false,
+      };
+
   Future<_Next> _after(
     OutboxData row,
     OutboxItem item,
@@ -489,7 +504,7 @@ final class OutboxEngine {
       case Ok():
         await cancel(row.id);
         return _Next.go;
-      case Err(:final failure) when ReadCache.unreachable(failure):
+      case Err(:final failure) when _waits(failure):
         await _backOff(row, failure);
         return _Next.stop;
       case Err(:final failure):
@@ -522,7 +537,7 @@ final class OutboxEngine {
     }
 
     Future<_Next> failed(IrisFailure failure) async {
-      if (!ReadCache.unreachable(failure)) return refuse(failure);
+      if (!_waits(failure)) return refuse(failure);
       await _backOff(row, failure);
       return _Next.stop;
     }

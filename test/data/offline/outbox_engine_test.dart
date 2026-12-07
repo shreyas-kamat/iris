@@ -137,6 +137,36 @@ void main() {
     expect(await engine.pending('default'), isEmpty);
   });
 
+  test('a link that is not signed in yet keeps every kind of item', () async {
+    final notices = <OutboxNotice>[];
+    final sub = engine.notices.listen(notices.add);
+    addTearDown(sub.cancel);
+
+    // While the link is still signing in (or the cookie has to be renewed)
+    // the server did not refuse anything: the items wait.
+    for (final kind in [
+      FailureKind.unauthorized,
+      FailureKind.accessGate,
+      FailureKind.tls,
+      FailureKind.cancelled,
+    ]) {
+      backend.resumeResult = Err(IrisFailure(kind));
+      backend.renameResult = Err(IrisFailure(kind));
+      backend.deleteResult = Err(IrisFailure(kind));
+      await engine.queueSend('default', 'abc', 'hello $kind');
+      await engine.queueRename('default', 'abc', 'New', previous: 'Old');
+      await engine.queueDelete('default', 'zzz');
+      await engine.flush();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(notices, isEmpty, reason: '$kind');
+      expect(await engine.pending('default'), hasLength(3), reason: '$kind');
+      for (final item in await engine.pending('default')) {
+        await engine.cancel(item.id);
+      }
+    }
+  });
+
   test('a refusal drops the item, restores the screen and says why', () async {
     final notices = <OutboxNotice>[];
     final sub = engine.notices.listen(notices.add);
