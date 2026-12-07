@@ -325,6 +325,10 @@ final class DashboardChat
   /// hooks only know the stored one.
   final _storedByRuntime = <String, String>{};
 
+  /// The stored id of the chat attached or created under [runtimeId], once
+  /// this connection has done so.
+  String? storedIdOf(String runtimeId) => _storedByRuntime[runtimeId];
+
   @override
   Future<Uint8List?> loadMediaImage(String path) async {
     final response = await _session.connection.client.get(

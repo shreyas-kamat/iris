@@ -9,6 +9,7 @@
 /// without a request, and the screen disables the control.
 library;
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import '../../core/failure.dart';
@@ -44,12 +45,29 @@ final class OfflineChatBackend
          _inner,
          serverId: serverId,
          profile: _inner.profile,
-       );
+       ) {
+    _turnEnds = _inner.events.listen(_saveFinished);
+  }
 
   final DashboardChat _inner;
   final OfflineStore _store;
   final CachedHistory _history;
   final ChatHistorySync _sync;
+  late final StreamSubscription<ChatEvent> _turnEnds;
+
+  /// A chat grown by a live reply is saved as the reply ends: it was never
+  /// read from the server, so without this it would be missing offline until
+  /// a sync pass reached it (hours behind a big profile).
+  void _saveFinished(ChatEvent event) {
+    if (event is! MessageCompleted &&
+        event is! TurnFailed &&
+        event is! TurnInterrupted) {
+      return;
+    }
+    final storedId = _inner.storedIdOf(event.sessionId);
+    if (storedId == null || !_live()) return;
+    unawaited(_sync.refresh(storedId));
+  }
 
   /// Whether the server is believed reachable. While false nothing outside
   /// the saved copy is tried.
@@ -423,5 +441,8 @@ final class OfflineChatBackend
   Future<Result<String>> transcribe(Uint8List wav) =>
       _online(() => _inner.transcribe(wav));
 
-  Future<void> dispose() => _inner.dispose();
+  Future<void> dispose() async {
+    await _turnEnds.cancel();
+    await _inner.dispose();
+  }
 }

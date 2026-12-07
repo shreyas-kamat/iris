@@ -251,6 +251,55 @@ void main() {
     expect(got, isNotEmpty);
   });
 
+  group('a chat used live is saved when its turn ends', () {
+    Future<void> resumeAbc() async {
+      final future = chat.resume('abc');
+      await Future<void>.delayed(Duration.zero);
+      socket.replyToLast(
+        result: {'session_id': 'run-1', 'info': <String, Object?>{}},
+      );
+      await future;
+    }
+
+    test('a finished reply saves the chat that was never read', () async {
+      serve(2);
+      await resumeAbc();
+      expect(await store.rowCount(key), 0);
+
+      socket.pushEvent('message.complete', 'run-1', {'text': 'm2'});
+      await pumpEventQueue();
+
+      expect(await store.rowCount(key), 2);
+    });
+
+    test('a failed or stopped turn saves too', () async {
+      serve(2);
+      await resumeAbc();
+
+      socket.pushEvent('message.interrupted', 'run-1', {});
+      await pumpEventQueue();
+      expect(await store.rowCount(key), 2);
+    });
+
+    test('nothing is fetched while the server is away', () async {
+      serve(2);
+      await resumeAbc();
+      live = false;
+
+      socket.pushEvent('message.complete', 'run-1', {'text': 'm2'});
+      await pumpEventQueue();
+
+      expect(await store.rowCount(key), 0);
+    });
+
+    test('a turn of a session Iris did not open saves nothing', () async {
+      serve(2);
+      socket.pushEvent('message.complete', 'other', {'text': 'x'});
+      await pumpEventQueue();
+      expect(await store.rowCount(key), 0);
+    });
+  });
+
   group('with a queue', () {
     late OutboxEngine outbox;
 
