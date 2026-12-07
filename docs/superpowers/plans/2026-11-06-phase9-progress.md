@@ -39,7 +39,7 @@ newest last. Models are the minimum; a higher one is fine.
 | CB3 | Tasks 5–8: cached history, outbox, offline chat, marker | Opus | done | `bdbbcec` |
 | CB4 | Tasks 9–10: sync engine, file store | Sonnet | done | `5da75b5` |
 | CB5 | Tasks 11–12: offline line, storage, demo and phase check | Sonnet | done | `1c98c08` |
-| CB6 | Task 13: device pass (Moto G45) | Sonnet | todo | |
+| CB6 | Task 13: device pass (Moto G45) | Sonnet | doing | |
 | CB7 | Task 14: final review, PR | Opus | todo | |
 | 9.4 | **Native PKCE OAuth** (`feat/native-oauth`) | | | |
 | O-spec | Brainstorm and design | Opus | todo | |
@@ -929,3 +929,11 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
   6. NOT done: the list's search field (its local title filter still works offline; server hits already fail as "Needs your server" in `OfflineChatBackend`), approval cards and interrupt (nothing arrives or runs offline). Storage "Saved chats" is the whole database size.
   7. Test harness: `themed(..., offline:)` puts `OfflineScope` above the navigator.
 - segment CB5 complete. Next: CB6 (Sonnet), Task 13 device pass (Moto G45, with the user).
+
+### CB6 - doing - 2026-12-08
+- Running as Sonnet 5.5. Git matches the log (CB5 `1c98c08`, log `1ca40d4`). Moto G45 (`ZN4226ZPW5`) connected over adb; the link dropped once for a few seconds.
+- Next: Step 1, install the existing arm64 debug APK (built 2026-12-07 after Task 12's code) over the app's data.
+
+### CB6 - doing - 2026-12-08 (checkpoint after Step 1 install)
+- Installed the debug APK over the existing data (`adb install -r` -> Success). The phone is asleep behind the lock screen, so I could not look at the app. Nothing committed for CB6 yet; no screenshots kept.
+- Next: Step 1 (Settings -> Storage -> Sync now, wait for "Last synced") once the user has unlocked the phone, then Steps 2-5 with the user.
