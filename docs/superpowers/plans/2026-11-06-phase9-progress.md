@@ -967,3 +967,16 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Findings: (1) The chat header status still says "Ready" offline while the home says "Iris is offline / Reconnecting". (2) The Scheduled job on/off toggles look enabled offline (purple, not dimmed); not tapped. Both are small; neither is fixed.
 - Not checked yet: second profile, a chat with images (Saved files is 0 B, so none was seen before), Displays, Tasks. Steps 3-5 not started.
 - Next: Step 3 needs the user's yes: it sends messages to real Hermes chats, renames one chat and deletes a throwaway chat on the server.
+
+### CB6 - doing - 2026-12-08 - Step 3 (partial) and findings
+- Done on the Moto G45 with throwaway chats "IRIS-OFFLINE-TEST A" and "C" made on the server (user approved; both still exist there): an offline message in A was queued ("Waiting to send"), survived a force-stop and reopen offline, and after airplane mode went off it was sent (no longer waiting, shown in the transcript). Not yet done: a new chat B written offline, a rename of A, deleting C, the Hermes web UI check (order, B's server id), Steps 4 and 5.
+- Findings (none fixed; all need a ruling before CB7):
+  1. A chat made or continued live is not saved on the phone until a sync pass reaches it: offline it shows "Offline, and this chat is not saved yet." A pass already running does not re-list, and with warren (3,000+ chats) a pass runs for hours. Opening the chat from the list online saves it (that workaround worked).
+  2. After about 10 minutes in airplane mode the link sat on "connecting" for several minutes: no offline line, composer dimmed, so no new chat could be started. A force-stop and reopen showed the proper offline state at once.
+  3. Two identical offline messages both showed "Waiting to send", but the outbox table held one row (`outbox` read over `run-as`); after a force-stop only one remained. The second one was never saved. The user tapped send twice on purpose.
+  4. On a cold start with the network on, the list briefly said "Could not load conversations - unauthenticated" before connecting.
+  5. Saved chats reached 463.5 MB with about 1,000 chats synced (warren not done); the 500 MB cap covers files only.
+  6. Earlier: chat header says "Ready" offline; Scheduled job toggles look enabled offline.
+- Test-harness notes: `adb input tap` on the composer's send arrow does not send (only the text field's "Select all" appears); the user's finger does. A blind tap landed on a real chat once because the list moves down when the offline line appears; nothing was sent (draft deleted). An earlier batch of taps went into Android Settings -> Languages (phone was not on Iris); nothing was seen to change.
+- Screenshots with message text were kept out of the repo.
+- Next: the user rules on findings 1-3 (fix now, in CB6, or leave for CB7); then finish Step 3 and do Steps 4-5.
