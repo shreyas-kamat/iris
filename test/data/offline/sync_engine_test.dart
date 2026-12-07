@@ -37,6 +37,9 @@ final class FakeServer {
   /// Session ids in the order their history was first asked for.
   final asked = <String>[];
   final listed = <String>[];
+
+  /// Lists and history requests in the order they came.
+  final events = <String>[];
   bool failArchived = false;
   Duration delay = Duration.zero;
   Duration listDelay = Duration.zero;
@@ -67,6 +70,7 @@ final class ProfileSource implements SyncSource, HistoryRowsSource {
     required bool archived,
   }) async {
     server.listed.add('$profile:${archived ? 'archived' : 'active'}:$offset');
+    server.events.add('list:$profile:${archived ? 'archived' : 'active'}');
     await Future<void>.delayed(server.listDelay);
     if (archived && server.failArchived) {
       return const Err(IrisFailure.offline());
@@ -89,6 +93,7 @@ final class ProfileSource implements SyncSource, HistoryRowsSource {
   @override
   Future<Result<int>> messageCount(String storedId) async {
     server.asked.add(storedId);
+    server.events.add('ask:$storedId');
     server.running++;
     if (server.running > server.mostRunning) {
       server.mostRunning = server.running;
@@ -117,7 +122,7 @@ void main() {
   late FakeServer server;
   late bool turn;
 
-  SyncEngine engineFor(FakeServer server) {
+  SyncEngine engineFor(FakeServer server, {String active = 'default'}) {
     final sources = <String, ProfileSource>{};
     ProfileSource sourceOf(String profile) =>
         sources.putIfAbsent(profile, () => server.source(profile));
@@ -132,6 +137,7 @@ void main() {
       store: store,
       serverId: 's1',
       turnRunning: () => turn,
+      activeProfile: () => active,
       pause: Duration.zero,
     );
   }
@@ -219,6 +225,51 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(engine.current?.running, isFalse);
     await sub.cancel();
+  });
+
+  test(
+    'a profile is saved before the next one is listed, active first',
+    () async {
+      await engineFor(server, active: 'ananta').run();
+
+      final events = server.events;
+      // ananta's chat is saved before default is even listed.
+      expect(
+        events.indexOf('ask:n'),
+        lessThan(events.indexOf('list:default:active')),
+      );
+      // Nothing of ananta comes after default starts.
+      expect(events.indexOf('list:ananta:active'), 0);
+      expect(await saved('default', 'b'), 130);
+    },
+  );
+
+  test('the default profile first when it is the active one', () async {
+    await engineFor(server).run();
+
+    final events = server.events;
+    expect(
+      events.indexOf('ask:b'),
+      lessThan(events.indexOf('list:ananta:active')),
+    );
+  });
+
+  test('a profile with a push-flagged chat is saved first', () async {
+    await engineFor(server).run();
+    server.chat('ananta', 'n').addRow();
+    server.chat('default', 'a').addRow();
+    await store.setSyncPriority(const ChatKey('s1', 'ananta', 'n'));
+    server.events.clear();
+
+    await engineFor(server).run();
+
+    // default is the active profile, but ananta holds the flagged chat.
+    expect(server.events.first, 'list:ananta:active');
+    expect(
+      server.events.indexOf('ask:n'),
+      lessThan(server.events.indexOf('ask:a')),
+    );
+    expect(await store.prioritySessions('s1', 'ananta'), isEmpty);
   });
 
   test('a second sync fetches only changed chats', () async {

@@ -62,12 +62,14 @@ final class SyncEngine {
     required OfflineStore store,
     required this.serverId,
     required bool Function() turnRunning,
+    String Function()? activeProfile,
     this.pause = const Duration(milliseconds: 250),
     DateTime Function()? clock,
   }) : _sourceFor = sourceFor,
        _historyFor = historyFor,
        _store = store,
        _turnRunning = turnRunning,
+       _activeProfile = activeProfile,
        _clock = clock ?? DateTime.now;
 
   /// Rows per list request, as the conversation list asks for.
@@ -85,6 +87,7 @@ final class SyncEngine {
   final ChatHistorySync Function(String) _historyFor;
   final OfflineStore _store;
   final bool Function() _turnRunning;
+  final String Function()? _activeProfile;
   final DateTime Function() _clock;
 
   final _progress = StreamController<SyncProgress>.broadcast();
@@ -146,52 +149,55 @@ final class SyncEngine {
       final profiles = await _profiles();
       if (profiles == null || !live()) return;
 
+      // One profile at a time, so a big one cannot keep the others waiting
+      // for their first chat: the ones holding a push-flagged chat, then the
+      // active profile, then the rest in the server's order.
       var complete = true;
-      final jobs = <_Job>[];
-      for (final profile in profiles) {
+      var failed = false;
+      for (final profile in await _inOrder(profiles)) {
         final listed = await _list(profile, live);
         if (listed == null) {
           complete = false;
           continue;
         }
-        jobs.addAll(listed.jobs);
         complete &= listed.complete;
         if (!live()) return;
-      }
-      // In tier order, keeping the server's order inside a tier.
-      final ordered = [
-        for (var tier = 0; tier <= 2; tier++)
-          ...jobs.where((j) => j.tier == tier),
-      ];
 
-      total = ordered.length;
-      var failed = false;
-      _emit(SyncProgress(0, total, synced));
-      final queue = ordered.iterator;
-      Future<void> worker() async {
-        while (live()) {
-          while (_turnRunning() && live()) {
-            await Future<void>.delayed(_turnWait);
+        // In tier order, keeping the server's order inside a tier.
+        final ordered = [
+          for (var tier = 0; tier <= 2; tier++)
+            ...listed.jobs.where((j) => j.tier == tier),
+        ];
+        total += ordered.length;
+        _emit(SyncProgress(done, total, synced));
+        final queue = ordered.iterator;
+        Future<void> worker() async {
+          while (live()) {
+            while (_turnRunning() && live()) {
+              await Future<void>.delayed(_turnWait);
+            }
+            if (!live() || !queue.moveNext()) return;
+            final job = queue.current;
+            final result = await _historyFor(job.chat.profile).refresh(
+              job.chat.sessionId,
+              lastActive: job.lastActive,
+              verifyTail: job.verifyTail,
+            );
+            if (result is Ok && job.priority) {
+              await _store.clearSyncPriority(job.chat);
+            }
+            failed |= result is Err;
+            done++;
+            _emit(SyncProgress(done, total, synced));
+            await Future<void>.delayed(pause);
           }
-          if (!live() || !queue.moveNext()) return;
-          final job = queue.current;
-          final result = await _historyFor(job.chat.profile).refresh(
-            job.chat.sessionId,
-            lastActive: job.lastActive,
-            verifyTail: job.verifyTail,
-          );
-          if (result is Ok && job.priority) {
-            await _store.clearSyncPriority(job.chat);
-          }
-          failed |= result is Err;
-          done++;
-          _emit(SyncProgress(done, total, synced));
-          await Future<void>.delayed(pause);
         }
+
+        await Future.wait([for (var i = 0; i < workers; i++) worker()]);
+        if (!live()) return;
       }
 
-      await Future.wait([for (var i = 0; i < workers; i++) worker()]);
-      if (!live() || failed || !complete) return;
+      if (failed || !complete) return;
       synced = _clock();
       await _store.putDoc(
         serverId,
@@ -203,6 +209,24 @@ final class SyncEngine {
     } finally {
       _emit(SyncProgress(done, total, synced, running: false));
     }
+  }
+
+  Future<List<String>> _inOrder(List<String> profiles) async {
+    final flagged = <String>{};
+    for (final profile in profiles) {
+      if ((await _store.prioritySessions(serverId, profile)).isNotEmpty) {
+        flagged.add(profile);
+      }
+    }
+    final active = _activeProfile?.call();
+    int rank(String profile) =>
+        flagged.contains(profile) ? 0 : (profile == active ? 1 : 2);
+    // `sort` is not stable, so the server's order is the tie-break.
+    final index = {for (var i = 0; i < profiles.length; i++) profiles[i]: i};
+    return [...profiles]..sort((a, b) {
+      final byRank = rank(a).compareTo(rank(b));
+      return byRank != 0 ? byRank : index[a]!.compareTo(index[b]!);
+    });
   }
 
   /// How often a pass looks again while a turn is running.

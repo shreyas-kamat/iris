@@ -107,6 +107,7 @@ final activeSyncProvider = FutureProvider<SyncEngine?>((ref) async {
     store: store,
     serverId: config.id,
     turnRunning: () => ChatController.runningTurns.value > 0,
+    activeProfile: () => ref.read(activeProfileProvider),
   );
 
   var resumed = switch (WidgetsBinding.instance.lifecycleState) {
