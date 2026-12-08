@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:iris/app/offline_providers.dart';
 import 'package:iris/app/providers.dart';
 import 'package:iris/core/result.dart';
 import 'package:iris/data/chat/chat_models.dart';
@@ -115,6 +116,42 @@ void main() {
       backend.calls.where((c) => c == 'conversations 0'),
       hasLength(2),
       reason: 'the list is read again when the link comes up',
+    );
+  });
+
+  test('the list is read again when the queue of waiting items changes', () async {
+    final backend = FakeChatBackend()
+      ..conversationsResult = const Ok([
+        ConversationSummary(id: 'a', title: 'A'),
+      ]);
+    addTearDown(backend.close);
+    final queued = StreamController<int>();
+    addTearDown(queued.close);
+    final container = ProviderContainer(
+      overrides: [
+        activeLinkProvider.overrideWith(
+          (ref) => Stream.value(const LinkState(LinkPhase.live)),
+        ),
+        activeChatProvider.overrideWith((ref) async => backend),
+        queuedCountProvider.overrideWith((ref) => queued.stream),
+      ],
+    );
+    addTearDown(container.dispose);
+    final listening = container.listen(conversationsProvider, (_, _) {});
+    addTearDown(listening.close);
+
+    queued.add(3);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await container.read(conversationsProvider.future);
+    final before = backend.calls.where((c) => c == 'conversations 0').length;
+
+    // The last item is sent: what the server holds has changed.
+    queued.add(0);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await container.read(conversationsProvider.future);
+    expect(
+      backend.calls.where((c) => c == 'conversations 0').length,
+      before + 1,
     );
   });
 

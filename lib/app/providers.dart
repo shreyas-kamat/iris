@@ -258,6 +258,12 @@ final conversationsProvider = FutureProvider<ConversationPage?>((ref) async {
   ref.watch(
     activeLinkProvider.select((link) => link.value?.phase == LinkPhase.live),
   );
+  // An item sent from the queue changes what the server holds.
+  ref.listen(queuedCountProvider, (before, after) {
+    final was = before?.value;
+    final now = after.value;
+    if (was != null && now != null && now < was) ref.invalidateSelf();
+  });
   final chat = await ref.watch(activeChatProvider.future);
   if (chat == null) return null;
   return switch (await chat.conversations(0)) {

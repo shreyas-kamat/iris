@@ -80,6 +80,20 @@ final activeOutboxProvider = FutureProvider<OutboxEngine?>((ref) async {
   return engine;
 });
 
+/// How many messages, renames and deletes the active profile has waiting to
+/// be sent. The lists read the server again when it changes: the last one
+/// sent is what turns the server's answer from old to new. Zero in the demo.
+final queuedCountProvider = StreamProvider<int>((ref) async* {
+  final outbox = await ref.watch(activeOutboxProvider.future);
+  if (outbox == null) {
+    yield 0;
+    return;
+  }
+  yield* outbox
+      .watch(ref.watch(activeProfileProvider))
+      .map((items) => items.length);
+});
+
 /// The active server's background download of every chat. A pass runs when
 /// the app comes to the front with the link live and each time the link comes
 /// back; it stops when the app goes to the background. Switching server
