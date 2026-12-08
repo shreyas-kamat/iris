@@ -182,9 +182,16 @@ mention HTTP codes unless nothing better is known.
   with an old Hermes, the lapse notification in the push service, and every caller that used to re-sign-in with the
   password still working for both methods.
 - **Native:** the channel is thin; its behaviour is checked on devices.
-- **Device pass:** Moto G45 (Android) and an iPhone, against a dashboard with a browser provider: sign in, use chat,
-  voice, images and push; force a lapse; tap the notification; sign in again; push resumes. Which dashboard to use is
-  an open question for the user (below).
+- **Device pass:** Moto G45 (Android) and an iPhone, against the user's own dashboard (`hermes.shreyaskamat.in`,
+  password provider, behind Cloudflare Access with a service token). Hermes' native flow brokers password providers
+  through its own `/login` page, so the whole browser path runs there: authorize, the Hermes login page in the
+  browser, loopback redirect, token exchange, Bearer use, renewal. Since the connect screen shows only the form for
+  password providers, a **debug-only** switch (debug builds only, never in release) offers "Sign in in the browser"
+  for a password provider. Check: sign in, use chat, voice, images and push; force a lapse; tap the notification;
+  sign in again; push resumes.
+- **Deferred (user's decision, 2026-12-08):** a live check against Nous Portal or a self-hosted OIDC provider. The
+  user has no account yet; it runs when they do. Until then the upstream identity-provider leg (Portal's own pages,
+  its token lifetimes, its refresh rotation) is verified only by Hermes' own tests, not by us.
 
 ## Left to the builder
 
@@ -192,8 +199,6 @@ Package choices (e.g. `crypto` for SHA-256 if not already present), the channel'
 owner lives (`ServerConnection` or `DashboardAuth`), the notification channel (reuse push's or a new one), exact
 copy within the wording above, and the Android bring-to-front mechanism.
 
-## Open question for the user
+## Open questions
 
-- **The device pass needs a dashboard with a browser provider.** Hermes' native flow also brokers password providers
-  through its `/login` page, so the user's own server can test the browser path. Is there also a Nous Portal account
-  or a self-hosted OIDC login we can test against?
+None. (Test dashboard: the user's own server via the debug switch; Nous Portal check deferred, see Testing.)
