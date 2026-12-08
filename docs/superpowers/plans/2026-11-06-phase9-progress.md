@@ -1017,3 +1017,8 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - New small finding 7: after a delete the search result list on home still shows the deleted chat until the search is run again (the count at the top updates only on the next run). Left for CB7.
 - Cold start again showed "Could not load conversations - unauthenticated" and needed Try again twice (finding 4). The user ruled: findings 4, 5, 6 and 7 go to CB7; no code change in CB6.
 - Still not done: Step 2 leftovers (second profile offline, chat with images, Displays, Tasks), the user's web UI check of B's order (B is now deleted, so this can only be judged from the earlier in-app server search), spec note on per-profile push priority, Step 5 summary file.
+
+### CB6 - done - 2026-12-08 - Step 5 results written
+- `docs/superpowers/plans/2026-11-23-offline-device/RESULTS.md` records every step. Spec note added: push priority is per profile.
+- New findings from the last checks, both for CB7: (8) airplane mode, profile switched to "ananta": header says ananta but the list and count (836) are the default profile's; online ananta has its own 27 conversations. (9) With saved searches, home shows "Recent searches" where the chat list should be; Clear brings the list back.
+- Not done and carried to CB7: chat with images offline, Displays and Tasks offline, the web UI order check of B (B deleted).

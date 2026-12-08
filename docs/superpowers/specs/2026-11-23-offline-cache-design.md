@@ -220,6 +220,8 @@ The REST history route works without a live runtime session, so sync does not re
 When a push event (Android stream or iOS tap) names a stored session, set its `syncPriority` in the cache. The next sync
 fetches it first. Cheap and does not depend on push working on a given platform.
 
+Priority is per profile: a push for one profile's chat does not make another profile's queue wait.
+
 ### File store
 
 - `MediaImageBackend.loadMediaImage`, attachment previews and GenUI images go through the store: a hit returns the local
