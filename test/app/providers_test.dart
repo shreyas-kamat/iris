@@ -24,7 +24,11 @@ void main() {
   test('a capability refresh does not reopen the socket', () async {
     final db = IrisDatabase(NativeDatabase.memory());
     final http = FakeHttp()
-      ..on('POST', '/api/auth/ws-ticket', (_) => FakeReply.json({'ticket': 't'}))
+      ..on(
+        'POST',
+        '/api/auth/ws-ticket',
+        (_) => FakeReply.json({'ticket': 't'}),
+      )
       ..on('GET', '/api/status', (_) => FakeReply.json({'version': '1'}));
     var opened = 0;
     final repository = ServerRepository(
@@ -59,7 +63,9 @@ void main() {
     final servers = container.listen(serversProvider, (_, _) {});
     addTearDown(servers.close);
     await container.read(serversProvider.future);
-    container.read(activeServerIdProvider.notifier).select(added.valueOrNull!.id);
+    container
+        .read(activeServerIdProvider.notifier)
+        .select(added.valueOrNull!.id);
     // Keep the link alive the way a screen would.
     final link = container.listen(activeLinkProvider, (_, _) {});
     addTearDown(link.close);
@@ -77,83 +83,119 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 50));
 
     expect(session?.state.phase, LinkPhase.live);
-    expect(opened, 1, reason: 'rewriting the servers row must not restart the link');
+    expect(
+      opened,
+      1,
+      reason: 'rewriting the servers row must not restart the link',
+    );
     expect(
       container.read(activeServerStateProvider).value?.health,
       ServerHealth.online,
     );
   });
 
-  test('conversations load before the link is live and again when it is', () async {
-    final backend = FakeChatBackend()
-      ..conversationsResult = const Ok([
-        ConversationSummary(id: 'a', title: 'A'),
-      ]);
+  test(
+    'conversations wait for the first connect, load offline, and again live',
+    () async {
+      final backend = FakeChatBackend()
+        ..conversationsResult = const Ok([
+          ConversationSummary(id: 'a', title: 'A'),
+        ]);
+      addTearDown(backend.close);
+      final link = StreamController<LinkState>();
+      addTearDown(link.close);
+      final container = ProviderContainer(
+        overrides: [
+          activeLinkProvider.overrideWith((ref) => link.stream),
+          activeChatProvider.overrideWith((ref) async => backend),
+        ],
+      );
+      addTearDown(container.dispose);
+      final listening = container.listen(conversationsProvider, (_, _) {});
+      addTearDown(listening.close);
+      int reads() => backend.calls.where((c) => c == 'conversations 0').length;
+
+      // The first connect may still be signing in: asking now gets a 401.
+      link.add(const LinkState(LinkPhase.connecting));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(await container.read(conversationsProvider.future), isNull);
+      expect(reads(), 0);
+
+      // Unreachable: the saved copy answers, so it does not wait.
+      link.add(const LinkState(LinkPhase.retrying, attempt: 1));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      final offline = await container.read(conversationsProvider.future);
+      expect(offline?.items.single.id, 'a');
+
+      link.add(const LinkState(LinkPhase.live));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      final page = await container.read(conversationsProvider.future);
+      expect(page?.items.single.id, 'a');
+      expect(
+        reads(),
+        2,
+        reason: 'the list is read again when the link comes up',
+      );
+    },
+  );
+
+  test('profiles wait for the first connect too', () async {
+    final backend = FakeChatBackend();
     addTearDown(backend.close);
-    final link = StreamController<LinkState>();
-    addTearDown(link.close);
-    final container = ProviderContainer(
-      overrides: [
-        activeLinkProvider.overrideWith((ref) => link.stream),
-        activeChatProvider.overrideWith((ref) async => backend),
-      ],
-    );
-    addTearDown(container.dispose);
-    final listening = container.listen(conversationsProvider, (_, _) {});
-    addTearDown(listening.close);
-
-    // Offline the list comes from the saved copy, so it no longer waits.
-    link.add(const LinkState(LinkPhase.connecting));
-    await Future<void>.delayed(const Duration(milliseconds: 10));
-    final early = await container.read(conversationsProvider.future);
-    expect(early?.items.single.id, 'a');
-
-    link.add(const LinkState(LinkPhase.live));
-    await Future<void>.delayed(const Duration(milliseconds: 10));
-    final page = await container.read(conversationsProvider.future);
-    expect(page?.items.single.id, 'a');
-    expect(
-      backend.calls.where((c) => c == 'conversations 0'),
-      hasLength(2),
-      reason: 'the list is read again when the link comes up',
-    );
-  });
-
-  test('the list is read again when the queue of waiting items changes', () async {
-    final backend = FakeChatBackend()
-      ..conversationsResult = const Ok([
-        ConversationSummary(id: 'a', title: 'A'),
-      ]);
-    addTearDown(backend.close);
-    final queued = StreamController<int>();
-    addTearDown(queued.close);
     final container = ProviderContainer(
       overrides: [
         activeLinkProvider.overrideWith(
-          (ref) => Stream.value(const LinkState(LinkPhase.live)),
+          (ref) => Stream.value(const LinkState(LinkPhase.connecting)),
         ),
         activeChatProvider.overrideWith((ref) async => backend),
-        queuedCountProvider.overrideWith((ref) => queued.stream),
       ],
     );
     addTearDown(container.dispose);
-    final listening = container.listen(conversationsProvider, (_, _) {});
+    final listening = container.listen(profilesProvider, (_, _) {});
     addTearDown(listening.close);
-
-    queued.add(3);
     await Future<void>.delayed(const Duration(milliseconds: 10));
-    await container.read(conversationsProvider.future);
-    final before = backend.calls.where((c) => c == 'conversations 0').length;
-
-    // The last item is sent: what the server holds has changed.
-    queued.add(0);
-    await Future<void>.delayed(const Duration(milliseconds: 10));
-    await container.read(conversationsProvider.future);
-    expect(
-      backend.calls.where((c) => c == 'conversations 0').length,
-      before + 1,
-    );
+    expect(await container.read(profilesProvider.future), isNull);
+    expect(backend.calls, isNot(contains('profiles')));
   });
+
+  test(
+    'the list is read again when the queue of waiting items changes',
+    () async {
+      final backend = FakeChatBackend()
+        ..conversationsResult = const Ok([
+          ConversationSummary(id: 'a', title: 'A'),
+        ]);
+      addTearDown(backend.close);
+      final queued = StreamController<int>();
+      addTearDown(queued.close);
+      final container = ProviderContainer(
+        overrides: [
+          activeLinkProvider.overrideWith(
+            (ref) => Stream.value(const LinkState(LinkPhase.live)),
+          ),
+          activeChatProvider.overrideWith((ref) async => backend),
+          queuedCountProvider.overrideWith((ref) => queued.stream),
+        ],
+      );
+      addTearDown(container.dispose);
+      final listening = container.listen(conversationsProvider, (_, _) {});
+      addTearDown(listening.close);
+
+      queued.add(3);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await container.read(conversationsProvider.future);
+      final before = backend.calls.where((c) => c == 'conversations 0').length;
+
+      // The last item is sent: what the server holds has changed.
+      queued.add(0);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await container.read(conversationsProvider.future);
+      expect(
+        backend.calls.where((c) => c == 'conversations 0').length,
+        before + 1,
+      );
+    },
+  );
 
   test('the profile starts at default and resets with the server', () {
     final container = ProviderContainer();

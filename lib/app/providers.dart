@@ -250,14 +250,38 @@ final activeChatProvider = FutureProvider<ChatBackend?>((ref) async {
   return chat;
 });
 
+/// Where a list on home can come from right now.
+enum _ListSource {
+  /// The link is up: ask the server.
+  server,
+
+  /// The server cannot be reached: the saved copy answers.
+  saved,
+
+  /// Not yet: the first connect may still be signing in (a request would be
+  /// refused as unauthenticated), or the link needs the person to sign in.
+  none,
+}
+
+/// Watches the link for [_ListSource], so a list is read again only when
+/// where it comes from changes.
+_ListSource _listSource(Ref ref) => ref.watch(
+  activeLinkProvider.select(
+    (link) => switch (link.value) {
+      final state? when state.phase == LinkPhase.live => _ListSource.server,
+      final state? when state.unreachable => _ListSource.saved,
+      _ => _ListSource.none,
+    },
+  ),
+);
+
 /// The first page of the active profile's conversations, newest first.
 ///
-/// Offline it comes from the saved copy (the read cache answers). Read again
-/// each time the link comes or goes, so a list loaded before a drop catches up.
+/// Offline it comes from the saved copy (the read cache answers). Null while
+/// the link cannot be asked yet. Read again each time the link comes or goes,
+/// so a list loaded before a drop catches up.
 final conversationsProvider = FutureProvider<ConversationPage?>((ref) async {
-  ref.watch(
-    activeLinkProvider.select((link) => link.value?.phase == LinkPhase.live),
-  );
+  if (_listSource(ref) == _ListSource.none) return null;
   // An item sent from the queue changes what the server holds.
   ref.listen(queuedCountProvider, (before, after) {
     final was = before?.value;
@@ -272,11 +296,10 @@ final conversationsProvider = FutureProvider<ConversationPage?>((ref) async {
   };
 });
 
-/// The active server's agent profiles; offline, the saved list.
+/// The active server's agent profiles; offline, the saved list. Null while
+/// the link cannot be asked yet.
 final profilesProvider = FutureProvider<List<AgentProfile>?>((ref) async {
-  ref.watch(
-    activeLinkProvider.select((link) => link.value?.phase == LinkPhase.live),
-  );
+  if (_listSource(ref) == _ListSource.none) return null;
   final chat = await ref.watch(activeChatProvider.future);
   if (chat == null) return null;
   final profiles = switch (await chat.profiles()) {
