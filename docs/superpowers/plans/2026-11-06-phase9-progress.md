@@ -1052,3 +1052,8 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Step 3, with the user's yes: pushed `feat/offline-cache`, opened PR #45 (base `feat/push`, itself PR #43 into `feat/genui`).
 - Open: finding 5 (uncapped saved chats) not ruled on; the five CB7 fixes not yet checked on the phone.
 - Next: 9.4 O-spec (Opus, brainstorming) once #45 is settled.
+
+### CB7 - merged - 2026-12-08
+- CI on #45 failed only Analyze: `flutter analyze` fails on infos, and the three old infos (also on `main`) were treated as acceptable. Fixed in 06e0120; CI then passed (Analyze, Test, Android build, Gitleaks).
+- PR #45 merged into `feat/push` (merge commit 8f631df) with the user's yes. `feat/push` (#43) is still open into `feat/genui`.
+- Rule for later segments: CI's analyze gate is zero issues, not "the 3 pre-existing infos".
