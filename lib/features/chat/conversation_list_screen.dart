@@ -57,6 +57,13 @@ import 'delete_sheet.dart';
 import 'profile_picker.dart';
 import 'relative_time.dart';
 
+/// The page of [conversations] to show, if any. After a failed read
+/// Riverpod still holds the last page, which may be another profile's (the
+/// one just left): it must never stand in for this one, so a failure shows
+/// as a failure.
+ConversationPage? _shownPage(AsyncValue<ConversationPage?> conversations) =>
+    conversations.hasError ? null : conversations.value;
+
 class ConversationListScreen extends ConsumerStatefulWidget {
   const ConversationListScreen({super.key});
 
@@ -547,6 +554,7 @@ class _ConversationListScreenState
         const LinkState(LinkPhase.connecting);
     final chat = ref.watch(activeChatProvider).value;
     final conversations = ref.watch(conversationsProvider);
+    final page = _shownPage(conversations);
     final pinnedIds = ref.watch(pinsProvider);
     final replying =
         ref.watch(liveChatsProvider).value ?? const <String, LiveStatus>{};
@@ -573,9 +581,9 @@ class _ConversationListScreenState
       ).push(IrisPageRoute<void>(builder: (_) => const LinkStatusScreen())),
     );
 
-    if (chat != null && conversations.value != null && pinnedIds.isNotEmpty) {
+    if (chat != null && page != null && pinnedIds.isNotEmpty) {
       final loaded = {
-        for (final c in [...conversations.value!.items, ..._more]) c.id,
+        for (final c in [...page.items, ..._more]) c.id,
       };
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_fetchMissingPins(chat, pinnedIds, loaded));
@@ -589,9 +597,7 @@ class _ConversationListScreenState
         linkState: linkState,
         headline: headlineText,
         host: server == null ? '' : _hostOf(server.baseUrl),
-        total: conversations.value == null
-            ? null
-            : conversations.value!.total - _gone.length,
+        total: page == null ? null : page.total - _gone.length,
         now: now,
         onGateway: openGateway,
       ),
@@ -1294,7 +1300,7 @@ class _ConversationList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final page = conversations.value;
+    final page = _shownPage(conversations);
     return RefreshIndicator(
       color: context.palette.accent,
       backgroundColor: context.palette.surfaceRaised,

@@ -103,6 +103,21 @@ final class ReadCache {
     return _through(_getKey(path, query), path, fetch);
   }
 
+  /// GET [path] from the server only, never from the saved copy, but keeping
+  /// what it answers: the sync pages through every profile's list this way,
+  /// so a profile never opened online still has its list offline.
+  Future<Result<Json>> fresh(
+    String path,
+    Map<String, Object?>? query,
+    Future<Result<Json>> Function() fetch,
+  ) async {
+    final result = await fetch();
+    if (result case Ok(:final value) when cacheableGet(path)) {
+      await _write(_getKey(path, query), value);
+    }
+    return result;
+  }
+
   /// RPC [method]: [fetch] does the real call.
   Future<Result<Json>> call(
     String method,

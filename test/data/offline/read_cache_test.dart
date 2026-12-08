@@ -37,12 +37,45 @@ void main() {
   tearDown(() => db.close());
 
   test('a fresh answer is saved and returned', () async {
-    final first = await cache.get('/api/cron/jobs', null, answer({'jobs': <Object?>[]}));
+    final first = await cache.get(
+      '/api/cron/jobs',
+      null,
+      answer({'jobs': <Object?>[]}),
+    );
     expect(first.valueOrNull?['jobs'].isList, isTrue);
 
     cache.live = false;
     final second = await cache.get('/api/cron/jobs', null, answer('unused'));
     expect(second.valueOrNull?['jobs'].isList, isTrue);
+  });
+
+  group('a fresh read', () {
+    const path = '/api/profiles/sessions';
+    const query = {'profile': 'ananta', 'offset': 0};
+
+    test('asks the server and keeps the answer for offline', () async {
+      await cache.get(path, query, answer({'n': 1}));
+      fetches = 0;
+
+      final fresh = await cache.fresh(path, query, answer({'n': 2}));
+      expect(fresh.valueOrNull?['n'].integer(), 2);
+      expect(fetches, 1);
+
+      cache.live = false;
+      final saved = await cache.get(path, query, answer({'n': 3}));
+      expect(saved.valueOrNull?['n'].integer(), 2);
+    });
+
+    test('that fails is never answered from the saved copy', () async {
+      await cache.get(path, query, answer({'n': 1}));
+
+      final fresh = await cache.fresh(
+        path,
+        query,
+        fail(const IrisFailure(FailureKind.server, statusCode: 530)),
+      );
+      expect(fresh, isA<Err<Json>>());
+    });
   });
 
   test('offline with a saved copy answers at once without fetching', () async {

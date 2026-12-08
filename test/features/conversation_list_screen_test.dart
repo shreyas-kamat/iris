@@ -83,6 +83,53 @@ void main() {
     expect(find.text('Undo'), findsNothing);
   });
 
+  testWidgets(
+    'a profile whose list fails never shows the last profile\'s chats',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            activeServerProvider.overrideWithValue(
+              const ServerConfig(
+                id: 's',
+                baseUrl: 'https://h.example',
+                label: 'Home',
+              ),
+            ),
+            activeLinkProvider.overrideWith(
+              (ref) => Stream.value(const LinkState(LinkPhase.live)),
+            ),
+            activeChatProvider.overrideWith((ref) async => backend),
+            profilesProvider.overrideWith((ref) async => const []),
+            conversationsProvider.overrideWith((ref) async {
+              if (ref.watch(activeProfileProvider) == 'default') {
+                return const ConversationPage(
+                  items: [ConversationSummary(id: 'd', title: 'Default chat')],
+                  total: 836,
+                );
+              }
+              throw const IrisFailure.offline(
+                message: 'Offline, and nothing is saved for this yet.',
+              );
+            }),
+          ],
+          child: themed(const ConversationListScreen()),
+        ),
+      );
+      await settle(tester);
+      expect(find.text('Default chat'), findsOneWidget);
+
+      ProviderScope.containerOf(
+        tester.element(find.byType(ConversationListScreen)),
+      ).read(activeProfileProvider.notifier).select('ananta');
+      await settle(tester);
+
+      expect(find.text('Default chat'), findsNothing);
+      expect(find.text('Could not load conversations'), findsOneWidget);
+      expect(find.textContaining('836'), findsNothing);
+    },
+  );
+
   testWidgets('the header names the server and the link', (tester) async {
     await tester.pumpWidget(home(const []));
     await settle(tester);
