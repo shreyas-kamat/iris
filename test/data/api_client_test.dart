@@ -2,12 +2,17 @@
 /// Access.
 library;
 
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iris/core/failure.dart';
+import 'package:iris/core/result.dart';
+import 'package:iris/data/db/database.dart';
 import 'package:iris/data/net/api_client.dart';
 import 'package:iris/data/net/credentials.dart';
 import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/net/server_connection.dart';
+import 'package:iris/data/offline/offline_store.dart';
+import 'package:iris/data/offline/read_cache.dart';
 
 import '../support/fake_http.dart';
 
@@ -36,7 +41,10 @@ void main() {
 
   test('the Access token rides every https request', () async {
     http.on('GET', '/api/status', (_) => FakeReply.json({'version': '1'}));
-    await connect('https://h.example', secrets: token).client.get('/api/status');
+    await connect(
+      'https://h.example',
+      secrets: token,
+    ).client.get('/api/status');
     final headers = http.requests.single.headers;
     expect(headers['CF-Access-Client-Id'], 'abc.access');
     expect(headers['CF-Access-Client-Secret'], 'shh');
@@ -127,5 +135,28 @@ void main() {
     final request = http.requests.single;
     expect(request.method, 'PUT');
     expect(request.data, {'enabled': false});
+  });
+
+  test('a fresh read never answers with the saved copy', () async {
+    final db = IrisDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final client = connect('https://h.example').client
+      ..readCache = ReadCache(OfflineStore(db), 's');
+    var up = true;
+    http.on(
+      'GET',
+      '/api/profiles/sessions',
+      (_) => up
+          ? FakeReply.json({'sessions': <Object?>[]})
+          : const FakeReply(530, body: 'origin down', contentType: 'text/html'),
+    );
+    await client.get('/api/profiles/sessions');
+    up = false;
+
+    expect(await client.get('/api/profiles/sessions'), isA<Ok<Object?>>());
+    expect(
+      await client.get('/api/profiles/sessions', fresh: true),
+      isA<Err<Object?>>(),
+    );
   });
 }

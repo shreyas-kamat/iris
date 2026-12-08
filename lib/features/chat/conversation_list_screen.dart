@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/automation_providers.dart';
 import '../../app/device_state.dart';
+import '../../app/offline_providers.dart';
 import '../../app/providers.dart';
 import '../../app/usage.dart';
 import '../../core/failure.dart';
@@ -55,6 +56,13 @@ import 'conversation_search.dart';
 import 'delete_sheet.dart';
 import 'profile_picker.dart';
 import 'relative_time.dart';
+
+/// The page of [conversations] to show, if any. After a failed read
+/// Riverpod still holds the last page, which may be another profile's (the
+/// one just left): it must never stand in for this one, so a failure shows
+/// as a failure.
+ConversationPage? _shownPage(AsyncValue<ConversationPage?> conversations) =>
+    conversations.hasError ? null : conversations.value;
 
 class ConversationListScreen extends ConsumerStatefulWidget {
   const ConversationListScreen({super.key});
@@ -225,15 +233,18 @@ class _ConversationListScreenState
       ),
     );
     if (!mounted) return;
-    // A send may have created a conversation or retitled one. A frame later:
-    // the home screen is revealed in the next build, and invalidating just
-    // before it makes the usage rows rebuild mid-build, which Riverpod asserts
-    // against.
+    // A send may have created a conversation or retitled one, and the chat's
+    // menu may have deleted it: the list and any open search are read again.
+    // A frame later: the home screen is revealed in the next build, and
+    // invalidating just before it makes the usage rows rebuild mid-build,
+    // which Riverpod asserts against.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref
         ..invalidate(conversationsProvider)
-        ..invalidate(usageOptionsProvider);
+        ..invalidate(usageOptionsProvider)
+        ..invalidate(conversationSearchProvider)
+        ..invalidate(crossProfileSearchProvider);
     });
   }
 
@@ -546,6 +557,7 @@ class _ConversationListScreenState
         const LinkState(LinkPhase.connecting);
     final chat = ref.watch(activeChatProvider).value;
     final conversations = ref.watch(conversationsProvider);
+    final page = _shownPage(conversations);
     final pinnedIds = ref.watch(pinsProvider);
     final replying =
         ref.watch(liveChatsProvider).value ?? const <String, LiveStatus>{};
@@ -559,6 +571,9 @@ class _ConversationListScreenState
         ? headline
         : '$headline · ${replying.length} replying';
     final live = link.phase == LinkPhase.live;
+    // Offline a new chat is still started: its first message waits in the
+    // queue and creates the chat when the link is back.
+    final canStartChat = live || ref.watch(isOfflineProvider);
     final now = ref.read(clockProvider)();
     // The orb shows the agent as idle while the link is up. Only a broken
     // link changes it, so a healthy home does not look busy.
@@ -569,9 +584,9 @@ class _ConversationListScreenState
       ).push(IrisPageRoute<void>(builder: (_) => const LinkStatusScreen())),
     );
 
-    if (chat != null && conversations.value != null && pinnedIds.isNotEmpty) {
+    if (chat != null && page != null && pinnedIds.isNotEmpty) {
       final loaded = {
-        for (final c in [...conversations.value!.items, ..._more]) c.id,
+        for (final c in [...page.items, ..._more]) c.id,
       };
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_fetchMissingPins(chat, pinnedIds, loaded));
@@ -585,9 +600,7 @@ class _ConversationListScreenState
         linkState: linkState,
         headline: headlineText,
         host: server == null ? '' : _hostOf(server.baseUrl),
-        total: conversations.value == null
-            ? null
-            : conversations.value!.total - _gone.length,
+        total: page == null ? null : page.total - _gone.length,
         now: now,
         onGateway: openGateway,
       ),
@@ -729,8 +742,8 @@ class _ConversationListScreenState
                   right: 0,
                   bottom: 0,
                   child: _NewChatBar(
-                    enabled: chat != null && live,
-                    onTap: chat == null || !live
+                    enabled: chat != null && canStartChat,
+                    onTap: chat == null || !canStartChat
                         ? null
                         : () => unawaited(_open(chat)),
                   ),
@@ -1290,7 +1303,7 @@ class _ConversationList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final page = conversations.value;
+    final page = _shownPage(conversations);
     return RefreshIndicator(
       color: context.palette.accent,
       backgroundColor: context.palette.surfaceRaised,
@@ -1398,7 +1411,7 @@ class _ConversationList extends StatelessWidget {
         ),
       if (searching)
         ..._searchItems(context, gutter, list, open)
-      else if (recent.isNotEmpty || searchFocus.hasFocus)
+      else if (searchFocus.hasFocus)
         Padding(
           padding: EdgeInsets.fromLTRB(gutter, IrisSpace.sm, gutter, 0),
           child: RecentSearchChips(

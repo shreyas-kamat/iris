@@ -5,13 +5,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/net/web_image.dart';
+import '../demo/demo_mode.dart';
 import '../design/components/image_host_scope.dart';
+import '../design/components/offline_line.dart';
+import '../design/components/saved_image_scope.dart';
 import '../design/platform/platform_feel.dart';
 import '../design/theme/iris_theme.dart';
 import '../features/chat/conversation_list_screen.dart';
 import '../features/plugin/plugin_onboarding_host.dart';
 import '../features/servers/server_gate.dart';
 import 'device_state.dart';
+import 'offline_providers.dart';
 import 'push_host.dart';
 import 'push_router.dart';
 import 'theme_controller.dart';
@@ -23,7 +28,11 @@ class IrisApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final preference = ref.watch(themeControllerProvider);
     // Android push: the service's connection follows the person's switch; taps open their chat.
-    ref.watch(pushHostProvider);
+    ref
+      ..watch(pushHostProvider)
+      // Offline copy: every chat downloads while the app is open. Listened, not watched, so a pass never rebuilds
+      // the app.
+      ..listen(activeSyncProvider, (_, _) {});
 
     return Builder(
       builder: (context) {
@@ -71,9 +80,13 @@ class IrisApp extends ConsumerWidget {
             child: ImageHostScope(
               hosts: ref.watch(imageHostsProvider),
               onAllow: ref.read(imageHostsProvider.notifier).allow,
-              child: Material(
-                type: MaterialType.transparency,
-                child: navigator,
+              child: _SavedImages(
+                child: _OfflineHost(
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: navigator,
+                  ),
+                ),
               ),
             ),
           ),
@@ -87,4 +100,47 @@ class IrisApp extends ConsumerWidget {
       },
     );
   }
+}
+
+/// Web images a reply links to are kept on the phone once seen, and shown
+/// from there offline. Without a file store (tests) or in the demo, images
+/// load as they always did.
+class _SavedImages extends ConsumerWidget {
+  const _SavedImages({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final files = ref.watch(fileStoreProvider);
+    if (files == null || ref.watch(demoModeProvider)) return child;
+    final offline = ref.watch(isOfflineProvider);
+    return SavedImageScope(
+      offline: offline,
+      saved: (url) => files.read('web:$url'),
+      load: (url) => files.remember(
+        'web:$url',
+        '',
+        () => fetchWebImage(url),
+        live: !offline,
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Tells every screen when the server cannot be reached and what the phone
+/// holds, so each can show its "Offline · saved …" line and turn off what
+/// needs the server.
+class _OfflineHost extends ConsumerWidget {
+  const _OfflineHost({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => OfflineScope(
+    offline: ref.watch(isOfflineProvider),
+    line: ref.watch(offlineLineProvider).value,
+    child: child,
+  );
 }

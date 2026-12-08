@@ -22,6 +22,21 @@ Future<void> eventually(bool Function() condition) async {
 }
 
 void main() {
+  test('a try that follows a failure still counts as unreachable', () {
+    expect(const LinkState(LinkPhase.live).unreachable, isFalse);
+    // The first try is just starting up.
+    expect(const LinkState(LinkPhase.connecting).unreachable, isFalse);
+    expect(const LinkState(LinkPhase.retrying, attempt: 1).unreachable, isTrue);
+    // The next try, which may hang, is no better a connection.
+    expect(
+      const LinkState(LinkPhase.connecting, attempt: 1).unreachable,
+      isTrue,
+    );
+    // These still reach the server to say what is wrong.
+    expect(const LinkState(LinkPhase.needsSignIn).unreachable, isFalse);
+    expect(const LinkState(LinkPhase.blocked).unreachable, isFalse);
+  });
+
   late FakeHttp http;
   late List<(Uri, Map<String, String>)> opened;
   late List<FakeWireSocket> sockets;
@@ -72,10 +87,7 @@ void main() {
     final session = sessionFor();
     await session.start();
     expect(session.state.phase, LinkPhase.live);
-    expect(
-      opened.single.$1,
-      Uri.parse('wss://h.example/api/ws?ticket=t1'),
-    );
+    expect(opened.single.$1, Uri.parse('wss://h.example/api/ws?ticket=t1'));
   });
 
   test('sends the Access token on the socket', () async {
@@ -200,20 +212,23 @@ void main() {
     expect(DashboardSession.defaultBackoff(9), const Duration(seconds: 5));
   });
 
-  test('announces it can answer server requests once the gateway is ready', () async {
-    ticketsInOrder(['t1']);
-    final session = sessionFor();
-    await session.start();
-    sockets.single.serverSends({
-      'jsonrpc': '2.0',
-      'method': 'event',
-      'params': {'type': 'gateway.ready'},
-    });
-    await eventually(() => sockets.single.sent.isNotEmpty);
-    final frame = sockets.single.lastSent;
-    expect(frame['method'].stringOrNull, 'client.capabilities');
-    expect(frame['params']['server_requests'].boolOrNull, isTrue);
-  });
+  test(
+    'announces it can answer server requests once the gateway is ready',
+    () async {
+      ticketsInOrder(['t1']);
+      final session = sessionFor();
+      await session.start();
+      sockets.single.serverSends({
+        'jsonrpc': '2.0',
+        'method': 'event',
+        'params': {'type': 'gateway.ready'},
+      });
+      await eventually(() => sockets.single.sent.isNotEmpty);
+      final frame = sockets.single.lastSent;
+      expect(frame['method'].stringOrNull, 'client.capabilities');
+      expect(frame['params']['server_requests'].boolOrNull, isTrue);
+    },
+  );
 
   test('a clarify request reaches the session and can be answered', () async {
     ticketsInOrder(['t1']);

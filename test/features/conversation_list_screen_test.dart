@@ -17,6 +17,7 @@ import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/rpc/dashboard_session.dart';
 import 'package:iris/design/theme/iris_theme.dart';
 import 'package:iris/design/tokens/palette.dart';
+import 'package:iris/features/chat/chat_screen.dart';
 import 'package:iris/features/chat/conversation_list_screen.dart';
 import 'package:iris/features/chat/conversation_search.dart';
 import 'package:iris/features/home/link_status_screen.dart';
@@ -82,6 +83,53 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Undo'), findsNothing);
   });
+
+  testWidgets(
+    'a profile whose list fails never shows the last profile\'s chats',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            activeServerProvider.overrideWithValue(
+              const ServerConfig(
+                id: 's',
+                baseUrl: 'https://h.example',
+                label: 'Home',
+              ),
+            ),
+            activeLinkProvider.overrideWith(
+              (ref) => Stream.value(const LinkState(LinkPhase.live)),
+            ),
+            activeChatProvider.overrideWith((ref) async => backend),
+            profilesProvider.overrideWith((ref) async => const []),
+            conversationsProvider.overrideWith((ref) async {
+              if (ref.watch(activeProfileProvider) == 'default') {
+                return const ConversationPage(
+                  items: [ConversationSummary(id: 'd', title: 'Default chat')],
+                  total: 836,
+                );
+              }
+              throw const IrisFailure.offline(
+                message: 'Offline, and nothing is saved for this yet.',
+              );
+            }),
+          ],
+          child: themed(const ConversationListScreen()),
+        ),
+      );
+      await settle(tester);
+      expect(find.text('Default chat'), findsOneWidget);
+
+      ProviderScope.containerOf(
+        tester.element(find.byType(ConversationListScreen)),
+      ).read(activeProfileProvider.notifier).select('ananta');
+      await settle(tester);
+
+      expect(find.text('Default chat'), findsNothing);
+      expect(find.text('Could not load conversations'), findsOneWidget);
+      expect(find.textContaining('836'), findsNothing);
+    },
+  );
 
   testWidgets('the header names the server and the link', (tester) async {
     await tester.pumpWidget(home(const []));
@@ -903,6 +951,27 @@ void main() {
       },
     );
 
+    testWidgets('coming back from a hit\'s chat asks the server again', (
+      tester,
+    ) async {
+      backend.searchResult = Ok(threeHits());
+      await tester.pumpWidget(home(threeChats));
+      await settle(tester);
+      await type(tester, 'backup');
+      expect(find.text('3 CHATS · 7 MATCHES'), findsOneWidget);
+
+      await tester.tap(find.text('Hermes server runbook').last);
+      await tester.pump(const Duration(milliseconds: 600));
+      await settle(tester);
+      // Deleted from the chat's own menu: the server no longer has it.
+      backend.searchResult = Ok(threeHits().take(2).toList());
+      Navigator.of(tester.element(find.byType(ChatScreen))).pop();
+      await tester.pump(const Duration(milliseconds: 600));
+      await settle(tester);
+
+      expect(find.text('2 CHATS · 6 MATCHES'), findsOneWidget);
+    });
+
     testWidgets('matched words are highlighted in the snippet', (tester) async {
       backend.searchResult = Ok(threeHits());
       await tester.pumpWidget(home(threeChats));
@@ -947,6 +1016,24 @@ void main() {
         tester.widget<EditableText>(find.byType(EditableText)).controller.text,
         'passkey',
       );
+    });
+
+    testWidgets('recent searches never take the list\'s place unfocused', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        home(
+          threeChats,
+          overrides: [
+            recentSearchesProvider.overrideWith(
+              () => _RecentAlready(['heartbeat']),
+            ),
+          ],
+        ),
+      );
+      await settle(tester);
+      expect(find.text('RECENT SEARCHES'), findsNothing);
+      expect(find.text(threeChats.first.title), findsOneWidget);
     });
 
     testWidgets('Clear forgets the recent searches', (tester) async {

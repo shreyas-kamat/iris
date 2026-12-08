@@ -13,6 +13,7 @@ import '../../core/failure.dart';
 import '../../data/automation/kanban_models.dart';
 import '../../design/components/controls.dart';
 import '../../design/components/iris_orb.dart';
+import '../../design/components/offline_line.dart';
 import '../../design/components/primitives.dart';
 import '../../design/platform/adaptive.dart';
 import '../../design/platform/platform_feel.dart';
@@ -85,10 +86,12 @@ class _TasksTabState extends ConsumerState<TasksTab> {
         title: 'No tasks yet',
         message: 'Tasks you add, and ones Hermes creates, show up here.',
         icon: const IrisOrb(state: AgentState.idle, size: 72, glow: false),
-        action: IrisButton(
-          label: 'New task',
-          tone: IrisButtonTone.primary,
-          onPressed: () => unawaited(_newTask('triage')),
+        action: NeedsServer(
+          child: IrisButton(
+            label: 'New task',
+            tone: IrisButtonTone.primary,
+            onPressed: () => unawaited(_newTask('triage')),
+          ),
         ),
       );
     }
@@ -153,11 +156,13 @@ class _TasksTabState extends ConsumerState<TasksTab> {
                         : '${selected.label} · ${selected.tasks.length}',
                   ),
                 ),
-                IrisButton(
-                  label: 'New task',
-                  tone: IrisButtonTone.ghost,
-                  icon: const Icon(Icons.add),
-                  onPressed: () => unawaited(_newTask(selected.id)),
+                NeedsServer(
+                  child: IrisButton(
+                    label: 'New task',
+                    tone: IrisButtonTone.ghost,
+                    icon: const Icon(Icons.add),
+                    onPressed: () => unawaited(_newTask(selected.id)),
+                  ),
                 ),
               ],
             ),
@@ -177,10 +182,12 @@ class _TasksTabState extends ConsumerState<TasksTab> {
                 ),
                 action: systemSet
                     ? null
-                    : IrisButton(
-                        label: 'New task',
-                        tone: IrisButtonTone.primary,
-                        onPressed: () => unawaited(_newTask(selected.id)),
+                    : NeedsServer(
+                        child: IrisButton(
+                          label: 'New task',
+                          tone: IrisButtonTone.primary,
+                          onPressed: () => unawaited(_newTask(selected.id)),
+                        ),
                       ),
               ),
             )

@@ -12,6 +12,7 @@ import '../../core/failure.dart';
 import '../../data/automation/cron_models.dart';
 import '../../design/components/controls.dart';
 import '../../design/components/iris_orb.dart';
+import '../../design/components/offline_line.dart';
 import '../../design/components/primitives.dart';
 import '../../design/platform/adaptive.dart';
 import '../../design/platform/platform_feel.dart';
@@ -76,10 +77,12 @@ class ScheduledTab extends ConsumerWidget {
         title: 'No scheduled jobs on $profile',
         message: 'Jobs run a prompt on a schedule and keep each run as a chat.',
         icon: const IrisOrb(state: AgentState.idle, size: 72, glow: false),
-        action: IrisButton(
-          label: 'New job',
-          tone: IrisButtonTone.primary,
-          onPressed: () => unawaited(_newJob(context, ref)),
+        action: NeedsServer(
+          child: IrisButton(
+            label: 'New job',
+            tone: IrisButtonTone.primary,
+            onPressed: () => unawaited(_newJob(context, ref)),
+          ),
         ),
       );
     }
@@ -97,7 +100,12 @@ class ScheduledTab extends ConsumerWidget {
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(gutter, IrisSpace.md, gutter, _barClearance),
+        padding: EdgeInsets.fromLTRB(
+          gutter,
+          IrisSpace.md,
+          gutter,
+          _barClearance,
+        ),
         children: [
           Row(
             children: [
@@ -109,11 +117,13 @@ class ScheduledTab extends ConsumerWidget {
                 const IrisLabel('Refreshing', small: true),
               ],
               const Spacer(),
-              IrisButton(
-                label: 'New job',
-                tone: IrisButtonTone.ghost,
-                icon: const Icon(Icons.add),
-                onPressed: () => unawaited(_newJob(context, ref)),
+              NeedsServer(
+                child: IrisButton(
+                  label: 'New job',
+                  tone: IrisButtonTone.ghost,
+                  icon: const Icon(Icons.add),
+                  onPressed: () => unawaited(_newJob(context, ref)),
+                ),
               ),
             ],
           ),

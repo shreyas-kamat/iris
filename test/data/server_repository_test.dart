@@ -6,6 +6,8 @@
 /// discover by using the app, so it has to be asserted.
 library;
 
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +18,7 @@ import 'package:iris/data/net/connection_mode.dart';
 import 'package:iris/data/net/credentials.dart';
 import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/net/server_connection.dart';
+import 'package:iris/data/offline/file_store.dart';
 import 'package:iris/data/repositories/server_repository.dart';
 
 import '../support/fake_http.dart';
@@ -273,6 +276,26 @@ void main() {
         reason: 'disconnecting a server must not leave its history on disk',
       );
     });
+  });
+
+  test('forgetting a server removes its saved files from the phone', () async {
+    final root = await Directory.systemTemp.createTemp('iris-files-');
+    addTearDown(() => root.delete(recursive: true));
+    final files = FileStore(db, root);
+    repository = ServerRepository(
+      database: db,
+      credentials: credentials,
+      connect: (config, {required secrets}) =>
+          ServerConnection.create(config, secrets: secrets, adapter: http),
+      files: files,
+    );
+    final id = await seedServer();
+    await files.write('media:$id:/a.png', id, Uint8List.fromList([1, 2]));
+    expect(root.listSync(), hasLength(1));
+
+    await repository.forget((await repository.listServers()).single);
+
+    expect(root.listSync(), isEmpty);
   });
 
   group('capabilities', () {

@@ -14,6 +14,7 @@ import '../../core/failure.dart';
 import '../../core/json.dart';
 import '../../core/logging.dart';
 import '../../core/result.dart';
+import '../offline/read_cache.dart';
 import 'credentials.dart';
 import 'server_config.dart';
 
@@ -65,20 +66,36 @@ final class ApiClient {
   /// The underlying Dio, for the streaming client which needs raw byte access.
   Dio get dio => _dio;
 
+  /// Saves read-mostly answers and serves them when the server is unreachable.
+  /// Set once per server by the repository; null means no caching (tests, demo).
+  ReadCache? readCache;
+
   /// GETs [path] and returns its body as tolerant JSON.
+  ///
+  /// [fresh] asks the server only, never the saved copy (the answer is still
+  /// saved): for callers that act on the answer being current (the sync
+  /// forgets chats missing from it).
   Future<Result<Json>> get(
     String path, {
     Map<String, Object?>? query,
     CancelToken? cancelToken,
-  }) => _send(
-    path,
-    () => _dio.get<String>(
+    bool fresh = false,
+  }) {
+    Future<Result<Json>> fetch() => _send(
       path,
-      queryParameters: _clean(query),
-      cancelToken: cancelToken,
-      options: Options(responseType: ResponseType.plain),
-    ),
-  );
+      () => _dio.get<String>(
+        path,
+        queryParameters: _clean(query),
+        cancelToken: cancelToken,
+        options: Options(responseType: ResponseType.plain),
+      ),
+    );
+    final cache = readCache;
+    if (cache == null) return fetch();
+    return fresh
+        ? cache.fresh(path, query, fetch)
+        : cache.get(path, query, fetch);
+  }
 
   /// POSTs a JSON body to [path] and returns its response as tolerant JSON.
   Future<Result<Json>> post(

@@ -32,9 +32,15 @@ newest last. Models are the minimum; a higher one is fine.
 | IN2 | Plugin installer, Tasks 3-4: Settings row, onboarding screen | Sonnet | done | `3b0e344` |
 | IN3 | Plugin installer, Task 5: live reinstall (after PS7's release) | Sonnet | done | `f81cba8` |
 | 9.3 | **Offline cache and paging** (`feat/offline-cache`) | | | |
-| C-spec | Brainstorm and design | Opus | todo | |
-| C-plan | Implementation plan with segment table | Opus | todo | |
-| C-build | Per the plan | per plan | todo | |
+| C-spec | Brainstorm and design | Opus | done | `b2ccb53` |
+| C-plan | Implementation plan with segment table (`2026-11-23-offline-cache.md`) | Opus | done (awaiting the user's review) | see journal |
+| CB1 | Task 1: read-only live probe | Sonnet | done | `0416ead` |
+| CB2 | Tasks 2–4: schema v5, read cache, history sync | Sonnet | done | `05b8e1e` |
+| CB3 | Tasks 5–8: cached history, outbox, offline chat, marker | Opus | done | `bdbbcec` |
+| CB4 | Tasks 9–10: sync engine, file store | Sonnet | done | `5da75b5` |
+| CB5 | Tasks 11–12: offline line, storage, demo and phase check | Sonnet | done | `1c98c08` |
+| CB6 | Task 13: device pass (Moto G45) | Sonnet | done | `98b0096` |
+| CB7 | Task 14: final review, PR | Opus | done | `21a3ee2` |
 | 9.4 | **Native PKCE OAuth** (`feat/native-oauth`) | | | |
 | O-spec | Brainstorm and design | Opus | todo | |
 | O-plan | Implementation plan with segment table | Opus | todo | |
@@ -781,3 +787,268 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Deviations: the fallback command is still shown only for 404, 405 and status-less rejections (not changed; not needed for this path).
 - Decisions for later: an installed update needs a dashboard restart to be live (the plugin's routes load once per process); push on iOS and per-profile enablement are as in PS7's notes. PR #43 carries all of this; nothing merged.
 - segment IN3 complete. Next: 9.3 C-spec (Opus), brainstorm and design for offline cache and paging, on a new branch `feat/offline-cache`.
+
+### C-spec - doing - 2026-11-23 - Opus 5.5
+- Branch `feat/offline-cache` cut from `feat/push` (`cfe074d`), not `main`: #42 and #43 are open and `main` has neither GenUI nor push; the PR will stack on #43. Told the user; no objection.
+- Found: paging past 120 rows already exists (Phase 3 "Show earlier messages"); the drift cache tables exist but nothing reads or writes them.
+- User's answers: everything readable offline (chats, messages, files, settings, models, the rest); a "Server Offline" marker when a running turn goes silent and a ping fails, kept in that chat's history; offline messages, rename and delete queued and sent when back; files option B (seen files, 500 MB cap, oldest cleared from the phone only); all chats downloaded in the background while the app is open; approach B (caching wrappers in front of the existing interfaces).
+- Design written and committed: `docs/superpowers/specs/2026-11-23-offline-cache-design.md` (`b2ccb53`). Waiting for the user's approval.
+- Next: user approves or corrects the design; then C-plan (`superpowers:writing-plans`) in this chat.
+
+### C-spec, C-plan - done - 2026-11-23 - Opus 5.5
+- User approved the design. Plan written: `docs/superpowers/plans/2026-11-23-offline-cache.md` (14 tasks, segments CB1–CB7).
+- Deviations from the spec's mechanism (still approach B): read-mostly screens are cached at the two transport boundaries (`ApiClient.get`, `DashboardSession.call`) by one `ReadCache` with an allow-list, instead of one wrapper per repository; chat history is always served from the saved rows (refreshed first when online), so markers are placed the same way online and offline. Marker anchor refined: after the stored prompt of the stopped turn, else after the last row known at turn start.
+- Decisions for later tasks: Cloudflare 502/503/504/520–530 count as unreachable (Review Focus 2). Usage comes from `model.options`, so caching that RPC covers it.
+- segment C-plan complete. Next: CB1 (Sonnet), Task 1 read-only probe (tell the user first and wait for a yes).
+
+### CB1 - blocked - 2026-11-25 - Sonnet 5.5
+- User approved the read-only probe and the plan as written. Git matched the log (HEAD `a6e1014`).
+- Wrote `test/live/offline_probe_live_test.dart` (GETs only; prints keys, counts, orderings). Two runs: the very first call (`GET /api/profiles`) and the profile sessions list both answered Cloudflare HTTP 502 ("origin returned an invalid or incomplete response"), so F1-F5 are not measured.
+- Needs the user: check that `hermes-dashboard` is up on the server (it is the origin behind the tunnel), then rerun `flutter test --tags live --run-skipped test/live/offline_probe_live_test.dart`.
+- Superseded by the entry below.
+
+### CB1 - Task 1 - done - 2026-11-25 - Sonnet 5.5
+- Commits: 0378164 probe test; 0416ead probe override and findings in the plan
+- Verified: `flutter test --tags live --run-skipped test/live/offline_probe_live_test.dart` -> passed against the dashboard over the tailnet; F1-F5 all pass and are written under "Probe findings" in the plan. Read-only; nothing written to the server.
+- Deviations: the server moved to a new host. The public `hermes.shreyaskamat.in` answered Cloudflare 502 with Access headers (tunnel origin not reaching the new host; the dashboard itself answers 200 on `http://100.106.91.101:9119`). The probe now honours `IRIS_LIVE_BASE_URL` as an override of the config's `base_url`; the config file was not touched.
+- Decisions for later tasks: order=latest honoured, rows oldest-first in a page, `id` stable but not contiguous, `timestamp` float seconds; list rows have `last_active` and `message_count` (read the raw row, the model drops them); the session row has `message_count` but no `last_active`. Task 4's rule stands unchanged. The public URL needs the tunnel fixed before the device pass (CB6).
+- segment CB1 complete. Next: CB2 (Sonnet), Task 2 schema v5 and OfflineStore.
+
+### CB2 - doing - 2026-11-26 - Sonnet 5.5
+- Running as Sonnet 5.5. Git matches the log (CB1 `0416ead` in history; HEAD `c59e72e`, clean apart from the regenerated Windows plugin files, the untracked Phase 10-15 drafts and `store/screenshots/`, none to be committed).
+- Next: Task 2, schema v5 and `OfflineStore` (tests first).
+
+### CB2 - Tasks 2-4 - done - 2026-11-26 - Sonnet 5.5
+- Commits: 73c9383 schema v5 and the offline store; bca6a7a read cache for GETs and RPC reads; 05b8e1e incremental history rows
+- Verified: each task's tests failed first (missing members or files), then passed. `flutter test --exclude-tags live` -> 1,997 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only. New tests: `offline_store_test` (12), `migration_v5_test` (1), `read_cache_test` (17), `history_sync_test` (8), plus 4 `DashboardChat` row-source cases in `chat_backend_test`.
+- Deviations (rulings):
+  1. `upsertSessions` takes `offset` (position in the server's list) so a later page continues after the first; `CachedSessions` gained `position`, `syncedMessageCount`, `lastActive`, `syncPriority`. An upsert never touches the sync columns.
+  2. `putDoc`/`doc` have no profile argument (the key carries the profile), so `CachedDocuments.profile` is always `default`; it is in the primary key as the plan says.
+  3. The v5 migration rebuilds a table only if it exists, else creates it (the old v1 migration test starts from a partial database). `Outbox` got `profile` through the same path.
+  4. `ReadCache` has no `clock` parameter (the store owns the clock). `live` starts true and `ServerRepository` sets it false only while the link is `retrying`; signed-out and blocked links still reach the server so their real failure shows. The cache is created once per server and set on the `ApiClient` (in `connectionFor` and `addServer`) and on the `DashboardSession`.
+  5. `removeSessionsNotIn` needs the active and archived ids together (it forgets any chat not in `keep`).
+  6. `ChatHistorySync.refresh(storedId, {lastActive, verifyTail})`: with an unchanged count it makes one count request and nothing else; Task 9 passes `verifyTail: true` when `last_active` moved without the count changing. Appending is one request starting at the last saved row (it doubles as the check). A short or failed request saves nothing.
+  7. `DashboardChat.rowsFrom` takes the total from the last `messageCount` call for that chat; it remembers whether the route honours `order=latest` and falls back to `offset=start` if not.
+- Decisions for later tasks: `OfflineStore`, `ChatKey`, `CachedRow(ordinal, row: Json)`, `MarkerRecord` are in `lib/data/offline/offline_store.dart`; `ReadCache.servedFromCache` (DateTime? stream) feeds the offline line; `ReadCache.unreachable(failure)` is the shared test for "server not reachable"; `HistoryRowsSource` is implemented by `DashboardChat`.
+- segment CB2 complete. Next: CB3 (Opus), Task 5 `CachedHistory`, marker item, `OfflineChatBackend` reads.
+
+### CB3 - Task 5 - done - 2026-11-26 - Opus 5.5
+- Running as Opus 5.5. Git matched the log (CB2 `05b8e1e`; HEAD `1455754`). A `dart format` reflow of `test/data/offline/read_cache_test.dart` was already uncommitted (formatting only); left as is.
+- Commits: 3b33f8d serve chat history and lists from the saved copy
+- Verified: `cached_history_test` and `offline_chat_backend_test` failed to compile first (no files), then 20 pass; `flutter test --exclude-tags live` -> 2,017 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only.
+- Deviations (rulings):
+  1. `OfflineChatBackend` takes no `outbox`/`files` yet; Task 6 and Task 10 add them. Offline `create`/`submit`/`rename`/`delete` fail as offline ("Needs your server.") until Task 6.
+  2. `live` in `activeChatProvider` is `session.state.phase != retrying` (the read cache's rule), so signed-out and blocked links still reach the server and show their real failure.
+  3. Only the newest page refreshes; earlier pages come from the saved rows. Online, a refusal with nothing saved is returned as is; an unreachable failure or a refusal with rows saved serves the saved page. Offline with nothing saved: offline failure.
+  4. A saved row without an `id` is given `row-<ordinal>` before parsing, so items stay distinct across the runs between markers and across pages.
+  5. A marker's anchor is clamped to the rows that exist now (survives an undo); `rowsBeforeTurn == 0` with no prompt goes at the top of the first page.
+  6. `DashboardSession.ping()` (10 s default) added; `DashboardChat.ping()` uses it. `loadMediaImage` offline returns null without a request.
+  7. Drift's generated row class is also named `OfflineMarker`; tests import `database.dart` with `show`.
+  8. `providers_test` "conversations wait for a live link" now pins the new rule: the list loads while connecting and is read again when the link comes up.
+- Next: Task 6, `OutboxEngine`.
+
+### CB3 - Task 6 - done - 2026-11-26 - Opus 5.5
+- Commits: 6e284b7 queue sends, renames and deletes for when the server is back
+- Verified: `outbox_engine_test` and the new `offline_chat_backend_test` cases failed to compile first (no engine, no `outbox` parameter), then 15 + 3 pass; `flutter test test/data/offline` -> 76 pass; `flutter test --exclude-tags live` -> 2,035 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only.
+- Deviations (rulings):
+  1. Double-send guard keys off `rowsAtFirstTry` being present, not `attempts > 0`: it is written **before** the submit goes out, so an app killed mid-submit (attempts still 0) is covered too. A submit that failed as `offline` (no socket, so certainly not sent) clears it. Cost if wrong: one extra history refresh on a retry.
+  2. `rowsAtFirstTry` comes from `messageCount` (falls back to the saved count); for a new chat it is 0. The guard also matches a stored prompt that ends with the text after file references.
+  3. A queued new chat's first item has `sessionId == localId`; later messages typed into it name it by that id. On `create`, every queued row of that chat is moved to the stored id, `newChat` is cleared in their payloads, `OfflineStore.moveChat` runs, and `created` fires.
+  4. `queueDelete` returns `QueuedDelete?`: deleting a chat that exists only in the queue drops its items and saved copy and queues nothing (null).
+  5. A message waits for the previous reply only when another item follows in that chat; the wait ends on `MessageCompleted`/`TurnFailed`/`TurnInterrupted`, a link drop or 10 minutes (then the rest waits for the next flush).
+  6. A `flush()` call during a flush makes it run once more at the end instead of being dropped. Backed-off items get a retry timer at the earliest `nextAttemptAt`.
+  7. Attachments ride in `payloadJson` as base64 until Task 10's `FileStore`. `OutboxItem` also exposes `nextAttemptAt`.
+  8. `OfflineStore.chatTitle` added for refusal notices ("Couldn't send to <title>: <reason>", "Couldn't rename <previous title>: ..."). A refused rename needs no explicit restore: the list overlay drops it with the queue row.
+  9. `FakeChatBackend` now also implements `HistoryRowsSource` (`serverRows`).
+- Next: Task 7, chat screen offline.
+
+### CB3 - Task 7 - done - 2026-11-26 - Opus 5.5
+- Commits: ab57f45 read and write a chat while the server is offline
+- Verified: `test/features/chat/chat_offline_test.dart` failed to compile first (no `outbox`/`live` parameters, no `SendState`, no `ChatState.offline`), then 10 pass; `flutter test --exclude-tags live` -> 2,045 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only.
+- Deviations (rulings):
+  1. `ChatController` and `ChatScreen` take optional `outbox`/`live` (controller also `profile`); left out, they come from the backend when it is an `OfflineChatBackend` (new `isLive` getter), so none of the six `ChatScreen` call sites changed. Without `live` a chat never shows as offline, so existing tests are untouched.
+  2. `ChatState.offline` starts from `live()` at `open()` and then follows `liveChanges`; sending checks it, so a message typed while the link is reconnecting waits in the queue rather than failing.
+  3. A new chat started offline keeps `conversationId == null` and a private local id until the engine's `created` fires; then it adopts the stored id and reattaches.
+  4. The controller follows queue items by id (`_mine`), not only by chat id, so a new chat's items stay followed after they move to the stored id. An item leaving the queue marks its turn sent and reloads the chat once idle; a refusal (`OutboxNotice.itemId`, new) removes the turn and shows the reason as an error line.
+  5. On reconnect the controller runs `_reattach()` then `outbox.flush()`; `activeOutboxProvider` (new, one engine per server, its own `DashboardChat` per profile) also flushes whenever the link goes live. The engine's backends carry no GenUI flagging or push marking. Cost if wrong: a reply to a message sent from the queue does not notify.
+  6. Offline, a slash command is refused with "Needs your server: commands run once it is back." and is not queued; `/queue x` and `/steer x` queue `x`.
+  7. Offline controls: model chip and mic are shown disabled with tooltip and semantics hint "Needs your server"; the call button hides; attach stays (attachments queue). Every decision card (not only approvals) is shown dimmed and untappable with "You can answer this once your server is back."
+  8. Cancel is a new message-menu action ("Cancel sending") on a waiting turn; Undo is hidden for queued turns. A waiting turn reads "Waiting to send" (or "Waiting to send · trying again" after an unreachable attempt).
+- Next: Task 8, Server Offline marker.
+
+### CB3 - Task 8 - done - 2026-11-26 - Opus 5.5
+- Commits: bdbbcec mark a chat Server Offline when the server goes quiet mid-reply
+- Verified: `server_offline_watch_test` failed to compile first (no file) and the new controller case failed (no marker); then 18 pass across both files. The first green run caught a real defect: a ping future typed `Ok`/`Err` alone (as `DashboardSession.ping` returns offline) could not complete with the timeout's failure, so the watch now widens it first. `flutter test --exclude-tags live` -> 2,053 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only.
+- Deviations (rulings):
+  1. The watch is armed on every idle->running change of the chat state (a send, a resume of a running turn, or events of a turn started elsewhere) and disarmed on running->idle, in one place (`ChatController._update`), instead of only after a submit or resume. Rows and prompt are captured at that moment.
+  2. The watch exists only when the backend is an `OfflineChatBackend` (it pings through it and saves the marker through its new `savedRows`/`addMarker`), so the scripted `FakeChatBackend` tests are unaffected.
+  3. Marking also settles the reply (no endless thinking state); a later event from a server that came back starts it again.
+  4. An event that arrives while a ping is in flight discards that ping's answer and restarts the silence.
+- segment CB3 complete. Next: CB4 (Sonnet), Task 9 `SyncEngine` and push priority.
+
+### CB4 - Task 9 - done - 2026-12-02 - Opus 5.5
+- Running as Opus 5.5 (higher than Sonnet: allowed). Git matched the log (CB3 `bdbbcec`); uncommitted on arrival and left alone: a formatter reflow of `read_cache_test.dart`, regenerated `windows/flutter/*`, the user's new run books and `/phase10`–`/phase15` commands.
+- Commits: bb48998 download every chat while the app is open
+- Verified: `sync_engine_test` failed to compile first (no module), then its 7 pass; `api_client_test` new case failed first (no `fresh`), then 11 pass; the new `chat_controller_test` case failed first (no `runningTurns`), then 85 pass; `android_push_task_test` 15 pass; `flutter test --exclude-tags live` -> 2,063 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only.
+- Deviations (rulings):
+  1. `SyncEngine` takes `sourceFor: SyncSource Function(profile)` instead of `backendFor: ChatBackend Function(profile)`. `SyncSource` = `profiles()` + `sessionRows(offset, archived:)`, the list page unparsed, because `ConversationPage` drops `message_count`/`last_active` (F3). `DashboardChat` implements it over the same query as the list. Cost if wrong: one more small interface.
+  2. `sessionRows` reads with the new `ApiClient.get(fresh: true)`, which skips the `ReadCache`: a cached list served during a 530 mid-pass would look complete and make the sync forget chats. Pinned by `a fresh read never answers with the saved copy`.
+  3. "Turn running" is a static `ChatController.runningTurns` count, kept in an override of the `value` setter (catches every start/end) and released on dispose. There was no app-wide signal; chat screens own their controllers outside Riverpod. Cost if wrong: one piece of global state.
+  4. Push priority: taps on both platforms in `PushRouter.open` (reply, approval, job); Android notices while the app is open reach the app as `{notice: sessionId}` from the service (`PushTaskMessages.aboutChat`). The service hook and `PushHost` wiring have no unit seam (as before); the helper is tested, but its test was written after it (not red first). Priority is set for the active profile only (the push config's profile).
+  5. Pause applies between chats, not between the requests inside one chat's refresh. `lastSynced` is saved only after a pass with every list complete and every fetch ok. `run()` joins a running pass; `syncNow()` is `run()`. Added `lastSynced()` (reads `sync:state`) for Settings (Task 11).
+  6. A forgotten chat's queued outbox items are not removed by the sync (the spec mentions it); Task 6's refusal path drops them on flush.
+- Next: Task 10 `FileStore`.
+
+### CB4 - Task 10 - done - 2026-12-02 - Opus 5.5
+- Commits: 5da75b5 keep seen images on the phone under a 500 MB cap
+- Verified: `file_store_test` failed to compile first (no module), then 6 pass; `saved_image_test` failed first (no scope), then 3 pass, with `markdown_test` 28 still passing; the new `offline_chat_backend_test` case failed first (no `files`), then 17 pass; the new `server_repository_test` case failed first (no `files`), then passes; `flutter test --exclude-tags live` -> 2,074 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only.
+- Deviations (rulings):
+  1. LRU test sizes: the plan's 400 x3 under a 1000-byte cap evicts at the third write, before the read the test depends on; used 300 x3 (same sequence, #2 evicted).
+  2. Root is `<application cache>/iris-files`, not application support: iOS never backs up Caches, so no `NSURLIsExcludedFromBackupKey` native code. The OS may purge it under space pressure; a missing file drops its row on read and is fetched again online. Opened in `main` (`openFileStore`) and injected as `fileStoreProvider` (null by default: tests and anything without it load images as before).
+  3. Queued attachments are not written to the store: they already live in their outbox row (base64 in the payload) and can never be evicted. `pinned` stays in the store's API (tested) for later use.
+  4. Images reach the store through `SavedImageScope`, a design-layer InheritedWidget at the app root (offline flag, `saved`, `load`). `MarkdownImage` (and so GenUI `Image`, which uses it) shows a saved copy at once with no network and no tap (the person chose it before); unsaved keeps the tap card; after the tap it fetches and saves (new `fetchWebImage`, dart:io, 20 s, 25 MB, image types only); offline with no copy shows "Saved copy cleared; open online to load". `MediaImage` shows the same text offline instead of Retry. Without the scope, `Image.network` as before. Evictions are not tracked, so the text appears for any offline miss.
+  5. Media keys `media:<serverId>:<path>` belong to the server; web keys `web:<url>` use server id `''` (shared across servers), so removing a server keeps them; the cap and Clear remove them.
+  6. Offline for images means the link is `retrying`, the same rule `OfflineChatBackend` uses.
+  7. I ran `dart format` over `lib/app` once by mistake; it reflowed `licenses.dart` and `usage.dart`, which I restored with `git checkout` before committing (format-only diffs).
+- segment CB4 complete. Next: CB5 (Sonnet), Task 11 offline line, disabled controls and Settings → Storage.
+
+
+### CB5 - doing - 2026-12-07
+- Running as Sonnet 5.5. Git matches the log (CB4 `5da75b5`, log `94f1adf`). Uncommitted and left alone: `read_cache_test.dart` reflow, `windows/flutter/*`, user run books, `store/screenshots/`.
+- Next: Task 11 offline line, disabled controls, Settings -> Storage.
+
+### CB5 - Tasks 11-12 - done - 2026-12-07 - Sonnet 5.5
+- Commits: 8bb80da offline line, disabled controls and Settings storage; 1c98c08 demo mode stays out of the cache
+- Verified: red first for the line/NeedsServer widgets (no module), `newestSave`, the offline providers, the `running` flag and Storage (no module); the chat-menu offline test was written with its change, then shown red by stashing the change. Phase check: `flutter analyze lib test` -> the 3 old infos only; `flutter test --exclude-tags live` -> 2,093 pass, 4 skipped; `flutter build apk --debug --target-platform android-arm64` built. Demo test passed on first run (providers already skip the demo). Four Settings goldens regenerated (settings and E1a voice, light and dark) and two looked at.
+- Deviations (rulings):
+  1. "Saved <age>" comes from `OfflineStore.newestSave` (latest `CachedDocuments.fetchedAt` of the server: every cached read and each sync pass leaves one), not `lastConnectedAt`, which is only written when a server is added. `offlineLineProvider` is a `FutureProvider<String?>` of the finished text, not a record.
+  2. The line lives once in `IrisScaffold` (`showsOfflineLine`, default true) fed by a design-layer `OfflineScope` at the app root, not per screen. Opted out: link status, connect, welcome, server gate, plugin onboarding. `isOfflineProvider` (link retrying, never in the demo) is the one offline rule; the image scope uses it too.
+  3. `NeedsServer` dims and blocks its child and sets the semantics hint "Needs your server"; there is no visible per-control caption (the line above says why). The chat menu uses its own disabled-reason subtitle instead.
+  4. `SyncProgress` gained `running` (false on a pass's last report, in a finally) so Settings cannot stay on "Syncing 12 of 140".
+  5. Wrapped in `NeedsServer`: Profiles, While Hermes is replying, Voice, Plugin and Notifications sections in Settings; Branch and Archive in the list's action sheet; Unarchive in Archived. Chat menu: Branch, Archive, Compress, Undo say "Needs your server" (rename and delete stay on: the outbox queues them). The composer already handled model chip, dictation and calls offline.
+  6. NOT done: the list's search field (its local title filter still works offline; server hits already fail as "Needs your server" in `OfflineChatBackend`), approval cards and interrupt (nothing arrives or runs offline). Storage "Saved chats" is the whole database size.
+  7. Test harness: `themed(..., offline:)` puts `OfflineScope` above the navigator.
+- segment CB5 complete. Next: CB6 (Sonnet), Task 13 device pass (Moto G45, with the user).
+
+### CB6 - doing - 2026-12-08
+- Running as Sonnet 5.5. Git matches the log (CB5 `1c98c08`, log `1ca40d4`). Moto G45 (`ZN4226ZPW5`) connected over adb; the link dropped once for a few seconds.
+- Next: Step 1, install the existing arm64 debug APK (built 2026-12-07 after Task 12's code) over the app's data.
+
+### CB6 - doing - 2026-12-08 (checkpoint after Step 1 install)
+- Installed the debug APK over the existing data (`adb install -r` -> Success). The phone is asleep behind the lock screen, so I could not look at the app. Nothing committed for CB6 yet; no screenshots kept.
+- Next: Step 1 (Settings -> Storage -> Sync now, wait for "Last synced") once the user has unlocked the phone, then Steps 2-5 with the user.
+
+### CB6 - blocked - 2026-12-08 - Step 1 (Sync now)
+- Moto G45 unlocked; debug APK installed over the data. Settings -> Storage shows Saved chats 2.6 MB, Saved files 0 B of 500 MB, Last synced Never. I tapped Sync now (twice) and watched for about 5 minutes: the row never showed "Syncing", Last synced stayed "Never".
+- Read from the app's database over `run-as` (debug build): `cached_messages` stayed 0 and no sync-state document was written, but `cached_sessions` grew from 1,929 to 2,029 rows during that time (six profiles: default 830, warren 850, indra 224, others small). So the pass is alive, still paging the conversation lists, and has not started fetching any chat history.
+- Reading `sync_engine.dart`: `_runPass` emits nothing until every profile is listed (`_emit` comes after the list loop), so Settings has no "Syncing" text during the listing phase; with about 1,900 chats the listing took over 5 minutes and was not done. Not yet known: whether the listing is just slow (about 100 rows in several minutes) or stuck on retries; whether this is wanted behaviour for a phone that holds 6 profiles.
+- Not done: Steps 2-5. The airplane-mode checks would only show what the list pass has saved so far, so they would not test the plan's saved-copy claims.
+- Screenshots kept (Iris-only): `2026-11-23-offline-device/02-settings.png`. A first capture of the notification shade was deleted (not Iris-only).
+- Next: the user decides (see the chat); then continue Step 1 once "Last synced" shows a time.
+
+### CB6 - blocked - 2026-12-08 - Step 1 findings and first fix
+- Commits: 0dcdd31 fix(offline): report a running sync while the chat lists load; 9bf0667 fix(offline): Settings opened mid-sync shows the running pass
+- Found on the phone: (1) `_runPass` reported nothing until every profile was listed, and `SyncEngine.progress` is a broadcast stream that does not replay, so a Settings screen opened after the pass began (the pass starts at app launch) never saw it: "Last synced: Never" for minutes. Fixed: the pass reports "running" at once and the engine keeps `current`, which `syncStatusProvider` starts from. (2) The `warren` profile is far bigger than first thought: its cached list went 850 -> 1,950 rows in about 25 minutes, about 50 rows per 10 s page, so the listing alone takes a long time. The server's `total` for it is not known yet.
+- Verified: red first (`a pass says it is running while it still lists the chats`: no report during listing; then `engine.current` missing), then `flutter test test/data/offline test/features/settings test/app` -> all 172 pass; `flutter analyze lib/data/offline lib/app test/data/offline` -> No issues found!; debug APK rebuilt and installed over the data: Settings -> Storage shows "Last synced: Syncing" (`03-syncing-label.png`).
+- Still open (a design question, not changed): the pass lists every profile first and fetches history only after that, so no chat history is on the phone until the biggest profile has finished listing. `cached_messages` was still 0 after about 25 minutes.
+- Next: the user decides how to order the pass (see the chat), then finish Step 1.
+
+### CB6 - blocked - 2026-12-08 - Step 1 second fix (user chose option 1)
+- Commits: ed239ac feat(offline): sync one profile at a time, active profile first
+- Change: `_runPass` now lists a profile, downloads its chats, then moves to the next. Order: profiles holding a push-flagged chat, then the active profile (`activeProfile` callback, new on `SyncEngine`, wired in `activeSyncProvider`), then the rest in the server's order. "Last synced" is still written only after every profile finished complete. Progress `total` now grows as each profile is listed.
+- Verified: new tests (a profile is saved before the next is listed, active first; the default profile first when active; a profile with a push-flagged chat first) were red by compile error (no `activeProfile` parameter) and pass now; `flutter test --exclude-tags live` -> 2,097 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only. On the phone (debug APK reinstalled over the data): after 1.5 minutes `cached_messages` held 2,090 rows over 46 chats, against 0 after 25 minutes before. `warren` listed 3,050 chats so far.
+- Deviations: the plan's push-priority rule now applies per profile (a flagged chat is fetched first inside its profile, and its profile goes first), not across all profiles at once. Needs a line in the spec's sync section (not written yet).
+- Still open: Step 1 ends when "Last synced" shows a time, which needs warren (3,000+ chats) too; at about 40 chats a minute that is well over an hour. Steps 2-5 not started.
+- Next: wait for the default profile to finish (about 830 chats), then Steps 2-3 on it; the user decides whether to wait for warren before the "both profiles" part of Step 2.
+
+### CB6 - doing - 2026-12-08 - Step 2 (offline reads), default profile
+- Before Step 2: the sync reached "Syncing 1080 of 1104" in about 25 minutes of running (default, indra and the small profiles saved; warren, 3,050+ chats, still listing/downloading), so "Last synced" still read Never. Airplane mode was switched on with `adb shell cmd connectivity airplane-mode enable` (off again afterwards), which also cut the warren pass short.
+- Checked offline on the Moto G45, default profile: chat list (830 conversations, "Offline - saved just now/2m ago" under the header, "Iris is offline"); an old 124-message chat opens from the phone, shows the offline line and the composer, and "Show earlier messages" loads older rows back to the first user message; Scheduled shows 27 jobs from the saved copy; Settings shows the offline line, dims "Sync now" and the plugin rows, Storage rows still read. Screenshots (no chat text): `05-offline-home.png`, `07-offline-scheduled.png`, `08-offline-settings.png`. Chat-content screenshots were taken only to the scratchpad and deleted.
+- Findings: (1) The chat header status still says "Ready" offline while the home says "Iris is offline / Reconnecting". (2) The Scheduled job on/off toggles look enabled offline (purple, not dimmed); not tapped. Both are small; neither is fixed.
+- Not checked yet: second profile, a chat with images (Saved files is 0 B, so none was seen before), Displays, Tasks. Steps 3-5 not started.
+- Next: Step 3 needs the user's yes: it sends messages to real Hermes chats, renames one chat and deletes a throwaway chat on the server.
+
+### CB6 - doing - 2026-12-08 - Step 3 (partial) and findings
+- Done on the Moto G45 with throwaway chats "IRIS-OFFLINE-TEST A" and "C" made on the server (user approved; both still exist there): an offline message in A was queued ("Waiting to send"), survived a force-stop and reopen offline, and after airplane mode went off it was sent (no longer waiting, shown in the transcript). Not yet done: a new chat B written offline, a rename of A, deleting C, the Hermes web UI check (order, B's server id), Steps 4 and 5.
+- Findings (none fixed; all need a ruling before CB7):
+  1. A chat made or continued live is not saved on the phone until a sync pass reaches it: offline it shows "Offline, and this chat is not saved yet." A pass already running does not re-list, and with warren (3,000+ chats) a pass runs for hours. Opening the chat from the list online saves it (that workaround worked).
+  2. After about 10 minutes in airplane mode the link sat on "connecting" for several minutes: no offline line, composer dimmed, so no new chat could be started. A force-stop and reopen showed the proper offline state at once.
+  3. Two identical offline messages both showed "Waiting to send", but the outbox table held one row (`outbox` read over `run-as`); after a force-stop only one remained. The second one was never saved. The user tapped send twice on purpose.
+  4. On a cold start with the network on, the list briefly said "Could not load conversations - unauthenticated" before connecting.
+  5. Saved chats reached 463.5 MB with about 1,000 chats synced (warren not done); the 500 MB cap covers files only.
+  6. Earlier: chat header says "Ready" offline; Scheduled job toggles look enabled offline.
+- Test-harness notes: `adb input tap` on the composer's send arrow does not send (only the text field's "Select all" appears); the user's finger does. A blind tap landed on a real chat once because the list moves down when the offline line appears; nothing was sent (draft deleted). An earlier batch of taps went into Android Settings -> Languages (phone was not on Iris); nothing was seen to change.
+- Screenshots with message text were kept out of the repo.
+- Next: the user rules on findings 1-3 (fix now, in CB6, or leave for CB7); then finish Step 3 and do Steps 4-5.
+
+### CB6 - doing - 2026-12-08 - finding 3 fixed (queued message dropped)
+- Commit: the `fix(offline): a queued message waits when the link is not signed in yet, not refused` commit (message in `git log`).
+- Cause (inferred from the code and the symptoms, not seen directly): `OutboxEngine` kept an item only for `ReadCache.unreachable` failures (offline, timeout, 502/503/504, 520-530); every other failure was a refusal: the row was deleted and a notice posted. While the link signs in again (the cold-start screen showed "unauthenticated") a try can fail as `unauthorized`, `accessGate`, `tls` or `cancelled`, so a message waiting offline was deleted although nothing had refused it. That fits the one outbox row left of two. The notice was shown and removed with the transcript, which is why nothing stayed on screen.
+- Change: new `OutboxEngine._waits(failure)` = `unreachable` or one of `unauthorized`, `accessGate`, `tls`, `cancelled`; used by both retry paths (sends, and renames/deletes through `_after`). Real refusals (`notFound`, `rejected`, a server answer with a message) still drop the item and say why.
+- Verified: new test `a link that is not signed in yet keeps every kind of item` (send, rename, delete; four kinds) was red (notices posted, items gone) and passes; `flutter test --exclude-tags live` -> 2,098 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only.
+- Not verified on the phone: the original loss needs the link to flap while airplane mode is on and could not be reproduced on demand. `unknown` and `malformed` failures are still treated as refusals (kept as is: retrying forever on an unclassified error is the worse trade).
+- Still open from the finding list: 1 (live chat not saved), 2 (stuck connecting), 4-6. Step 3 remainder, Steps 4-5 not done.
+- Next: the user rules on finding 1 next, or the device steps.
+
+### CB6 - doing - 2026-12-08 - finding 1 fixed (live chat not saved) and checked on the phone
+- Cause: a chat opened by a new conversation or by `resume` was never fetched into the saved copy until a sync pass reached it, so offline it said "this chat is not saved yet".
+- Change (`b775ae0`): `OfflineChatBackend` listens to the inner backend's events; when a turn ends (`MessageCompleted`, `TurnFailed`, `TurnInterrupted`) and the link is live, it saves that chat (`ChatHistorySync.refresh`). New `DashboardChat.storedIdOf(runtimeId)`. New test group `a chat used live is saved when its turn ends` (4 tests); suite 2,102 pass; analyze: the 3 old infos only.
+- Phone: throwaway chat D (new chat, reply "ok") then airplane mode on: D opens from the list with its messages and the offline line. Before the fix the same step gave "Offline, and this chat is not saved yet."
+- Incident: while trying to press send over adb, an `input motionevent` misfired and sent the suggestion tile "Draft a cron for a weekly audit". A real chat "Draft cron for weekly audit" now exists on the server (4 messages; the assistant only asked a question; the Scheduled tab still showed 27 jobs, so no job was created). To delete with the user's yes.
+- adb cannot press the composer send arrow (`input tap` and short swipes only raise "Select all"); the user taps send by hand.
+- Seen again: cold start shows "Could not load conversations - unauthenticated" until Try again (finding 4).
+- Not done: Step 3 remainder (new chat B offline, rename A, delete C, force-stop, reconnect, web UI check), Step 4 (needs its own yes), Step 5, Steps 2 leftovers (second profile, images, Displays, Tasks).
+
+### CB6 - doing - 2026-12-08 - Step 3 offline writes, three more fixes
+- Phone, airplane mode on: (1) the home "Ask Iris anything" bar was dimmed and dead offline, so a new chat could not be started. Fixed: enabled while live or offline (`cfca980`, test in `home_tabs_test.dart`). B then opened, took its message and showed "Waiting to send". (2) Rename of A failed with "Could not rename: Not connected to your agent". Cause: the link sat in `connecting` (a try that follows a failure, which hangs for a long while in airplane mode) and `OfflineChatBackend` counted anything but `retrying` as live, so the write went to the dead socket. This is the root of finding 2 as well (offline line missing while "connecting"). Fixed: `LinkState.unreachable` = `retrying`, or `connecting` with `attempt > 0`; used for the backend's live gate, the read cache and `isOfflineProvider` (`6d1955d`, test in `dashboard_session_test.dart`). A first try at cold start still counts as connecting. (3) After the queue sent its items the home list still showed the old title and the deleted chat, because it was read the moment the link came up, before the queue flushed. Fixed: `queuedCountProvider`; the list reads again when the count drops (`015aa96`, test in `providers_test.dart`).
+- Result on the new build, still offline: B queued (waiting), A renamed (title changed at once), C deleted (toast), Branch and Archive dimmed, Rename and Delete enabled. Force-stop and reopen offline: all three still there, B still at the top as waiting. Airplane off: the outbox table is empty within a minute; the server (searched from the app) holds "IRIS-OFFLINE-TEST A renamed", B with its message and an auto-title, and no C. The user still has to confirm the order in the Hermes web UI.
+- Checks: `flutter test --exclude-tags live` 2,105 pass, 4 skipped; analyze: the 3 old infos.
+- Finding 2 is now fixed in code for the retry case; finding 4 (cold-start "unauthenticated" flash) seen again; 5 and 6 open. Step 4 (server stop) waits for the user's yes; Step 5 and the Step 2 leftovers remain.
+
+### CB6 - doing - 2026-12-08 - Step 4 server stopped mid-reply
+- With the user's yes: prompt "run sleep 20 five times as separate calls", user tapped send. At the first `terminal sleep 20` step (17:01) `sudo systemctl stop hermes-dashboard` (reached over SSH with the key in `D:\Projects\Cloud\SSH\hermes-cloud`, via a restricted temp copy, now deleted). Within 30 s the chat showed "Server Offline - 17:01" after the user message; the open tool step finished and the chat kept its place. Screenshot: `2026-11-23-offline-device/09-server-offline-marker.png`.
+- Server started again at 17:03. Hermes resumed the turn itself (it posted its own "previous turn was interrupted" note as the user message, then ran its checks); a second "Server Offline - 17:03" marker sits above that note. Reopening the chat from the list was not finished (see below), but scrolling the same open chat showed both markers in place after the reply continued.
+- Server side, not an Iris fault: after my stop/start `hermes-dashboard` restarts itself about every 70 s (exit status 75 after about a minute, unit has `Restart=always` and `ExecStartPre=fuser -k 9119/tcp`, so each start kills the last). A clean stop, wait for the port, single start gave HTTP 200 once, then the loop began again. Left for the user to look at; Iris reconnected by itself each time the server answered (home showed "Connected" at 17:12).
+- Not verified: marker surviving a full close and reopen of the chat; the final summary of the reply. Both need the server steady.
+
+### CB6 - doing - 2026-12-08 - Step 4 closed, throwaway chats deleted
+- Marker reopen check passed: after a force-stop style cold start (app relaunched at 18:51, server steady again) the "Step 4" chat opened from search showed both "Server Offline - 17:01" and "Server Offline - 17:03" markers in place, so the marker survives reopening.
+- Deleted from the server through the app, with the user's yes, checking the sheet and dialog title each time: throwaway chats D, B, A ("IRIS-OFFLINE-TEST A renamed") and the stray "Draft cron for weekly audit". Conversation count 840 -> 836. A showed its offline message "offline message one in A" before deletion. The Step 4 chat "Run sleep 20 five times sequentially" is kept (not in the delete list).
+- New small finding 7: after a delete the search result list on home still shows the deleted chat until the search is run again (the count at the top updates only on the next run). Left for CB7.
+- Cold start again showed "Could not load conversations - unauthenticated" and needed Try again twice (finding 4). The user ruled: findings 4, 5, 6 and 7 go to CB7; no code change in CB6.
+- Still not done: Step 2 leftovers (second profile offline, chat with images, Displays, Tasks), the user's web UI check of B's order (B is now deleted, so this can only be judged from the earlier in-app server search), spec note on per-profile push priority, Step 5 summary file.
+
+### CB6 - done - 2026-12-08 - Step 5 results written
+- `docs/superpowers/plans/2026-11-23-offline-device/RESULTS.md` records every step. Spec note added: push priority is per profile.
+- New findings from the last checks, both for CB7: (8) airplane mode, profile switched to "ananta": header says ananta but the list and count (836) are the default profile's; online ananta has its own 27 conversations. (9) With saved searches, home shows "Recent searches" where the chat list should be; Clear brings the list back.
+- Not done and carried to CB7: chat with images offline, Displays and Tasks offline, the web UI order check of B (B deleted).
+
+### CB7 - doing - 2026-12-08 - started
+- Opus. Base `feat/push` (not yet in `main`), 46 commits on the branch. Uncommitted and not mine to commit: regenerated `windows/flutter/*`; a `dart format` reflow of one test in `read_cache_test.dart`.
+- Scope: Step 1 review of `feat/push...HEAD` against the spec and Review Focus, plus device findings 4-9 the user sent to CB7.
+- Next: read the offline data layer, then the findings.
+
+### CB7 - doing - 2026-12-08 - review and device findings 4, 6, 7, 8, 9 fixed
+- Review (Step 1): read the offline data layer (`read_cache`, `offline_chat_backend`, `offline_providers`, the outbox send path) and the list/provider wiring against the spec. All five Review Focus cases still have their pinning tests. Outbox double-send guard reads correctly (submit failure keeps `rowsAtFirstTry`; only `offline` clears it). Defects found came from the device findings:
+- Commits:
+  - 827ba62 fix(offline): home lists wait for the first connect instead of failing unauthenticated. Finding 4. Cause: CB3 dropped the "null until live" gate, so the list and profiles were read during the first connect, before the link had signed in again; the REST read got 401. Now `_listSource`: live -> server, `unreachable` -> saved copy, anything else -> null (skeleton). The old test that pinned reading during the first connect was rewritten.
+  - 7738d56 fix(offline): every profile's list is saved by the sync, and a failed list never shows the last profile's chats. Finding 8. Causes: (a) the sync lists with `fresh: true`, which skipped the read cache entirely, so a profile never opened online had no saved list; `fresh` now still saves (`ReadCache.fresh`). (b) Riverpod keeps the last value on error and home read `.value`, so the default profile's rows and count (836) stayed under the "ananta" header; home now treats an errored value as absent.
+  - ad458bf fix(home): recent searches show only while the search field has focus. Finding 9; a Phase 6 bug (`recent.isNotEmpty ||`), not from this branch.
+  - fff9a3d fix(home): an open search is run again after returning from a chat. Finding 7.
+  - bf7a0ff fix(offline): chat header says Offline, and Scheduled and Tasks edits need the server. Finding 6, plus the same gap in Tasks (spec non-goal: cron and Kanban edits disabled offline): card and detail switches, Run now, Edit, Delete, New job, New task, Move.
+- Verified: each fix red first, then green; `flutter test --exclude-tags live` -> 2,116 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only.
+- Not fixed, needs the user: finding 5 (saved chats ~463 MB with warren unsynced; the spec caps files only, chats are uncapped by design).
+- Not verified on the phone: all five fixes.
+- Next: Step 2 APK build; the user rules on finding 5; then Step 3 (PR) only with the user's yes.
+
+### CB7 - doing - 2026-12-08 - Step 2 done
+- `flutter build apk --release --split-per-abi --target-platform android-arm64` -> built `app-arm64-v8a-release.apk` (44.0 MB). Suite and analyze as in the entry above.
+- Waiting on the user: finding 5 ruling; whether to check the five fixes on the Moto G45 before the PR; the yes for Step 3 (push, PR with base `feat/push`, since `feat/push` is not in `main`).
+- Next: the user's answers.
+
+### CB7 - done - 2026-12-08 - Opus
+- Commits: 827ba62, 7738d56, ad458bf, fff9a3d, bf7a0ff (fixes); 14fb56d, 21a3ee2 (log).
+- Installed on the Moto G45: the release APK was refused (the phone holds the debug-signed build; replacing it would wipe the app's data), so a debug APK of the same commit was installed over the data (`adb install -r` -> Success).
+- Step 3, with the user's yes: pushed `feat/offline-cache`, opened PR #45 (base `feat/push`, itself PR #43 into `feat/genui`).
+- Open: finding 5 (uncapped saved chats) not ruled on; the five CB7 fixes not yet checked on the phone.
+- Next: 9.4 O-spec (Opus, brainstorming) once #45 is settled.

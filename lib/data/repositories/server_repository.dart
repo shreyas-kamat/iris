@@ -24,6 +24,9 @@ import '../net/credentials.dart';
 import '../net/dashboard_auth.dart';
 import '../net/server_config.dart';
 import '../net/server_connection.dart';
+import '../offline/file_store.dart';
+import '../offline/offline_store.dart';
+import '../offline/read_cache.dart';
 import '../rpc/dashboard_session.dart';
 import '../rpc/wire_socket.dart';
 
@@ -109,7 +112,9 @@ final class ServerRepository {
     required CredentialStore credentials,
     ServerConnectionFactory? connect,
     WireConnector? connector,
+    FileStore? files,
   }) : _db = database,
+       _files = files,
        _credentials = credentials,
        _connect =
            connect ??
@@ -118,6 +123,9 @@ final class ServerRepository {
        _connector = connector;
 
   static const _log = IrisLog('servers');
+
+  /// Seen images kept on the phone; a removed server's go with it.
+  final FileStore? _files;
 
   final IrisDatabase _db;
   final CredentialStore _credentials;
@@ -130,6 +138,15 @@ final class ServerRepository {
 
   /// Live links, one per server that something is currently watching.
   final Map<String, DashboardSession> _sessions = {};
+
+  /// One read cache per server, shared by its HTTP client and its live link.
+  final Map<String, ReadCache> _caches = {};
+
+  ReadCache _cacheFor(String serverId) => _caches.putIfAbsent(
+    serverId,
+    () => ReadCache(OfflineStore(_db), serverId),
+  );
+
   final Map<String, StreamSubscription<LinkState>> _watchers = {};
 
   /// Every known server, in switcher order, as a live query.
@@ -264,6 +281,7 @@ final class ServerRepository {
           ),
         );
 
+    connection.client.readCache = _cacheFor(config.id);
     _connections[config.id] = connection;
     _log.info('added ${config.label}');
     return Ok(config);
@@ -298,7 +316,9 @@ final class ServerRepository {
         return Ok(
           _connections.putIfAbsent(config.id, () {
             _log.info('opening ${config.label}');
-            return _connect(config, secrets: value);
+            final connection = _connect(config, secrets: value);
+            connection.client.readCache = _cacheFor(config.id);
+            return connection;
           }),
         );
     }
@@ -318,7 +338,12 @@ final class ServerRepository {
         if (_sessions[config.id] case final raced?) return Ok(raced);
         final session = DashboardSession(http: value, connector: _connector);
         _sessions[config.id] = session;
+        final cache = _cacheFor(config.id);
+        session.readCache = cache;
         _watchers[config.id] = session.states.listen((state) {
+          // Only a link that is trying again counts as down. Signed out or
+          // blocked must still reach the server to say so.
+          cache.live = !state.unreachable;
           if (state.phase == LinkPhase.live) {
             unawaited(refreshCapabilities(config));
           }
@@ -400,6 +425,9 @@ final class ServerRepository {
     await _credentials.delete(config.id);
     await release(config.id);
     _connections.remove(config.id)?.close();
+    _caches.remove(config.id)?.dispose();
+    // Before the rows go: they name the files.
+    await _files?.forgetServer(config.id);
     await _db.forgetServer(config.id);
     _log.info('forgot ${config.label}');
   }
@@ -417,6 +445,10 @@ final class ServerRepository {
       connection.close();
     }
     _connections.clear();
+    for (final cache in _caches.values) {
+      cache.dispose();
+    }
+    _caches.clear();
   }
 
   static String _newId() =>

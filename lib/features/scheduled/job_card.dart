@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../data/automation/cron_models.dart';
 import '../../design/components/controls.dart';
 import '../../design/components/iris_orb.dart';
+import '../../design/components/offline_line.dart';
 import '../../design/components/primitives.dart';
 import '../../design/theme/iris_theme.dart';
 import '../../design/tokens/metrics.dart';
@@ -93,7 +94,10 @@ class JobCard extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (status == JobStatus.running) ...[
-                              const IrisOrb(state: AgentState.working, size: 16),
+                              const IrisOrb(
+                                state: AgentState.working,
+                                size: 16,
+                              ),
                               const SizedBox(width: IrisSpace.xs),
                             ],
                             Text(
@@ -110,18 +114,21 @@ class JobCard extends StatelessWidget {
                 ],
               ),
             ),
-            // A 44 pt target around a 30 pt switch.
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onToggle(!job.enabled),
-              child: SizedBox(
-                width: 60,
-                height: 44,
-                child: Center(
-                  child: IrisSwitch(
-                    value: job.enabled,
-                    semanticLabel: 'Enabled, ${job.title}',
-                    onChanged: onToggle,
+            // A 44 pt target around a 30 pt switch. Offline it is dimmed:
+            // cron edits are never queued.
+            NeedsServer(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onToggle(!job.enabled),
+                child: SizedBox(
+                  width: 60,
+                  height: 44,
+                  child: Center(
+                    child: IrisSwitch(
+                      value: job.enabled,
+                      semanticLabel: 'Enabled, ${job.title}',
+                      onChanged: onToggle,
+                    ),
                   ),
                 ),
               ),

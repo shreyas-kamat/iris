@@ -20,6 +20,7 @@ import '../../data/rpc/dashboard_session.dart';
 import '../../demo/demo_mode.dart';
 import '../../design/components/controls.dart';
 import '../../design/components/iris_orb.dart';
+import '../../design/components/offline_line.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/settings_list.dart';
 import '../../design/components/sheet.dart';
@@ -40,6 +41,7 @@ import '../servers/server_switcher.dart';
 import 'genui_settings_section.dart';
 import 'notifications_settings_section.dart';
 import 'plugin_settings_section.dart';
+import 'storage_section.dart';
 import 'usage_settings_screen.dart';
 import 'voice_settings_section.dart';
 
@@ -133,14 +135,16 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 if (profiles.isNotEmpty &&
                     capabilities.has(ServerCapability.profiles))
-                  IrisSettingsRow(
-                    label: 'Profiles',
-                    sub: 'Create, rename, edit and delete',
-                    value: '${profiles.length}',
-                    onTap: () => unawaited(
-                      Navigator.of(context).push(
-                        IrisPageRoute<void>(
-                          builder: (_) => const ProfilesScreen(),
+                  NeedsServer(
+                    child: IrisSettingsRow(
+                      label: 'Profiles',
+                      sub: 'Create, rename, edit and delete',
+                      value: '${profiles.length}',
+                      onTap: () => unawaited(
+                        Navigator.of(context).push(
+                          IrisPageRoute<void>(
+                            builder: (_) => const ProfilesScreen(),
+                          ),
                         ),
                       ),
                     ),
@@ -150,16 +154,18 @@ class SettingsScreen extends ConsumerWidget {
                   value: activeProfile?.model ?? '—',
                 ),
                 if (ref.watch(busyModeProvider).value case final mode?)
-                  IrisSettingsRow(
-                    label: 'While Hermes is replying',
-                    sub: 'What sending does mid-reply',
-                    value: mode.label,
-                    onTap: () => unawaited(_pickBusy(context, ref, mode)),
+                  NeedsServer(
+                    child: IrisSettingsRow(
+                      label: 'While Hermes is replying',
+                      sub: 'What sending does mid-reply',
+                      value: mode.label,
+                      onTap: () => unawaited(_pickBusy(context, ref, mode)),
+                    ),
                   ),
               ],
             ),
             const SizedBox(height: 22),
-            const VoiceSettingsSection(),
+            const NeedsServer(child: VoiceSettingsSection()),
             IrisSettingsGroup(
               title: 'Appearance',
               children: [
@@ -210,9 +216,10 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 22),
-            const PluginSettingsSection(),
+            const StorageSettingsSection(),
+            const NeedsServer(child: PluginSettingsSection()),
             const GenUiSettingsSection(),
-            const NotificationsSettingsSection(),
+            const NeedsServer(child: NotificationsSettingsSection()),
             if (ref.watch(demoModeProvider))
               IrisSettingsGroup(
                 title: 'Demo',

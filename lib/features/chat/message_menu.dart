@@ -21,7 +21,10 @@ enum MessageAction {
   copy('Copy', Icons.copy_outlined),
   select('Select text', Icons.text_fields),
   branch('Branch from here', Icons.call_split),
-  undo('Undo', Icons.undo);
+  undo('Undo', Icons.undo),
+
+  /// Takes back a message still waiting to be sent.
+  cancel('Cancel sending', Icons.close);
 
   const MessageAction(this.label, this.icon);
 
