@@ -40,7 +40,7 @@ newest last. Models are the minimum; a higher one is fine.
 | CB4 | Tasks 9–10: sync engine, file store | Sonnet | done | `5da75b5` |
 | CB5 | Tasks 11–12: offline line, storage, demo and phase check | Sonnet | done | `1c98c08` |
 | CB6 | Task 13: device pass (Moto G45) | Sonnet | done | `98b0096` |
-| CB7 | Task 14: final review, PR | Opus | todo | |
+| CB7 | Task 14: final review, PR | Opus | doing | |
 | 9.4 | **Native PKCE OAuth** (`feat/native-oauth`) | | | |
 | O-spec | Brainstorm and design | Opus | todo | |
 | O-plan | Implementation plan with segment table | Opus | todo | |
@@ -1022,3 +1022,21 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - `docs/superpowers/plans/2026-11-23-offline-device/RESULTS.md` records every step. Spec note added: push priority is per profile.
 - New findings from the last checks, both for CB7: (8) airplane mode, profile switched to "ananta": header says ananta but the list and count (836) are the default profile's; online ananta has its own 27 conversations. (9) With saved searches, home shows "Recent searches" where the chat list should be; Clear brings the list back.
 - Not done and carried to CB7: chat with images offline, Displays and Tasks offline, the web UI order check of B (B deleted).
+
+### CB7 - doing - 2026-12-08 - started
+- Opus. Base `feat/push` (not yet in `main`), 46 commits on the branch. Uncommitted and not mine to commit: regenerated `windows/flutter/*`; a `dart format` reflow of one test in `read_cache_test.dart`.
+- Scope: Step 1 review of `feat/push...HEAD` against the spec and Review Focus, plus device findings 4-9 the user sent to CB7.
+- Next: read the offline data layer, then the findings.
+
+### CB7 - doing - 2026-12-08 - review and device findings 4, 6, 7, 8, 9 fixed
+- Review (Step 1): read the offline data layer (`read_cache`, `offline_chat_backend`, `offline_providers`, the outbox send path) and the list/provider wiring against the spec. All five Review Focus cases still have their pinning tests. Outbox double-send guard reads correctly (submit failure keeps `rowsAtFirstTry`; only `offline` clears it). Defects found came from the device findings:
+- Commits:
+  - 827ba62 fix(offline): home lists wait for the first connect instead of failing unauthenticated. Finding 4. Cause: CB3 dropped the "null until live" gate, so the list and profiles were read during the first connect, before the link had signed in again; the REST read got 401. Now `_listSource`: live -> server, `unreachable` -> saved copy, anything else -> null (skeleton). The old test that pinned reading during the first connect was rewritten.
+  - 7738d56 fix(offline): every profile's list is saved by the sync, and a failed list never shows the last profile's chats. Finding 8. Causes: (a) the sync lists with `fresh: true`, which skipped the read cache entirely, so a profile never opened online had no saved list; `fresh` now still saves (`ReadCache.fresh`). (b) Riverpod keeps the last value on error and home read `.value`, so the default profile's rows and count (836) stayed under the "ananta" header; home now treats an errored value as absent.
+  - ad458bf fix(home): recent searches show only while the search field has focus. Finding 9; a Phase 6 bug (`recent.isNotEmpty ||`), not from this branch.
+  - fff9a3d fix(home): an open search is run again after returning from a chat. Finding 7.
+  - bf7a0ff fix(offline): chat header says Offline, and Scheduled and Tasks edits need the server. Finding 6, plus the same gap in Tasks (spec non-goal: cron and Kanban edits disabled offline): card and detail switches, Run now, Edit, Delete, New job, New task, Move.
+- Verified: each fix red first, then green; `flutter test --exclude-tags live` -> 2,116 pass, 4 skipped; `flutter analyze lib test` -> the 3 old infos only.
+- Not fixed, needs the user: finding 5 (saved chats ~463 MB with warren unsynced; the spec caps files only, chats are uncapped by design).
+- Not verified on the phone: all five fixes.
+- Next: Step 2 APK build; the user rules on finding 5; then Step 3 (PR) only with the user's yes.
