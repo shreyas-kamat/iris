@@ -252,6 +252,8 @@ abstract interface class ChatBackend {
 }
 
 /// Optional dashboard capability for images referenced by `MEDIA:<path>`.
+// A type, not a function: callers ask a backend whether it has the capability.
+// ignore: one_member_abstracts
 abstract interface class MediaImageBackend {
   Future<Uint8List?> loadMediaImage(String path);
 }
@@ -338,7 +340,7 @@ final class DashboardChat
     final dataUrl = response.valueOrNull?['data_url'].stringOrNull;
     if (dataUrl == null ||
         !RegExp(
-          r'^data:image/(?:png|jpeg|gif|webp);base64,',
+          '^data:image/(?:png|jpeg|gif|webp);base64,',
           caseSensitive: false,
         ).hasMatch(dataUrl)) {
       return null;
