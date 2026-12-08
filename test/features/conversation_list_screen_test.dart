@@ -996,6 +996,24 @@ void main() {
       );
     });
 
+    testWidgets('recent searches never take the list\'s place unfocused', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        home(
+          threeChats,
+          overrides: [
+            recentSearchesProvider.overrideWith(
+              () => _RecentAlready(['heartbeat']),
+            ),
+          ],
+        ),
+      );
+      await settle(tester);
+      expect(find.text('RECENT SEARCHES'), findsNothing);
+      expect(find.text(threeChats.first.title), findsOneWidget);
+    });
+
     testWidgets('Clear forgets the recent searches', (tester) async {
       await tester.pumpWidget(
         home(

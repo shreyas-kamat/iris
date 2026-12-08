@@ -1408,7 +1408,7 @@ class _ConversationList extends StatelessWidget {
         ),
       if (searching)
         ..._searchItems(context, gutter, list, open)
-      else if (recent.isNotEmpty || searchFocus.hasFocus)
+      else if (searchFocus.hasFocus)
         Padding(
           padding: EdgeInsets.fromLTRB(gutter, IrisSpace.sm, gutter, 0),
           child: RecentSearchChips(
