@@ -42,7 +42,7 @@ newest last. Models are the minimum; a higher one is fine.
 | CB6 | Task 13: device pass (Moto G45) | Sonnet | done | `98b0096` |
 | CB7 | Task 14: final review, PR | Opus | done | `21a3ee2` |
 | 9.4 | **Native PKCE OAuth** (`feat/native-oauth`) | | | |
-| O-spec | Brainstorm and design | Opus | todo | |
+| O-spec | Brainstorm and design | Opus | doing | |
 | O-plan | Implementation plan with segment table | Opus | todo | |
 | O-build | Per the plan (Opus for the flow) | per plan | todo | |
 | 9.5 | **Usage alerts and widgets** (`feat/usage-widgets`) | | | |
@@ -1057,3 +1057,15 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - CI on #45 failed only Analyze: `flutter analyze` fails on infos, and the three old infos (also on `main`) were treated as acceptable. Fixed in 06e0120; CI then passed (Analyze, Test, Android build, Gitleaks).
 - PR #45 merged into `feat/push` (merge commit 8f631df) with the user's yes. `feat/push` (#43) is still open into `feat/genui`.
 - Rule for later segments: CI's analyze gate is zero issues, not "the 3 pre-existing infos".
+
+### O-spec - doing - 2026-12-08 - Opus
+- Branch `feat/native-oauth` from `55baccb` (`feat/offline-cache` = `feat/push` + the CB7 log; `main` lacks 9.1-9.3).
+- Read the Hermes `v2026.9.24` native flow (`hermes_cli/dashboard_auth/routes.py`, `native_flow.py`,
+  `refresh_singleflight.py`) and Conduit's `NativeOAuth.swift`. The server accepts only `http://127.0.0.1`/`[::1]`
+  redirects, so the app runs a one-shot loopback server; refresh tokens rotate, with a 30 s server replay cache.
+- User's answers: for anyone's dashboard, both Nous-hosted and self-hosted OIDC; a lapsed sign-in posts a "sign in
+  again" notification whose tap opens the browser; approach B (Dart owns PKCE, loopback, tokens and renewal; a thin
+  native channel opens and closes the browser: `ASWebAuthenticationSession` on iOS, Custom Tab on Android).
+- Draft: `docs/superpowers/specs/2026-12-08-native-oauth-design.md`. Open: which browser-provider dashboard the device
+  pass uses; the user's approval of the spec.
+- Next: the user's review, then O-plan (`superpowers:writing-plans`).
