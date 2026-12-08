@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,19 +24,25 @@ void main() {
   tearDown(() => backend.close());
 
   ServerCapabilities caps(Set<ServerCapability> available) =>
-      ServerCapabilities(available: available, probedAt: DateTime(2026, 10, 17));
+      ServerCapabilities(
+        available: available,
+        probedAt: DateTime(2026, 10, 17),
+      );
 
   Widget home(
     ServerCapabilities capabilities, {
     List<Override> overrides = const [],
+    LinkPhase phase = LinkPhase.live,
   }) => ProviderScope(
     overrides: [
       activeServerProvider.overrideWithValue(
-        const ServerConfig(id: 's', baseUrl: 'https://h.example', label: 'Home'),
+        const ServerConfig(
+          id: 's',
+          baseUrl: 'https://h.example',
+          label: 'Home',
+        ),
       ),
-      activeLinkProvider.overrideWith(
-        (ref) => Stream.value(const LinkState(LinkPhase.live)),
-      ),
+      activeLinkProvider.overrideWith((ref) => Stream.value(LinkState(phase))),
       activeCapabilitiesProvider.overrideWith(
         (ref) => Stream.value(capabilities),
       ),
@@ -55,7 +62,10 @@ void main() {
         (ref) => Stream.value(
           KanbanBoard(
             columns: [
-              KanbanColumn(id: 'todo', tasks: [fakeTask('t_1', title: 'Write notes')]),
+              KanbanColumn(
+                id: 'todo',
+                tasks: [fakeTask('t_1', title: 'Write notes')],
+              ),
             ],
           ),
         ),
@@ -97,7 +107,9 @@ void main() {
     expect(find.text('Tasks'), findsNothing);
   });
 
-  testWidgets('both give three, and each shows its own content', (tester) async {
+  testWidgets('both give three, and each shows its own content', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       home(caps({ServerCapability.cronJobs, ServerCapability.kanban})),
     );
@@ -140,5 +152,16 @@ void main() {
       await settle(tester);
       expect(find.text('Ask Iris anything…'), findsOneWidget, reason: tab);
     }
+  });
+
+  testWidgets('the Ask bar still starts a chat while offline', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      home(caps({ServerCapability.cronJobs}), phase: LinkPhase.retrying),
+    );
+    await settle(tester);
+    final bar = tester.getSemantics(find.bySemanticsLabel('New conversation'));
+    expect(bar.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    semantics.dispose();
   });
 }

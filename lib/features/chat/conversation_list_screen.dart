@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/automation_providers.dart';
 import '../../app/device_state.dart';
+import '../../app/offline_providers.dart';
 import '../../app/providers.dart';
 import '../../app/usage.dart';
 import '../../core/failure.dart';
@@ -559,6 +560,9 @@ class _ConversationListScreenState
         ? headline
         : '$headline · ${replying.length} replying';
     final live = link.phase == LinkPhase.live;
+    // Offline a new chat is still started: its first message waits in the
+    // queue and creates the chat when the link is back.
+    final canStartChat = live || ref.watch(isOfflineProvider);
     final now = ref.read(clockProvider)();
     // The orb shows the agent as idle while the link is up. Only a broken
     // link changes it, so a healthy home does not look busy.
@@ -729,8 +733,8 @@ class _ConversationListScreenState
                   right: 0,
                   bottom: 0,
                   child: _NewChatBar(
-                    enabled: chat != null && live,
-                    onTap: chat == null || !live
+                    enabled: chat != null && canStartChat,
+                    onTap: chat == null || !canStartChat
                         ? null
                         : () => unawaited(_open(chat)),
                   ),
