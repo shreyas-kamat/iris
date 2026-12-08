@@ -17,6 +17,7 @@ import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/rpc/dashboard_session.dart';
 import 'package:iris/design/theme/iris_theme.dart';
 import 'package:iris/design/tokens/palette.dart';
+import 'package:iris/features/chat/chat_screen.dart';
 import 'package:iris/features/chat/conversation_list_screen.dart';
 import 'package:iris/features/chat/conversation_search.dart';
 import 'package:iris/features/home/link_status_screen.dart';
@@ -949,6 +950,27 @@ void main() {
         expect(find.textContaining('1 match'), findsOneWidget);
       },
     );
+
+    testWidgets('coming back from a hit\'s chat asks the server again', (
+      tester,
+    ) async {
+      backend.searchResult = Ok(threeHits());
+      await tester.pumpWidget(home(threeChats));
+      await settle(tester);
+      await type(tester, 'backup');
+      expect(find.text('3 CHATS · 7 MATCHES'), findsOneWidget);
+
+      await tester.tap(find.text('Hermes server runbook').last);
+      await tester.pump(const Duration(milliseconds: 600));
+      await settle(tester);
+      // Deleted from the chat's own menu: the server no longer has it.
+      backend.searchResult = Ok(threeHits().take(2).toList());
+      Navigator.of(tester.element(find.byType(ChatScreen))).pop();
+      await tester.pump(const Duration(milliseconds: 600));
+      await settle(tester);
+
+      expect(find.text('2 CHATS · 6 MATCHES'), findsOneWidget);
+    });
 
     testWidgets('matched words are highlighted in the snippet', (tester) async {
       backend.searchResult = Ok(threeHits());

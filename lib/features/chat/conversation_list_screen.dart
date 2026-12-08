@@ -233,15 +233,18 @@ class _ConversationListScreenState
       ),
     );
     if (!mounted) return;
-    // A send may have created a conversation or retitled one. A frame later:
-    // the home screen is revealed in the next build, and invalidating just
-    // before it makes the usage rows rebuild mid-build, which Riverpod asserts
-    // against.
+    // A send may have created a conversation or retitled one, and the chat's
+    // menu may have deleted it: the list and any open search are read again.
+    // A frame later: the home screen is revealed in the next build, and
+    // invalidating just before it makes the usage rows rebuild mid-build,
+    // which Riverpod asserts against.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref
         ..invalidate(conversationsProvider)
-        ..invalidate(usageOptionsProvider);
+        ..invalidate(usageOptionsProvider)
+        ..invalidate(conversationSearchProvider)
+        ..invalidate(crossProfileSearchProvider);
     });
   }
 
