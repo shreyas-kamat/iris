@@ -42,9 +42,13 @@ newest last. Models are the minimum; a higher one is fine.
 | CB6 | Task 13: device pass (Moto G45) | Sonnet | done | `98b0096` |
 | CB7 | Task 14: final review, PR | Opus | done | `21a3ee2` |
 | 9.4 | **Native PKCE OAuth** (`feat/native-oauth`) | | | |
-| O-spec | Brainstorm and design | Opus | doing | |
-| O-plan | Implementation plan with segment table | Opus | todo | |
-| O-build | Per the plan (Opus for the flow) | per plan | todo | |
+| O-spec | Brainstorm and design | Opus | done | `5d2344e` |
+| O-plan | Implementation plan with segment table (`2026-12-08-native-oauth.md`) | Opus | done (awaiting the user's review) | see journal |
+| NB1 | Tasks 1–5: probe, secrets and schema, PKCE and loopback, flow, renewal | Opus | todo | |
+| NB2 | Tasks 6–9: probe providers, repository, screens, lapse notifications | Sonnet | todo | |
+| NB3 | Task 10: native browser channel (Android, iOS) | Opus | todo | |
+| NB4 | Task 11: device pass (Moto G45, iPhone) | Sonnet | todo | |
+| NB5 | Task 12: final review, PR | Opus | todo | |
 | 9.5 | **Usage alerts and widgets** (`feat/usage-widgets`) | | | |
 | W-spec | Brainstorm and design | Opus | todo | |
 | W-plan | Implementation plan with segment table | Opus | todo | |
@@ -1069,3 +1073,11 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Draft: `docs/superpowers/specs/2026-12-08-native-oauth-design.md`. Open: which browser-provider dashboard the device
   pass uses; the user's approval of the spec.
 - Next: the user's review, then O-plan (`superpowers:writing-plans`).
+
+### O-spec, O-plan - done - 2026-12-08 - Opus
+- Spec approved by the user: `docs/superpowers/specs/2026-12-08-native-oauth-design.md` (`5d2344e`). Device pass on
+  the user's own server through a debug-only browser switch; Nous Portal / OIDC live check deferred until the user
+  has an account.
+- Plan: `docs/superpowers/plans/2026-12-08-native-oauth.md`, 12 tasks in segments NB1 (Opus) to NB5 (Opus).
+- Deviations: none.
+- Next: the user reviews the plan; then NB1 (Opus), Task 1 (read-only live probe; needs the user's yes).
