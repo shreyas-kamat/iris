@@ -7,6 +7,7 @@ import 'package:iris/core/failure.dart';
 import 'package:iris/core/result.dart';
 import 'package:iris/data/automation/kanban_models.dart';
 import 'package:iris/design/components/controls.dart';
+import 'package:iris/design/components/offline_line.dart';
 import 'package:iris/design/components/sheet.dart';
 import 'package:iris/features/tasks/task_detail_screen.dart';
 import 'package:iris/features/tasks/tasks_tab.dart';
@@ -73,18 +74,35 @@ void main() {
     ],
   );
 
-  Widget tab({KanbanBoard? shown, Widget child = const TasksTab()}) =>
-      ProviderScope(
-        overrides: [
-          kanbanRepositoryProvider.overrideWith((ref) async => kanban),
-          kanbanBoardProvider.overrideWith(
-            (ref) => Stream.value(shown ?? board()),
-          ),
-          activeChatProvider.overrideWith((ref) async => chat),
-          clockProvider.overrideWithValue(() => now),
-        ],
-        child: themed(child),
+  Widget tab({
+    KanbanBoard? shown,
+    Widget child = const TasksTab(),
+    bool offline = false,
+  }) => ProviderScope(
+    overrides: [
+      kanbanRepositoryProvider.overrideWith((ref) async => kanban),
+      kanbanBoardProvider.overrideWith((ref) => Stream.value(shown ?? board())),
+      activeChatProvider.overrideWith((ref) async => chat),
+      clockProvider.overrideWithValue(() => now),
+    ],
+    child: themed(child, offline: offline),
+  );
+
+  testWidgets('offline, New task needs the server', (tester) async {
+    await tester.pumpWidget(tab(offline: true));
+    await tester.pumpAndSettle();
+    for (final button
+        in find.widgetWithText(IrisButton, 'New task').evaluate().toList()) {
+      expect(
+        find.ancestor(
+          of: find.byWidget(button.widget),
+          matching: find.byType(NeedsServer),
+        ),
+        findsOneWidget,
       );
+    }
+    expect(find.widgetWithText(IrisButton, 'New task'), findsWidgets);
+  });
 
   testWidgets('chips show every column with its count, unknown ones too', (
     tester,
@@ -216,15 +234,28 @@ void main() {
       ],
     );
 
-    Widget screen({String? sessionId}) {
+    Widget screen({String? sessionId, bool offline = false}) {
       kanban.detailResult = Ok(detail(sessionId: sessionId));
       return tab(
         child: TaskDetailScreen(
           taskId: 't_26',
           initial: fakeTask('t_26', title: 'Rotate gateway API keys'),
         ),
+        offline: offline,
       );
     }
+
+    testWidgets('offline, Move needs the server', (tester) async {
+      tall(tester);
+      await tester.pumpWidget(screen(offline: true));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(IrisButton, 'Move'),
+        warnIfMissed: false,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(IrisSheet), findsNothing);
+    });
 
     testWidgets('shows the result, failure, links, comments and runs', (
       tester,

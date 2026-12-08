@@ -12,6 +12,7 @@ import '../../core/result.dart';
 import '../../data/automation/cron_models.dart';
 import '../../data/chat/chat_models.dart';
 import '../../design/components/controls.dart';
+import '../../design/components/offline_line.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/settings_list.dart';
 import '../../design/components/toast.dart';
@@ -86,11 +87,8 @@ class JobDetailScreen extends ConsumerWidget {
     if (chat == null || !context.mounted) return;
     await Navigator.of(context).push(
       IrisPageRoute<void>(
-        builder: (_) => ChatScreen(
-          backend: chat,
-          conversationId: run.id,
-          title: run.title,
-        ),
+        builder: (_) =>
+            ChatScreen(backend: chat, conversationId: run.id, title: run.title),
       ),
     );
   }
@@ -114,7 +112,12 @@ class JobDetailScreen extends ConsumerWidget {
 
     return IrisScaffold(
       header: Padding(
-        padding: EdgeInsets.fromLTRB(gutter, IrisSpace.sm, gutter, IrisSpace.sm),
+        padding: EdgeInsets.fromLTRB(
+          gutter,
+          IrisSpace.sm,
+          gutter,
+          IrisSpace.sm,
+        ),
         child: Row(
           children: [
             IrisCircleButton(
@@ -135,7 +138,12 @@ class JobDetailScreen extends ConsumerWidget {
         ),
       ),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(gutter, IrisSpace.md, gutter, IrisSpace.xxl),
+        padding: EdgeInsets.fromLTRB(
+          gutter,
+          IrisSpace.md,
+          gutter,
+          IrisSpace.xxl,
+        ),
         children: [
           Row(
             children: [
@@ -174,11 +182,14 @@ class JobDetailScreen extends ConsumerWidget {
             children: [
               IrisSettingsRow(
                 label: 'Enabled',
-                trailing: IrisSwitch(
-                  value: job.enabled,
-                  semanticLabel: 'Enabled',
-                  onChanged: (enabled) =>
-                      unawaited(toggleJob(context, ref, fromList ?? initial, enabled)),
+                trailing: NeedsServer(
+                  child: IrisSwitch(
+                    value: job.enabled,
+                    semanticLabel: 'Enabled',
+                    onChanged: (enabled) => unawaited(
+                      toggleJob(context, ref, fromList ?? initial, enabled),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -216,24 +227,33 @@ class JobDetailScreen extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: IrisSpace.xl),
-          IrisButton(
-            label: 'Run now',
-            tone: IrisButtonTone.primary,
-            expand: true,
-            onPressed: () => unawaited(_run(context, ref, job)),
-          ),
-          const SizedBox(height: IrisSpace.sm),
-          IrisButton(
-            label: 'Edit',
-            expand: true,
-            onPressed: () => unawaited(_edit(context, ref, job)),
-          ),
-          const SizedBox(height: IrisSpace.sm),
-          IrisButton(
-            label: 'Delete',
-            tone: IrisButtonTone.danger,
-            expand: true,
-            onPressed: () => unawaited(_delete(context, ref, job)),
+          // Cron edits are never queued offline: applied hours later they
+          // could surprise the person.
+          NeedsServer(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                IrisButton(
+                  label: 'Run now',
+                  tone: IrisButtonTone.primary,
+                  expand: true,
+                  onPressed: () => unawaited(_run(context, ref, job)),
+                ),
+                const SizedBox(height: IrisSpace.sm),
+                IrisButton(
+                  label: 'Edit',
+                  expand: true,
+                  onPressed: () => unawaited(_edit(context, ref, job)),
+                ),
+                const SizedBox(height: IrisSpace.sm),
+                IrisButton(
+                  label: 'Delete',
+                  tone: IrisButtonTone.danger,
+                  expand: true,
+                  onPressed: () => unawaited(_delete(context, ref, job)),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: IrisSpace.xl),
           IrisLabel('Past runs', color: palette.inkFaint),

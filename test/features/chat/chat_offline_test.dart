@@ -281,6 +281,16 @@ void main() {
     Future<void> settle(WidgetTester tester) =>
         tester.pump(const Duration(milliseconds: 50));
 
+    testWidgets('offline, the header says Offline, not Ready', (tester) async {
+      await tester.pumpWidget(
+        themed(ChatScreen(backend: backend, live: () => false)),
+      );
+      await settle(tester);
+      await settle(tester);
+      expect(find.text('Offline'), findsOneWidget);
+      expect(find.text('Ready'), findsNothing);
+    });
+
     testWidgets('offline, the controls outside the queue show Needs your '
         'server', (tester) async {
       backend.modelOptionsResult = const Ok(

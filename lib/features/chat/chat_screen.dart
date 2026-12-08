@@ -766,6 +766,7 @@ class _ChatScreenState extends State<ChatScreen> {
           title: state.title ?? 'New conversation',
           turn: state.turn,
           connecting: state.phase == ChatPhase.loading,
+          offline: state.offline,
           branch: widget.branch,
           onOpenParent: widget.branch == null ? null : _openParent,
           onMenu: () => unawaited(_openMenu(state)),
@@ -909,7 +910,10 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget _decision(ChatState state) {
     final card = _decisionCard(state);
     if (!state.offline || card is! _Decision) return card;
-    return _Decision(key: card.key, child: _OfflineDecision(child: card.child));
+    return _Decision(
+      key: card.key,
+      child: _OfflineDecision(child: card.child),
+    );
   }
 
   Widget _decisionCard(ChatState state) {
@@ -1106,6 +1110,7 @@ class _ChatHeader extends StatelessWidget {
     required this.title,
     required this.turn,
     required this.connecting,
+    this.offline = false,
     this.branch,
     this.onOpenParent,
     this.onMenu,
@@ -1117,6 +1122,10 @@ class _ChatHeader extends StatelessWidget {
   /// True while the conversation is being opened, before any turn exists.
   final bool connecting;
 
+  /// The server cannot be reached: said in place of "Ready", which would
+  /// promise a reply that cannot come.
+  final bool offline;
+
   /// Where this chat was branched from, shown under the title.
   final BranchRecord? branch;
   final VoidCallback? onOpenParent;
@@ -1126,7 +1135,11 @@ class _ChatHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final type = context.type;
-    final state = connecting ? AgentState.loading : agentStateFor(turn);
+    final state = offline
+        ? AgentState.offline
+        : connecting
+        ? AgentState.loading
+        : agentStateFor(turn);
     return Container(
       padding: EdgeInsets.fromLTRB(14, IrisSpace.sm, 14, IrisSpace.md),
       decoration: BoxDecoration(
@@ -1175,7 +1188,7 @@ class _ChatHeader extends StatelessWidget {
                         fontWeight: FontWeight.w500,
                         color: palette.colorFor(state),
                       ),
-                      child: Text(connecting ? 'Connecting' : state.label),
+                      child: Text(state.label),
                     ),
                   ],
                 ),
