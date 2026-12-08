@@ -40,7 +40,7 @@ newest last. Models are the minimum; a higher one is fine.
 | CB4 | Tasks 9–10: sync engine, file store | Sonnet | done | `5da75b5` |
 | CB5 | Tasks 11–12: offline line, storage, demo and phase check | Sonnet | done | `1c98c08` |
 | CB6 | Task 13: device pass (Moto G45) | Sonnet | done | `98b0096` |
-| CB7 | Task 14: final review, PR | Opus | doing | |
+| CB7 | Task 14: final review, PR | Opus | done | `21a3ee2` |
 | 9.4 | **Native PKCE OAuth** (`feat/native-oauth`) | | | |
 | O-spec | Brainstorm and design | Opus | todo | |
 | O-plan | Implementation plan with segment table | Opus | todo | |
@@ -1045,3 +1045,10 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - `flutter build apk --release --split-per-abi --target-platform android-arm64` -> built `app-arm64-v8a-release.apk` (44.0 MB). Suite and analyze as in the entry above.
 - Waiting on the user: finding 5 ruling; whether to check the five fixes on the Moto G45 before the PR; the yes for Step 3 (push, PR with base `feat/push`, since `feat/push` is not in `main`).
 - Next: the user's answers.
+
+### CB7 - done - 2026-12-08 - Opus
+- Commits: 827ba62, 7738d56, ad458bf, fff9a3d, bf7a0ff (fixes); 14fb56d, 21a3ee2 (log).
+- Installed on the Moto G45: the release APK was refused (the phone holds the debug-signed build; replacing it would wipe the app's data), so a debug APK of the same commit was installed over the data (`adb install -r` -> Success).
+- Step 3, with the user's yes: pushed `feat/offline-cache`, opened PR #45 (base `feat/push`, itself PR #43 into `feat/genui`).
+- Open: finding 5 (uncapped saved chats) not ruled on; the five CB7 fixes not yet checked on the phone.
+- Next: 9.4 O-spec (Opus, brainstorming) once #45 is settled.
