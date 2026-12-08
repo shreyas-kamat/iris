@@ -39,7 +39,7 @@ newest last. Models are the minimum; a higher one is fine.
 | CB3 | Tasks 5–8: cached history, outbox, offline chat, marker | Opus | done | `bdbbcec` |
 | CB4 | Tasks 9–10: sync engine, file store | Sonnet | done | `5da75b5` |
 | CB5 | Tasks 11–12: offline line, storage, demo and phase check | Sonnet | done | `1c98c08` |
-| CB6 | Task 13: device pass (Moto G45) | Sonnet | blocked | `864f700` |
+| CB6 | Task 13: device pass (Moto G45) | Sonnet | doing | `b775ae0` |
 | CB7 | Task 14: final review, PR | Opus | todo | |
 | 9.4 | **Native PKCE OAuth** (`feat/native-oauth`) | | | |
 | O-spec | Brainstorm and design | Opus | todo | |
@@ -989,3 +989,12 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Not verified on the phone: the original loss needs the link to flap while airplane mode is on and could not be reproduced on demand. `unknown` and `malformed` failures are still treated as refusals (kept as is: retrying forever on an unclassified error is the worse trade).
 - Still open from the finding list: 1 (live chat not saved), 2 (stuck connecting), 4-6. Step 3 remainder, Steps 4-5 not done.
 - Next: the user rules on finding 1 next, or the device steps.
+
+### CB6 - doing - 2026-12-08 - finding 1 fixed (live chat not saved) and checked on the phone
+- Cause: a chat opened by a new conversation or by `resume` was never fetched into the saved copy until a sync pass reached it, so offline it said "this chat is not saved yet".
+- Change (`b775ae0`): `OfflineChatBackend` listens to the inner backend's events; when a turn ends (`MessageCompleted`, `TurnFailed`, `TurnInterrupted`) and the link is live, it saves that chat (`ChatHistorySync.refresh`). New `DashboardChat.storedIdOf(runtimeId)`. New test group `a chat used live is saved when its turn ends` (4 tests); suite 2,102 pass; analyze: the 3 old infos only.
+- Phone: throwaway chat D (new chat, reply "ok") then airplane mode on: D opens from the list with its messages and the offline line. Before the fix the same step gave "Offline, and this chat is not saved yet."
+- Incident: while trying to press send over adb, an `input motionevent` misfired and sent the suggestion tile "Draft a cron for a weekly audit". A real chat "Draft cron for weekly audit" now exists on the server (4 messages; the assistant only asked a question; the Scheduled tab still showed 27 jobs, so no job was created). To delete with the user's yes.
+- adb cannot press the composer send arrow (`input tap` and short swipes only raise "Select all"); the user taps send by hand.
+- Seen again: cold start shows "Could not load conversations - unauthenticated" until Try again (finding 4).
+- Not done: Step 3 remainder (new chat B offline, rename A, delete C, force-stop, reconnect, web UI check), Step 4 (needs its own yes), Step 5, Steps 2 leftovers (second profile, images, Displays, Tasks).
