@@ -62,6 +62,14 @@ final class LinkState {
   /// When [phase] is [LinkPhase.retrying], how long until the next attempt.
   final Duration? retryIn;
 
+  /// Whether the server cannot be reached: waiting to try again, or in the
+  /// middle of a try that follows a failure (a try that cannot reach the
+  /// server can hang a long while). Signed out or blocked still reach the
+  /// server to say so, and the very first try is just starting up.
+  bool get unreachable =>
+      phase == LinkPhase.retrying ||
+      (phase == LinkPhase.connecting && attempt > 0);
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||

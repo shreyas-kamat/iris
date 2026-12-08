@@ -153,7 +153,7 @@ final activeSyncProvider = FutureProvider<SyncEngine?>((ref) async {
 /// "offline". Never in the demo, which has no server.
 final isOfflineProvider = Provider<bool>((ref) {
   if (ref.watch(demoModeProvider)) return false;
-  return ref.watch(activeLinkProvider).value?.phase == LinkPhase.retrying;
+  return ref.watch(activeLinkProvider).value?.unreachable ?? false;
 });
 
 /// "Offline · saved 2h ago", or "Offline · not saved yet" when the phone

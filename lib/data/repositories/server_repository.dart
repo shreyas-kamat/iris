@@ -343,7 +343,7 @@ final class ServerRepository {
         _watchers[config.id] = session.states.listen((state) {
           // Only a link that is trying again counts as down. Signed out or
           // blocked must still reach the server to say so.
-          cache.live = state.phase != LinkPhase.retrying;
+          cache.live = !state.unreachable;
           if (state.phase == LinkPhase.live) {
             unawaited(refreshCapabilities(config));
           }

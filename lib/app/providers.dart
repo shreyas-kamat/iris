@@ -242,7 +242,7 @@ final activeChatProvider = FutureProvider<ChatBackend?>((ref) async {
     inner,
     store: ref.watch(offlineStoreProvider),
     serverId: config.id,
-    live: () => session.state.phase != LinkPhase.retrying,
+    live: () => !session.state.unreachable,
     outbox: await ref.watch(activeOutboxProvider.future),
     files: ref.watch(fileStoreProvider),
   );
