@@ -39,7 +39,7 @@ newest last. Models are the minimum; a higher one is fine.
 | CB3 | Tasks 5–8: cached history, outbox, offline chat, marker | Opus | done | `bdbbcec` |
 | CB4 | Tasks 9–10: sync engine, file store | Sonnet | done | `5da75b5` |
 | CB5 | Tasks 11–12: offline line, storage, demo and phase check | Sonnet | done | `1c98c08` |
-| CB6 | Task 13: device pass (Moto G45) | Sonnet | doing | `b775ae0` |
+| CB6 | Task 13: device pass (Moto G45) | Sonnet | doing | `015aa96` |
 | CB7 | Task 14: final review, PR | Opus | todo | |
 | 9.4 | **Native PKCE OAuth** (`feat/native-oauth`) | | | |
 | O-spec | Brainstorm and design | Opus | todo | |
@@ -998,3 +998,9 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - adb cannot press the composer send arrow (`input tap` and short swipes only raise "Select all"); the user taps send by hand.
 - Seen again: cold start shows "Could not load conversations - unauthenticated" until Try again (finding 4).
 - Not done: Step 3 remainder (new chat B offline, rename A, delete C, force-stop, reconnect, web UI check), Step 4 (needs its own yes), Step 5, Steps 2 leftovers (second profile, images, Displays, Tasks).
+
+### CB6 - doing - 2026-12-08 - Step 3 offline writes, three more fixes
+- Phone, airplane mode on: (1) the home "Ask Iris anything" bar was dimmed and dead offline, so a new chat could not be started. Fixed: enabled while live or offline (`cfca980`, test in `home_tabs_test.dart`). B then opened, took its message and showed "Waiting to send". (2) Rename of A failed with "Could not rename: Not connected to your agent". Cause: the link sat in `connecting` (a try that follows a failure, which hangs for a long while in airplane mode) and `OfflineChatBackend` counted anything but `retrying` as live, so the write went to the dead socket. This is the root of finding 2 as well (offline line missing while "connecting"). Fixed: `LinkState.unreachable` = `retrying`, or `connecting` with `attempt > 0`; used for the backend's live gate, the read cache and `isOfflineProvider` (`6d1955d`, test in `dashboard_session_test.dart`). A first try at cold start still counts as connecting. (3) After the queue sent its items the home list still showed the old title and the deleted chat, because it was read the moment the link came up, before the queue flushed. Fixed: `queuedCountProvider`; the list reads again when the count drops (`015aa96`, test in `providers_test.dart`).
+- Result on the new build, still offline: B queued (waiting), A renamed (title changed at once), C deleted (toast), Branch and Archive dimmed, Rename and Delete enabled. Force-stop and reopen offline: all three still there, B still at the top as waiting. Airplane off: the outbox table is empty within a minute; the server (searched from the app) holds "IRIS-OFFLINE-TEST A renamed", B with its message and an auto-title, and no C. The user still has to confirm the order in the Hermes web UI.
+- Checks: `flutter test --exclude-tags live` 2,105 pass, 4 skipped; analyze: the 3 old infos.
+- Finding 2 is now fixed in code for the retry case; finding 4 (cold-start "unauthenticated" flash) seen again; 5 and 6 open. Step 4 (server stop) waits for the user's yes; Step 5 and the Step 2 leftovers remain.
