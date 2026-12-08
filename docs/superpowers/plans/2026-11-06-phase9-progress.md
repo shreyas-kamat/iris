@@ -39,7 +39,7 @@ newest last. Models are the minimum; a higher one is fine.
 | CB3 | Tasks 5–8: cached history, outbox, offline chat, marker | Opus | done | `bdbbcec` |
 | CB4 | Tasks 9–10: sync engine, file store | Sonnet | done | `5da75b5` |
 | CB5 | Tasks 11–12: offline line, storage, demo and phase check | Sonnet | done | `1c98c08` |
-| CB6 | Task 13: device pass (Moto G45) | Sonnet | doing | `015aa96` |
+| CB6 | Task 13: device pass (Moto G45) | Sonnet | done | `98b0096` |
 | CB7 | Task 14: final review, PR | Opus | todo | |
 | 9.4 | **Native PKCE OAuth** (`feat/native-oauth`) | | | |
 | O-spec | Brainstorm and design | Opus | todo | |
