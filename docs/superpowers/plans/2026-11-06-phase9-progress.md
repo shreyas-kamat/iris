@@ -1040,3 +1040,8 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Not fixed, needs the user: finding 5 (saved chats ~463 MB with warren unsynced; the spec caps files only, chats are uncapped by design).
 - Not verified on the phone: all five fixes.
 - Next: Step 2 APK build; the user rules on finding 5; then Step 3 (PR) only with the user's yes.
+
+### CB7 - doing - 2026-12-08 - Step 2 done
+- `flutter build apk --release --split-per-abi --target-platform android-arm64` -> built `app-arm64-v8a-release.apk` (44.0 MB). Suite and analyze as in the entry above.
+- Waiting on the user: finding 5 ruling; whether to check the five fixes on the Moto G45 before the PR; the yes for Step 3 (push, PR with base `feat/push`, since `feat/push` is not in `main`).
+- Next: the user's answers.
