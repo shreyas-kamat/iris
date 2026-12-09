@@ -46,7 +46,7 @@ newest last. Models are the minimum; a higher one is fine.
 | O-plan | Implementation plan with segment table (`2026-12-08-native-oauth.md`) | Opus | done (awaiting the user's review) | see journal |
 | NB1 | Tasks 1–5: probe, secrets and schema, PKCE and loopback, flow, renewal | Opus | done | `b65cc75` |
 | NB2 | Tasks 6–9: probe providers, repository, screens, lapse notifications | Sonnet | done | `2998e25` |
-| NB3 | Task 10: native browser channel (Android, iOS) | Opus | todo | |
+| NB3 | Task 10: native browser channel (Android, iOS) | Opus | done (Swift not compiled) | `3953052` |
 | NB4 | Task 11: device pass (Moto G45, iPhone) | Sonnet | todo | |
 | NB5 | Task 12: final review, PR | Opus | todo | |
 | 9.5 | **Usage alerts and widgets** (`feat/usage-widgets`) | | | |
@@ -1196,3 +1196,24 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Decisions for later tasks: `BrowserSignIn` runs only once the native channel exists (Task 10); until then a sign-in from the notification ends in "The sign-in page couldn't open."
 - segment NB2 complete — 2026-12-09 — Sonnet 5.5
   - Tasks 6-9 done (`f35677f`..2998e25). Next segment: **NB3** (Opus), Task 10 (native browser channel: Android Custom Tab, iOS `ASWebAuthenticationSession`; decide the iOS lapse notification above).
+
+### NB3 — doing — 2026-12-09
+- Running as Opus 5.5. Git matches the log (NB2 `2998e25`, logged in `a3b1495`, HEAD on `feat/native-oauth`); only unrelated untracked drafts and regenerated `windows/flutter/*` outside this subphase.
+- Next: Task 10 Step 1 (channel test).
+
+### NB3 Task 10 — native browser channel — done — 2026-12-09 — Opus 5.5
+- Commits: 3953052 feat(auth): native browser channel (Custom Tab, ASWebAuthenticationSession)
+- Verified: `flutter test test/data/browser_channel_test.dart` -> 2 pass. `flutter build apk --debug` -> Built app-debug.apk (Kotlin compiles). `flutter analyze lib test` -> No issues found; full suite 2,223 pass, 4 skipped.
+- Packages: `androidx.browser:browser:1.9.0` (Android; the version url_launcher_android 6.3.30 already declares, so nothing new resolves).
+- Deviations / rulings:
+  - Ruling: the channel test passed on its first run (Step 2 expected FAIL). The Dart side (`PlatformBrowserPresenter`) was written in Task 4, as the plan allowed ("if Task 4 already covers it, extend it"); the new file pins `closed`, `dismissed`, an unknown answer as dismissed, `browser_failed` passing through as a `PlatformException`, and `close`. Cost if wrong: none; the native halves have no Dart-testable seam.
+  - Ruling: the `iris://signed-in` intent filter is on a new trampoline, `SignedInActivity` (translucent, noHistory, excludeFromRecents), not on `MainActivity`. Started by the browser, a filter on `MainActivity` (singleTop, under the tab, `taskAffinity=""`) can create a second `MainActivity` and a second Flutter engine above the tab. The trampoline finds Iris's task (`ActivityManager.appTasks`), starts `MainActivity` in it with `CLEAR_TOP | SINGLE_TOP` (the same as `close`), moves it to the front and finishes; Iris not running -> starts it with `NEW_TASK`. The link's data never reaches Dart. Cost if wrong: one extra exported activity, which only brings Iris forward.
+  - Android `close` answers the pending `open` with `closed` before starting `MainActivity`; a start refused by the system is swallowed (the page's "Return to Iris" link is the fallback). `onResume` answers `dismissed` only if the activity was paused since the tab opened. `open` rejects a non-http(s) URL with `browser_failed`, as does a missing browser (`ActivityNotFoundException`).
+  - iOS: a `generation` counter keeps a cancelled older session's completion from answering a newer `open`. A completion with no error (a redirect to `iris-browser-sign-in://`, which nothing sends) counts like a cancel. `prefersEphemeralWebBrowserSession = false`; anchor is the key window of the connected scenes. No entitlements or Info.plist keys added.
+  - Ruling (open item from NB2): the **iOS app-side lapse notification stays off** for now; iOS shows the in-app "Sign in again" only. Wiring `SignInLapseNotifier` on iOS initialises `flutter_local_notifications`, whose notification-centre callbacks run alongside `IrisPushPlugin`'s (FlutterAppDelegate forwards to every plugin); whether that disturbs APNs banners and taps can only be checked on an iPhone, and iOS suspends Dart within seconds of backgrounding, so the notice would rarely fire. Cost if wrong: an iPhone user whose sign-in lapses in the background sees the prompt only on opening Iris. NB4 can revisit on the iPhone.
+- Environment: `flutter build apk` failed at Gradle startup with `IOException: Unable to establish loopback connection` (`SocketException: Invalid argument: connect`) in this shell; it built with `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=D:\Projects\Flutter\iris\build`. Not a code problem.
+- Not verified: **Swift does not compile here** (no Mac); unverified until NB4, as in PS5. Android Custom Tab behaviour on a device (tab in Iris's task, `close` bringing Iris forward while the tab is in front, which Android 14+ background-start rules might refuse) is for NB4 on the Moto G45; the "Return to Iris" link covers a refused start.
+- Next: NB4.
+
+### segment NB3 complete — 2026-12-09 — Opus 5.5
+- Task 10 done (`3953052`). Next segment: **NB4** (Sonnet), Task 11 (device pass: Moto G45, iPhone; compile the Swift first).
