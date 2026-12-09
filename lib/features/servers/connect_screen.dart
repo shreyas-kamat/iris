@@ -164,7 +164,10 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       case DashboardAccess.open:
         setState(() => _version = probe.version);
         await _join();
-      case DashboardAccess.browserOnly:
+      // Task 8 gives `browser` and `browserNeedsUpdate` their own screens.
+      case DashboardAccess.browser ||
+          DashboardAccess.browserNeedsUpdate ||
+          DashboardAccess.browserOnly:
         setState(() {
           _step = _Step.address;
           _failure = const IrisFailure(

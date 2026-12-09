@@ -27,7 +27,17 @@ enum DashboardAccess {
   /// Nothing: auth is not configured. Common on a private network.
   open,
 
-  /// Only browser (OAuth) sign-in is offered. Not supported yet.
+  /// Browser sign-in is all there is, and this Hermes has the native flow:
+  /// one button per [DashboardProbe.providers] entry.
+  browser,
+
+  /// Browser sign-in is all there is, but this Hermes predates the native flow
+  /// and can only be signed in to from a web page. It needs updating.
+  browserNeedsUpdate,
+
+  /// The dashboard sits behind something that sends a redirect or a 401 where
+  /// the provider list should be (a login proxy), so Iris cannot tell what it
+  /// offers and cannot sign in. No provider list is known.
   browserOnly,
 
   /// An access proxy (Cloudflare Access) stands in front and wants a service
@@ -41,12 +51,44 @@ enum DashboardAccess {
   unreachable,
 }
 
+/// One way the dashboard offers to sign in, from `/api/auth/providers`.
+@immutable
+final class SignInProvider {
+  const SignInProvider({
+    required this.name,
+    required this.displayName,
+    required this.takesPassword,
+  });
+
+  /// The id the server knows it by (`basic`, `nous`, ...).
+  final String name;
+
+  /// What a button says; [name] when the server gives none.
+  final String displayName;
+
+  /// A username and password, rather than the browser.
+  final bool takesPassword;
+}
+
 /// The outcome of looking at a dashboard's front door.
 @immutable
 final class DashboardProbe {
-  const DashboardProbe({required this.access, this.version, this.failure});
+  const DashboardProbe({
+    required this.access,
+    this.version,
+    this.failure,
+    this.providers = const [],
+    this.browserSignIn = false,
+  });
 
   final DashboardAccess access;
+
+  /// Everything the dashboard lists, password and browser alike.
+  final List<SignInProvider> providers;
+
+  /// Whether this Hermes has the native browser flow. Asked only when a
+  /// browser provider is listed, or in debug builds for the debug switch.
+  final bool browserSignIn;
 
   /// What `/api/status` reported, for confirmation on screen.
   final String? version;
@@ -108,22 +150,43 @@ final class DashboardAuth {
         if (!value['providers'].isList) {
           return const DashboardProbe(access: DashboardAccess.notHermes);
         }
-        final list = value['providers'].list;
+        final list = [
+          for (final p in value['providers'].list)
+            SignInProvider(
+              name: p['name'].string(),
+              displayName: p['display_name'].stringOrNull ?? p['name'].string(),
+              takesPassword: p['supports_password'].boolean(),
+            ),
+        ];
         final version = await _version();
-        if (list.any((p) => p['supports_password'].boolean())) {
-          return DashboardProbe(
-            access: DashboardAccess.password,
-            version: version,
-          );
-        }
+        final hasBrowser = list.any((p) => !p.takesPassword);
+        final hasPassword = list.any((p) => p.takesPassword);
+        final native = hasBrowser || (kDebugMode && hasPassword)
+            ? await supportsBrowserSignIn()
+            : false;
         return DashboardProbe(
-          access: list.isEmpty
+          access: hasPassword
+              ? DashboardAccess.password
+              : !hasBrowser
               ? DashboardAccess.open
-              : DashboardAccess.browserOnly,
+              : native
+              ? DashboardAccess.browser
+              : DashboardAccess.browserNeedsUpdate,
           version: version,
+          providers: list,
+          browserSignIn: native,
         );
     }
   }
+
+  /// Whether this Hermes has the native browser flow: its authorize route
+  /// answers a bare request with 400 (it wants PKCE parameters), where an older
+  /// one has no such route.
+  Future<bool> supportsBrowserSignIn() async =>
+      switch (await _client.get('/auth/native/authorize')) {
+        Err(:final failure) => failure.statusCode == 400,
+        Ok() => false,
+      };
 
   Future<String?> _version() async =>
       switch (await _client.get('/api/status')) {

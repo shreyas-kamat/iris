@@ -10,6 +10,21 @@ import 'package:iris/data/net/server_connection.dart';
 
 import '../support/fake_http.dart';
 
+void _providers(FakeHttp http, List<Map<String, Object?>> providers) => http.on(
+  'GET',
+  '/api/auth/providers',
+  (_) => FakeReply.json({'providers': providers}),
+);
+
+/// What a Hermes with the native flow answers to a bare authorize request.
+void _nativeFlow(FakeHttp http) => http.on(
+  'GET',
+  '/auth/native/authorize',
+  (_) => FakeReply.json({
+    'detail': 'code_challenge_method must be S256',
+  }, status: 400),
+);
+
 void main() {
   late FakeHttp http;
   late ServerConnection connection;
@@ -71,20 +86,86 @@ void main() {
       expect((await connection.auth.probe()).access, DashboardAccess.open);
     });
 
-    test('OAuth-only providers mean browser-only sign-in', () async {
+    test('browser providers with the flow are browser', () async {
+      _providers(http, [
+        {
+          'name': 'nous',
+          'display_name': 'Nous Portal',
+          'supports_password': false,
+        },
+      ]);
+      _nativeFlow(http);
+      final probe = await connection.auth.probe();
+      expect(probe.access, DashboardAccess.browser);
+      expect(probe.browserSignIn, isTrue);
+      expect(probe.providers.single.name, 'nous');
+      expect(probe.providers.single.takesPassword, isFalse);
+    });
+
+    test('browser providers on an old Hermes need an update', () async {
+      _providers(http, [
+        {
+          'name': 'nous',
+          'display_name': 'Nous Portal',
+          'supports_password': false,
+        },
+      ]);
+      final probe = await connection.auth.probe();
+      expect(probe.access, DashboardAccess.browserNeedsUpdate);
+      expect(probe.browserSignIn, isFalse);
+    });
+
+    test(
+      'password plus a browser provider is password and lists both',
+      () async {
+        _providers(http, [
+          {
+            'name': 'basic',
+            'display_name': 'Username & Password',
+            'supports_password': true,
+          },
+          {
+            'name': 'nous',
+            'display_name': 'Nous Portal',
+            'supports_password': false,
+          },
+        ]);
+        _nativeFlow(http);
+        final probe = await connection.auth.probe();
+        expect(probe.access, DashboardAccess.password);
+        expect(probe.browserSignIn, isTrue);
+        expect(probe.providers.map((p) => p.name), ['basic', 'nous']);
+        expect(probe.providers.map((p) => p.takesPassword), [true, false]);
+      },
+    );
+
+    test('display names come from the provider list', () async {
+      _providers(http, [
+        {
+          'name': 'nous',
+          'display_name': 'Nous Portal',
+          'supports_password': false,
+        },
+        {'name': 'okta', 'supports_password': false},
+      ]);
+      _nativeFlow(http);
+      final probe = await connection.auth.probe();
+      expect(probe.providers.map((p) => p.displayName), [
+        'Nous Portal',
+        'okta',
+      ]);
+    });
+
+    test('a redirect is still browserOnly with no providers', () async {
       http.on(
         'GET',
         '/api/auth/providers',
-        (_) => FakeReply.json({
-          'providers': [
-            {'name': 'google', 'supports_password': false},
-          ],
-        }),
+        (_) => const FakeReply(302, headers: {'location': '/login'}),
       );
-      expect(
-        (await connection.auth.probe()).access,
-        DashboardAccess.browserOnly,
-      );
+      final probe = await connection.auth.probe();
+      expect(probe.access, DashboardAccess.browserOnly);
+      expect(probe.providers, isEmpty);
+      expect(probe.browserSignIn, isFalse);
     });
 
     test('an HTML page is not a dashboard', () async {
@@ -106,6 +187,22 @@ void main() {
     test('a host answering 404 everywhere is not a dashboard', () async {
       final probe = await connection.auth.probe();
       expect(probe.access, DashboardAccess.notHermes);
+    });
+  });
+
+  group('supportsBrowserSignIn', () {
+    test('a 400 from the authorize route means the flow exists', () async {
+      _nativeFlow(http);
+      expect(await connection.auth.supportsBrowserSignIn(), isTrue);
+    });
+
+    test('a missing route means it does not', () async {
+      expect(await connection.auth.supportsBrowserSignIn(), isFalse);
+    });
+
+    test('a server error or a redirect does not count', () async {
+      http.on('GET', '/auth/native/authorize', (_) => const FakeReply(500));
+      expect(await connection.auth.supportsBrowserSignIn(), isFalse);
     });
   });
 
