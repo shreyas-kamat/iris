@@ -45,7 +45,7 @@ newest last. Models are the minimum; a higher one is fine.
 | O-spec | Brainstorm and design | Opus | done | `5d2344e` |
 | O-plan | Implementation plan with segment table (`2026-12-08-native-oauth.md`) | Opus | done (awaiting the user's review) | see journal |
 | NB1 | Tasks 1–5: probe, secrets and schema, PKCE and loopback, flow, renewal | Opus | done | `b65cc75` |
-| NB2 | Tasks 6–9: probe providers, repository, screens, lapse notifications | Sonnet | doing | |
+| NB2 | Tasks 6–9: probe providers, repository, screens, lapse notifications | Sonnet | done | `2998e25` |
 | NB3 | Task 10: native browser channel (Android, iOS) | Opus | todo | |
 | NB4 | Task 11: device pass (Moto G45, iPhone) | Sonnet | todo | |
 | NB5 | Task 12: final review, PR | Opus | todo | |
@@ -1167,7 +1167,7 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Next: Task 8 (connect screen, link status, switcher).
 
 ### NB2 Task 8 — connect screen, link status, switcher — done — 2026-12-09 — Sonnet 5.5
-- Commits: see the `feat(servers): browser sign-in buttons and a Sign in action when it lapses` commit (sha in the next entry).
+- Commits: d2bb801 feat(servers): browser sign-in buttons and a Sign in action when it lapses
 - Verified: connect and link-status tests failed first (no `debugBrowserSignIn`, no buttons); then `connect_screen_test` 19, `link_status_screen_test` 4, `server_switcher_test` 3 pass. `flutter analyze lib test` -> No issues found; full suite 2,206 pass, 4 skipped. No golden covers these screens, so none changed.
 - Deviations / rulings:
   - New steps `_Step.browser` (address, found chip, optional name, one primary button per browser provider) and `_Step.update` (the old-Hermes copy plus a **Check again** button, which the plan did not list: without it the screen is a dead end once the user has updated Hermes). A browser sign-in keeps `_step` and uses a `_signingIn` flag, so the password fields never appear during it. A password dashboard that also lists browser providers shows the buttons under Sign in, only when the flow exists.
@@ -1178,3 +1178,21 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
   - Test finders use capitals for field labels (`USERNAME`), as the existing connect tests do.
 - Incident: I ran `dart format` over `lib` again and it reformatted 13 unrelated files; restored with `git checkout` before committing (none had local changes). Format by file name only.
 - Next: Task 9 (lapse notifications and the sign-in tap).
+
+### NB2 Task 9 — lapse notifications and the sign-in tap — done — 2026-12-09 — Sonnet 5.5
+- Commits: 2998e25 feat(push): a sign-in-again notification whose tap reopens the browser
+- Verified: the five test files failed to compile first (no `needsSignIn`, `serverId`, `signInNeeded`, `lapsesEnded`, `SignInLapseNotifier`, `signInFromTap`); then they pass together (88). `flutter analyze lib test` -> No issues found; full suite 2,221 pass, 4 skipped.
+- Deviations / rulings:
+  - `signInNotice(server)` with a numeric id is not built. Android keys a notification by tag and id, and the existing poster uses one id (7300) with a tag per notice, so the app and the service replace each other by sharing the tag `sign_in-<server id>` (`signInTag`). The notice itself is `signInPost(server)` in `android_push_task.dart`, not `lib/app`: the service isolate in `lib/data` cannot import `lib/app`. `PushTap.signIn` (`sign_in`) and `serverId` are on `PushTap`; a sign_in tap has `sessionId` empty.
+  - `PushConnection.needsSignIn` lives in `push_stream_client.dart` (where the enum is), not `push_models.dart`. `PushStreamClient.run` sets it on `Renewal.lapsed` and returns; the service rebuilds its client when it gets `reload` while in that state, reading the new tokens from the keystore. `serviceNoticeFor(state, {server})` carries the lapse copy; Settings shows "Sign in again".
+  - New `PushChannel.signIn` (high importance, like approvals; `PushChannel.urgent` replaces three copies of the approval check). `LocalNotificationPoster.createChannels()` is split out of `init()` because the app has already initialised the plugin with its tap callback and a second `initialize` would replace it.
+  - New `ServerRepository.lapsesEnded` (reauthorize success, forget), which `SignInLapseNotifier` uses to withdraw the notice; the plan had no such stream. A cancelled reauthorize does not emit.
+  - "After a successful sign-in the app tells the service to reload": `PushHost` sends `reload` when the link goes live while `pushConnectionProvider` is `needsSignIn`, so it works for every way of signing in (tap, Sign in button, switcher), not just the tap.
+  - `signInFromTap(ref, tap)` (a function, not a provider: a provider would cache its result and ignore a second tap) switches to the server if it is not active, then calls `reauthorize`. It is called from `PushHost._open` for `sign_in` taps.
+  - Test names differ slightly from the plan's where the platform part cannot run in a unit test: `the service posts the sign-in notice with the lapse copy` and `the app and the service share one tag, so they replace` stand in for `the service posts the sign-in notice once per lapse` (the service task itself is not unit-testable).
+- Not done, and why:
+  - **iOS app-side lapse notification** (spec section 4: app in the background on iOS finds the lapse). `SignInLapseNotifier` is platform-neutral and takes any `NotificationPoster`, but it is wired only on Android. Initialising `flutter_local_notifications` on iOS would take over the notification delegate that Iris's native APNs code uses for banners, which cannot be checked without a phone and Swift. Task 10 (NB3, Opus, native) or the iPhone device pass should decide; until then iOS shows the in-app prompt only.
+  - `PushHost` and `IrisServiceTask` wiring (listeners, `_reload`, `_setState`) has no unit test; it is covered on the Moto G45 in NB4.
+- Decisions for later tasks: `BrowserSignIn` runs only once the native channel exists (Task 10); until then a sign-in from the notification ends in "The sign-in page couldn't open."
+- segment NB2 complete — 2026-12-09 — Sonnet 5.5
+  - Tasks 6-9 done (`f35677f`..2998e25). Next segment: **NB3** (Opus), Task 10 (native browser channel: Android Custom Tab, iOS `ASWebAuthenticationSession`; decide the iOS lapse notification above).
