@@ -11,9 +11,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iris/core/failure.dart';
 import 'package:iris/data/net/browser_sign_in.dart';
+import 'package:iris/data/net/server_config.dart';
+import 'package:iris/data/net/server_connection.dart';
+
+import '../support/fake_http.dart';
 
 void main() {
   group('PKCE', () {
@@ -292,4 +297,249 @@ void main() {
       },
     );
   });
+
+  group('flow', () {
+    late FakeHttp http;
+    late ServerConnection connection;
+    late HttpClient client;
+    final base = Uri.parse('https://h.example');
+
+    setUp(() {
+      http = FakeHttp();
+      connection = ServerConnection.create(
+        const ServerConfig(id: 's', baseUrl: 'https://h.example', label: 'H'),
+        adapter: http,
+      );
+      client = HttpClient();
+    });
+
+    tearDown(() {
+      connection.close();
+      client.close(force: true);
+    });
+
+    void tokensOk({void Function()? onRedeem}) =>
+        http.on('POST', '/auth/native/token', (_) {
+          onRedeem?.call();
+          return FakeReply.json({
+            'access_token': 'at1',
+            'refresh_token': 'rt1',
+            'token_type': 'Bearer',
+            'expires_at': 1767225600,
+            'provider': 'nous',
+          });
+        });
+
+    /// What the dashboard does at the end of the provider's login: sends the
+    /// browser to the redirect address with a code and the same state.
+    Future<void> returnFromProvider(
+      Uri authorize, {
+      String code = 'gw1',
+    }) async {
+      final redirect = Uri.parse(authorize.queryParameters['redirect_uri']!);
+      final request = await client.getUrl(
+        redirect.replace(
+          queryParameters: {
+            'code': code,
+            'state': authorize.queryParameters['state'],
+          },
+        ),
+      );
+      await (await request.close()).drain<void>();
+    }
+
+    test('a code redeems and returns the token set', () async {
+      tokensOk();
+      final browser = FakeBrowser((url, self) async {
+        await returnFromProvider(url);
+        return self.untilClosed;
+      });
+      final result = await BrowserSignIn(
+        browser: browser,
+      ).run(auth: connection.auth, base: base, provider: 'nous');
+
+      expect(result.valueOrNull?.accessToken, 'at1');
+      final authorize = browser.opened.single;
+      expect(authorize.path, '/auth/native/authorize');
+      expect(authorize.queryParameters['provider'], 'nous');
+      final sent = http.to('/auth/native/token').single.data as Map;
+      expect(sent['code'], 'gw1');
+      expect(
+        PkcePair.challengeFor(sent['code_verifier'] as String),
+        authorize.queryParameters['code_challenge'],
+      );
+    });
+
+    test('the browser is closed when the code arrives', () async {
+      var closesAtRedeem = -1;
+      late FakeBrowser browser;
+      tokensOk(onRedeem: () => closesAtRedeem = browser.closes);
+      browser = FakeBrowser((url, self) async {
+        await returnFromProvider(url);
+        return self.untilClosed;
+      });
+      await BrowserSignIn(
+        browser: browser,
+      ).run(auth: connection.auth, base: base, provider: 'nous');
+      expect(closesAtRedeem, 1);
+    });
+
+    test('a dismissal after the code still signs in', () async {
+      tokensOk();
+      // iOS reports the sheet as cancelled while the callback is still on
+      // its way: the browser says "dismissed" before the receiver has the
+      // code.
+      final browser = FakeBrowser((url, self) async {
+        unawaited(returnFromProvider(url));
+        return BrowserOutcome.dismissed;
+      });
+      final result = await BrowserSignIn(
+        browser: browser,
+      ).run(auth: connection.auth, base: base, provider: 'nous');
+      expect(result.valueOrNull?.accessToken, 'at1');
+    });
+
+    test('a dismissal with no code is cancelled after the wait', () async {
+      tokensOk();
+      final browser = FakeBrowser(
+        (url, self) async => BrowserOutcome.dismissed,
+      );
+      final watch = Stopwatch()..start();
+      final result = await BrowserSignIn(
+        browser: browser,
+        lateCallbackWait: const Duration(milliseconds: 200),
+      ).run(auth: connection.auth, base: base, provider: 'nous');
+      expect(watch.elapsedMilliseconds, greaterThanOrEqualTo(190));
+      expect(result.failureOrNull?.kind, FailureKind.cancelled);
+      expect(result.failureOrNull?.message, 'Sign-in was cancelled.');
+      expect(http.to('/auth/native/token'), isEmpty);
+    });
+
+    test('the late-callback wait is 2 s by default', () {
+      expect(
+        BrowserSignIn(
+          browser: FakeBrowser((_, s) => s.untilClosed),
+        ).lateCallbackWait,
+        const Duration(seconds: 2),
+      );
+    });
+
+    test(
+      'running out of time fails, closes the browser and the receiver',
+      () async {
+        late LoopbackReceiver receiver;
+        final browser = FakeBrowser((url, self) => self.untilClosed);
+        final result = await BrowserSignIn(
+          browser: browser,
+          timeout: const Duration(milliseconds: 150),
+          bind: ({required state, required returnLink}) async => receiver =
+              await LoopbackReceiver.bind(state: state, returnLink: returnLink),
+        ).run(auth: connection.auth, base: base, provider: 'nous');
+
+        expect(result.failureOrNull?.kind, FailureKind.timeout);
+        expect(
+          result.failureOrNull?.message,
+          'Sign-in took too long. Try again.',
+        );
+        expect(browser.closes, 1);
+        await expectLater(
+          client.getUrl(receiver.redirectUri),
+          throwsA(isA<SocketException>()),
+        );
+      },
+    );
+
+    test('the flow waits ten minutes by default', () {
+      expect(
+        BrowserSignIn(browser: FakeBrowser((_, s) => s.untilClosed)).timeout,
+        const Duration(minutes: 10),
+      );
+    });
+
+    test(
+      'a browser that will not open fails with "The sign-in page couldn\'t open."',
+      () async {
+        final browser = FakeBrowser(
+          (url, self) => throw PlatformException(code: 'no_browser'),
+        );
+        final result = await BrowserSignIn(
+          browser: browser,
+        ).run(auth: connection.auth, base: base, provider: 'nous');
+        expect(
+          result.failureOrNull?.message,
+          "The sign-in page couldn't open.",
+        );
+      },
+    );
+
+    test('a rejected code fails and stores nothing', () async {
+      http.on(
+        'POST',
+        '/auth/native/token',
+        (_) => FakeReply.json({'detail': 'invalid'}, status: 400),
+      );
+      final browser = FakeBrowser((url, self) async {
+        await returnFromProvider(url);
+        return self.untilClosed;
+      });
+      final result = await BrowserSignIn(
+        browser: browser,
+      ).run(auth: connection.auth, base: base, provider: 'nous');
+      expect(
+        result.failureOrNull?.message,
+        "The dashboard didn't accept the sign-in. Try again.",
+      );
+      expect(http.to('/auth/native/token'), hasLength(1));
+    });
+
+    test('a provider refusal ends the flow without redeeming', () async {
+      final browser = FakeBrowser((url, self) async {
+        final redirect = Uri.parse(url.queryParameters['redirect_uri']!);
+        final request = await client.getUrl(
+          redirect.replace(
+            queryParameters: {
+              'error': 'access_denied',
+              'state': url.queryParameters['state'],
+            },
+          ),
+        );
+        await (await request.close()).drain<void>();
+        return self.untilClosed;
+      });
+      final result = await BrowserSignIn(
+        browser: browser,
+      ).run(auth: connection.auth, base: base, provider: 'nous');
+      expect(
+        result.failureOrNull?.message,
+        'The sign-in provider turned the request down.',
+      );
+      expect(browser.closes, 1);
+      expect(http.to('/auth/native/token'), isEmpty);
+    });
+  });
+}
+
+/// A browser driven by the test: [onOpen] plays the user and the provider.
+final class FakeBrowser implements BrowserPresenter {
+  FakeBrowser(this.onOpen);
+
+  final Future<BrowserOutcome> Function(Uri url, FakeBrowser self) onOpen;
+  final List<Uri> opened = [];
+  int closes = 0;
+  final _closed = Completer<BrowserOutcome>();
+
+  /// Completes when Iris closes the browser, as the real sheet does.
+  Future<BrowserOutcome> get untilClosed => _closed.future;
+
+  @override
+  Future<BrowserOutcome> open(Uri url) {
+    opened.add(url);
+    return onOpen(url, this);
+  }
+
+  @override
+  Future<void> close() async {
+    closes++;
+    if (!_closed.isCompleted) _closed.complete(BrowserOutcome.closed);
+  }
 }

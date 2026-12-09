@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iris/core/failure.dart';
+import 'package:iris/data/net/credentials.dart';
 import 'package:iris/data/net/dashboard_auth.dart';
 import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/net/server_connection.dart';
@@ -201,11 +202,97 @@ void main() {
     });
 
     test('an access gate stays an access gate', () async {
-      http.on('POST', '/api/auth/ws-ticket', (_) => FakeReply.cloudflareLogin());
+      http.on(
+        'POST',
+        '/api/auth/ws-ticket',
+        (_) => FakeReply.cloudflareLogin(),
+      );
       expect(
         (await connection.auth.mintTicket()).failureOrNull?.kind,
         FailureKind.accessGate,
       );
+    });
+  });
+
+  group('native tokens', () {
+    Map<String, Object?> tokenBody({String access = 'at2'}) => {
+      'access_token': access,
+      'refresh_token': 'rt2',
+      'token_type': 'Bearer',
+      'expires_at': 1767225600,
+      'provider': 'nous',
+      'user_id': 'u1',
+    };
+
+    test('redeem posts code and verifier', () async {
+      http.on('POST', '/auth/native/token', (_) => FakeReply.json(tokenBody()));
+      final result = await connection.auth.redeem(code: 'gw', verifier: 'v');
+      expect(result.valueOrNull?.accessToken, 'at2');
+      final sent = http.to('/auth/native/token').single.data as Map;
+      expect(sent, {'code': 'gw', 'code_verifier': 'v'});
+    });
+
+    test('redeem 400 is not accepted', () async {
+      http.on(
+        'POST',
+        '/auth/native/token',
+        (_) => FakeReply.json({'detail': 'invalid code'}, status: 400),
+      );
+      final result = await connection.auth.redeem(code: 'gw', verifier: 'v');
+      expect(
+        result.failureOrNull?.message,
+        "The dashboard didn't accept the sign-in. Try again.",
+      );
+    });
+
+    test('redeem without both tokens is malformed', () async {
+      http.on(
+        'POST',
+        '/auth/native/token',
+        (_) => FakeReply.json({'access_token': 'a'}),
+      );
+      final result = await connection.auth.redeem(code: 'gw', verifier: 'v');
+      expect(result.failureOrNull?.kind, FailureKind.malformed);
+    });
+
+    final current = TokenSet(
+      accessToken: 'at1',
+      refreshToken: 'rt1',
+      expiresAt: DateTime.utc(2026),
+      provider: 'nous',
+    );
+
+    test('refresh returns the rotated set', () async {
+      http.on(
+        'POST',
+        '/auth/native/refresh',
+        (_) => FakeReply.json(tokenBody(access: 'at3')),
+      );
+      final result = await connection.auth.refresh(current);
+      expect(result.valueOrNull?.accessToken, 'at3');
+      expect(result.valueOrNull?.refreshToken, 'rt2');
+      final sent = http.to('/auth/native/refresh').single.data as Map;
+      expect(sent, {'refresh_token': 'rt1', 'provider': 'nous'});
+    });
+
+    test('refresh 401 session_expired is unauthorized', () async {
+      http.on(
+        'POST',
+        '/auth/native/refresh',
+        (_) => FakeReply.json({'error': 'session_expired'}, status: 401),
+      );
+      final result = await connection.auth.refresh(current);
+      expect(result.failureOrNull?.kind, FailureKind.unauthorized);
+    });
+
+    test('refresh 503 is a server failure', () async {
+      http.on(
+        'POST',
+        '/auth/native/refresh',
+        (_) => FakeReply.json({'detail': 'try later'}, status: 503),
+      );
+      final result = await connection.auth.refresh(current);
+      expect(result.failureOrNull?.kind, FailureKind.server);
     });
   });
 }

@@ -112,7 +112,7 @@ final class IrisLog {
     // Any JSON field whose name suggests a secret.
     (
       RegExp(
-        r'"(password|passwd|secret|token|ticket|api_?key|access_?key|authorization|client_secret|refresh_token|session_key)"\s*:\s*"[^"]*"',
+        r'"(password|passwd|secret|token|ticket|api_?key|access_?key|authorization|client_secret|access_token|refresh_token|id_token|code_verifier|session_key)"\s*:\s*"[^"]*"',
         caseSensitive: false,
       ),
       r'"$1":"<redacted>"',
@@ -120,7 +120,7 @@ final class IrisLog {
     // The same, as a query parameter.
     (
       RegExp(
-        r"([?&](?:password|token|ticket|api_?key|key|secret)=)[^&\s']*",
+        r"([?&](?:password|token|ticket|api_?key|key|secret|code|code_verifier|state)=)[^&\s']*",
         caseSensitive: false,
       ),
       r'$1<redacted>',

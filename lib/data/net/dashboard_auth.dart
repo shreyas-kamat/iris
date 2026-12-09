@@ -13,9 +13,11 @@ library;
 import 'package:flutter/foundation.dart';
 
 import '../../core/failure.dart';
+import '../../core/json.dart';
 import '../../core/logging.dart';
 import '../../core/result.dart';
 import 'api_client.dart';
+import 'credentials.dart';
 
 /// What a dashboard needs before it will open a live connection.
 enum DashboardAccess {
@@ -123,12 +125,11 @@ final class DashboardAuth {
     }
   }
 
-  Future<String?> _version() async => switch (await _client.get(
-    '/api/status',
-  )) {
-    Ok(:final value) => value['version'].stringOrNull,
-    Err() => null,
-  };
+  Future<String?> _version() async =>
+      switch (await _client.get('/api/status')) {
+        Ok(:final value) => value['version'].stringOrNull,
+        Err() => null,
+      };
 
   /// Exchanges a username and password for a session cookie.
   ///
@@ -158,7 +159,8 @@ final class DashboardAuth {
           IrisFailure(
             FailureKind.unauthorized,
             message:
-                failure.message ?? 'That username or password was not accepted.',
+                failure.message ??
+                'That username or password was not accepted.',
             statusCode: failure.statusCode,
             endpoint: path,
           ),
@@ -200,6 +202,85 @@ final class DashboardAuth {
       case Err(:final failure):
         return Err(failure);
     }
+  }
+
+  /// Trades a browser sign-in's one-time code, with the PKCE verifier that
+  /// only this app holds, for a token set (`POST /auth/native/token`).
+  ///
+  /// The code is single use and lives 120 s, so a refusal is final: the user
+  /// signs in again rather than Iris retrying.
+  Future<Result<TokenSet>> redeem({
+    required String code,
+    required String verifier,
+  }) async {
+    const path = '/auth/native/token';
+    final result = await _client.post(
+      path,
+      body: {'code': code, 'code_verifier': verifier},
+    );
+    switch (result) {
+      case Ok(:final value):
+        return _tokensFrom(value, path);
+      case Err(:final failure)
+          when failure.statusCode == 400 ||
+              failure.kind == FailureKind.unauthorized:
+        return Err(
+          IrisFailure(
+            FailureKind.rejected,
+            message: "The dashboard didn't accept the sign-in. Try again.",
+            statusCode: failure.statusCode,
+            endpoint: path,
+          ),
+        );
+      case Err(:final failure):
+        return Err(failure);
+    }
+  }
+
+  /// Renews [current] (`POST /auth/native/refresh`). The answer carries a new
+  /// refresh token too; [current]'s is spent from then on.
+  ///
+  /// A 401 (`session_expired`) means the sign-in has lapsed and only the
+  /// browser can bring it back: [FailureKind.unauthorized]. A 503 or no network
+  /// keeps its own kind, which is not a lapse.
+  Future<Result<TokenSet>> refresh(TokenSet current) async {
+    const path = '/auth/native/refresh';
+    final result = await _client.post(
+      path,
+      body: {
+        'refresh_token': current.refreshToken,
+        'provider': current.provider,
+      },
+    );
+    switch (result) {
+      case Ok(:final value):
+        return _tokensFrom(value, path);
+      case Err(:final failure) when failure.kind == FailureKind.unauthorized:
+        return Err(
+          IrisFailure(
+            FailureKind.unauthorized,
+            message: 'Sign in again.',
+            statusCode: failure.statusCode,
+            endpoint: path,
+          ),
+        );
+      case Err(:final failure):
+        return Err(failure);
+    }
+  }
+
+  static Result<TokenSet> _tokensFrom(Json body, String path) {
+    final tokens = TokenSet.fromWire(body);
+    if (tokens == null) {
+      return Err(
+        IrisFailure.malformed(
+          message: 'The dashboard answered the sign-in without its tokens.',
+          endpoint: path,
+        ),
+      );
+    }
+    _log.info('tokens issued, expire ${tokens.expiresAt.toIso8601String()}');
+    return Ok(tokens);
   }
 
   /// A plain 3xx: not an access gate, which keeps its own kind.

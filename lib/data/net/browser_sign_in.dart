@@ -19,6 +19,10 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 
 import '../../core/failure.dart';
+import '../../core/logging.dart';
+import '../../core/result.dart';
+import 'credentials.dart';
+import 'dashboard_auth.dart';
 
 /// 32 random bytes as base64url without padding: 43 characters, the shape RFC
 /// 7636 asks for a verifier, and as unguessable for `state`.
@@ -161,7 +165,8 @@ bool _equalInConstantTime(String a, String b) {
 /// first request with the right `state` ends it, code or not, and the server
 /// closes.
 final class LoopbackReceiver {
-  LoopbackReceiver._(this._server, this._state, this._returnLink) {
+  LoopbackReceiver._(this._server, this._state, this._returnLink)
+    : _port = _server.port {
     _subscription = _server.listen(
       _handle,
       onError: (Object _) {},
@@ -180,6 +185,9 @@ final class LoopbackReceiver {
   }
 
   final HttpServer _server;
+
+  /// Kept so [redirectUri] still answers after the server has closed.
+  final int _port;
   final String _state;
   final bool _returnLink;
   final _result = Completer<CallbackResult>();
@@ -190,7 +198,7 @@ final class LoopbackReceiver {
   Uri get redirectUri => Uri(
     scheme: 'http',
     host: InternetAddress.loopbackIPv4.address,
-    port: _server.port,
+    port: _port,
     path: _callbackPath,
   );
 
@@ -270,5 +278,188 @@ final class LoopbackReceiver {
   Future<void> _shutDown() async {
     await _subscription.cancel();
     await _server.close(force: true);
+  }
+}
+
+/// How the browser went away.
+enum BrowserOutcome {
+  /// The user closed it (or the platform reports it so).
+  dismissed,
+
+  /// Iris closed it.
+  closed,
+}
+
+/// Opens and closes the system browser for one sign-in. The only part of the
+/// flow that is native; see `PlatformBrowserPresenter`.
+abstract interface class BrowserPresenter {
+  /// Shows [url] and completes when the browser goes away. Throws (a
+  /// `PlatformException`, typically) if it cannot be shown at all.
+  Future<BrowserOutcome> open(Uri url);
+
+  /// Closes the browser if it is still showing.
+  Future<void> close();
+}
+
+/// Opens a [LoopbackReceiver]; replaceable so a test can hold the receiver.
+typedef LoopbackBinder =
+    Future<LoopbackReceiver> Function({
+      required String state,
+      required bool returnLink,
+    });
+
+/// One browser sign-in, from opening the authorize page to a token set.
+///
+/// Nothing is stored here: the caller proves the tokens (a ticket mint) and
+/// only then keeps them.
+final class BrowserSignIn {
+  BrowserSignIn({
+    required BrowserPresenter browser,
+    Random? random,
+    this.timeout = const Duration(minutes: 10),
+    this.lateCallbackWait = const Duration(seconds: 2),
+    LoopbackBinder? bind,
+  }) : _browser = browser,
+       _random = random ?? Random.secure(),
+       _bind = bind ?? LoopbackReceiver.bind;
+
+  static const _log = IrisLog('auth');
+
+  final BrowserPresenter _browser;
+  final Random _random;
+  final LoopbackBinder _bind;
+
+  /// How long the user has to finish signing in: the dashboard's own pending
+  /// window, after which the code could not be redeemed anyway.
+  final Duration timeout;
+
+  /// How long to keep listening after the browser goes away without a code.
+  /// The redirect and the close race: iOS reports the sheet cancelled as Iris
+  /// closes it, and the callback can land a moment after.
+  final Duration lateCallbackWait;
+
+  static const _couldNotOpen = "The sign-in page couldn't open.";
+
+  /// Signs in to the dashboard at [base] with [provider] and returns the
+  /// tokens, or a failure in words the connect screen can show as they are.
+  Future<Result<TokenSet>> run({
+    required DashboardAuth auth,
+    required Uri base,
+    required String provider,
+  }) async {
+    final pkce = PkcePair.generate(_random);
+    final state = randomUrlSafe(_random);
+    final LoopbackReceiver receiver;
+    try {
+      receiver = await _bind(state: state, returnLink: Platform.isAndroid);
+    } on Object catch (error, stackTrace) {
+      _log.warn('loopback bind failed');
+      return Err(
+        IrisFailure(
+          FailureKind.unknown,
+          message: _couldNotOpen,
+          cause: error,
+          stackTrace: stackTrace,
+        ),
+      );
+    }
+    try {
+      final code = await _code(
+        receiver,
+        authorizeUri(
+          base: base,
+          provider: provider,
+          challenge: pkce.challenge,
+          redirectUri: receiver.redirectUri,
+          state: state,
+        ),
+      );
+      if (code case Err(:final failure)) {
+        _log.info('browser sign-in ended: ${failure.kind.name}');
+        return Err(failure);
+      }
+      return auth.redeem(code: code.valueOrNull!, verifier: pkce.verifier);
+    } finally {
+      await receiver.close();
+    }
+  }
+
+  /// Opens the browser and waits for whichever comes first: the callback, the
+  /// browser going away, or the timeout. Closes the browser unless it is
+  /// already gone.
+  Future<Result<String>> _code(LoopbackReceiver receiver, Uri url) async {
+    final done = Completer<Result<String>>();
+    var browserGone = false;
+    void finish(Result<String> result) {
+      if (!done.isCompleted) done.complete(result);
+    }
+
+    Result<String> fromCallback(CallbackResult callback) => switch (callback) {
+      CallbackCode(:final code) => Ok(code),
+      CallbackFailure(:final failure) => Err(failure),
+    };
+
+    unawaited(
+      receiver.result.then((callback) => finish(fromCallback(callback))),
+    );
+    unawaited(
+      Future.sync(() => _browser.open(url)).then(
+        (_) async {
+          browserGone = true;
+          // Gone without a code yet: it may still be on its way.
+          final late = await Future.any<CallbackResult?>([
+            receiver.result,
+            Future<CallbackResult?>.delayed(lateCallbackWait),
+          ]);
+          finish(
+            late == null
+                ? const Err(
+                    IrisFailure(
+                      FailureKind.cancelled,
+                      message: 'Sign-in was cancelled.',
+                    ),
+                  )
+                : fromCallback(late),
+          );
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          browserGone = true;
+          _log.warn('browser did not open');
+          finish(
+            Err(
+              IrisFailure(
+                FailureKind.unknown,
+                message: _couldNotOpen,
+                cause: error,
+                stackTrace: stackTrace,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    final timer = Timer(
+      timeout,
+      () => finish(
+        const Err(
+          IrisFailure(
+            FailureKind.timeout,
+            message: 'Sign-in took too long. Try again.',
+          ),
+        ),
+      ),
+    );
+    try {
+      return await done.future;
+    } finally {
+      timer.cancel();
+      if (!browserGone) {
+        try {
+          await _browser.close();
+        } on Object {
+          _log.warn('browser did not close');
+        }
+      }
+    }
   }
 }
