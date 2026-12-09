@@ -14,6 +14,7 @@ import 'package:dio/dio.dart';
 
 import '../../core/logging.dart';
 import '../net/server_connection.dart';
+import '../net/sign_in_keeper.dart';
 import 'push_models.dart';
 
 /// What the "connected" notification and Settings say.
@@ -28,7 +29,11 @@ enum PushConnection {
   connected,
 
   /// The last attempt failed; waiting to try again.
-  unreachable;
+  unreachable,
+
+  /// The browser sign-in has ended. The stream is closed and stays so until the person signs in again and the
+  /// service reloads.
+  needsSignIn;
 
   static PushConnection? fromWire(Object? value) =>
       value is String ? values.asNameMap()[value] : null;
@@ -145,8 +150,8 @@ abstract interface class PushStreamTransport {
   /// Opens the stream after [after] (no cursor: from now).
   Future<StreamOpening> open({String? after});
 
-  /// Signs in again with the stored login. False when there is none or it was refused.
-  Future<bool> signIn();
+  /// Renews the sign-in through the connection's keeper.
+  Future<Renewal> renew();
 }
 
 /// The real transport, over one server connection's Dio (its cookie jar and Access headers).
@@ -191,15 +196,7 @@ final class DashboardPushStreamTransport implements PushStreamTransport {
   }
 
   @override
-  Future<bool> signIn() async {
-    final secrets = _connection.secrets;
-    if (!secrets.hasLogin) return false;
-    final result = await _connection.auth.signIn(
-      username: secrets.username!,
-      password: secrets.password!,
-    );
-    return result.isOk;
-  }
+  Future<Renewal> renew() => _connection.keeper.renew();
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -276,12 +273,18 @@ final class PushStreamClient {
           }
         case StreamRefused() when opening.needsSignIn && !signedIn:
           signedIn = true;
-          if (await _transport.signIn()) {
-            _log.info('signed in again');
-            continue;
+          switch (await _transport.renew()) {
+            case Renewal.renewed:
+              _log.info('signed in again');
+              continue;
+            case Renewal.lapsed:
+              // Asking again would only fail again, and the person has to act.
+              _set(PushConnection.needsSignIn);
+              return;
+            case Renewal.unavailable:
+              _set(PushConnection.unreachable);
+              await _wait(backoff(failures++));
           }
-          _set(PushConnection.unreachable);
-          await _wait(backoff(failures++));
         case StreamRefused():
           _log.debug(
             'stream refused',

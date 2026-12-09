@@ -72,4 +72,39 @@ CREATE TABLE servers (
     expect(row.usesAccessToken, isTrue);
     expect(row.serverVersion, '0.9.1');
   });
+
+  test('a v5 database gains browser_provider', () async {
+    final db = IrisDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          raw.execute('''
+CREATE TABLE servers (
+  id TEXT NOT NULL, base_url TEXT NOT NULL, label TEXT NOT NULL,
+  requires_password INTEGER NOT NULL DEFAULT 0,
+  allow_self_signed INTEGER NOT NULL DEFAULT 0,
+  uses_access_token INTEGER NOT NULL DEFAULT 0,
+  connection_mode TEXT NULL, server_version TEXT NULL,
+  capabilities_json TEXT NOT NULL DEFAULT '[]',
+  probed_at INTEGER NULL, last_connected_at INTEGER NULL,
+  position INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (id));''');
+          raw.execute(
+            'INSERT INTO servers (id, base_url, label, requires_password) '
+            "VALUES ('s1', 'https://h.example', 'Home', 1);",
+          );
+          raw.execute('PRAGMA user_version = 5;');
+        },
+      ),
+    );
+    addTearDown(db.close);
+
+    final row = await db.select(db.servers).getSingle();
+    expect(row.label, 'Home');
+    expect(row.requiresPassword, isTrue);
+    expect(row.browserProvider, isNull);
+
+    await (db.update(db.servers)..where((s) => s.id.equals('s1'))).write(
+      const ServersCompanion(browserProvider: Value('nous')),
+    );
+    expect((await db.select(db.servers).getSingle()).browserProvider, 'nous');
+  });
 }

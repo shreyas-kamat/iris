@@ -42,9 +42,13 @@ newest last. Models are the minimum; a higher one is fine.
 | CB6 | Task 13: device pass (Moto G45) | Sonnet | done | `98b0096` |
 | CB7 | Task 14: final review, PR | Opus | done | `21a3ee2` |
 | 9.4 | **Native PKCE OAuth** (`feat/native-oauth`) | | | |
-| O-spec | Brainstorm and design | Opus | todo | |
-| O-plan | Implementation plan with segment table | Opus | todo | |
-| O-build | Per the plan (Opus for the flow) | per plan | todo | |
+| O-spec | Brainstorm and design | Opus | done | `5d2344e` |
+| O-plan | Implementation plan with segment table (`2026-12-08-native-oauth.md`) | Opus | done (awaiting the user's review) | see journal |
+| NB1 | Tasks 1–5: probe, secrets and schema, PKCE and loopback, flow, renewal | Opus | done | `b65cc75` |
+| NB2 | Tasks 6–9: probe providers, repository, screens, lapse notifications | Sonnet | done | `2998e25` |
+| NB3 | Task 10: native browser channel (Android, iOS) | Opus | done (Swift not compiled) | `3953052` |
+| NB4 | Task 11: device pass (Moto G45, iPhone) | Sonnet | deferred by the user (not run; see journal) | |
+| NB5 | Task 12: final review, PR | Opus | done (PR #46) | `d753379` |
 | 9.5 | **Usage alerts and widgets** (`feat/usage-widgets`) | | | |
 | W-spec | Brainstorm and design | Opus | todo | |
 | W-plan | Implementation plan with segment table | Opus | todo | |
@@ -1052,3 +1056,184 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Step 3, with the user's yes: pushed `feat/offline-cache`, opened PR #45 (base `feat/push`, itself PR #43 into `feat/genui`).
 - Open: finding 5 (uncapped saved chats) not ruled on; the five CB7 fixes not yet checked on the phone.
 - Next: 9.4 O-spec (Opus, brainstorming) once #45 is settled.
+
+### CB7 - merged - 2026-12-08
+- CI on #45 failed only Analyze: `flutter analyze` fails on infos, and the three old infos (also on `main`) were treated as acceptable. Fixed in 06e0120; CI then passed (Analyze, Test, Android build, Gitleaks).
+- PR #45 merged into `feat/push` (merge commit 8f631df) with the user's yes. `feat/push` (#43) is still open into `feat/genui`.
+- Rule for later segments: CI's analyze gate is zero issues, not "the 3 pre-existing infos".
+
+### O-spec - doing - 2026-12-08 - Opus
+- Branch `feat/native-oauth` from `55baccb` (`feat/offline-cache` = `feat/push` + the CB7 log; `main` lacks 9.1-9.3).
+- Read the Hermes `v2026.9.24` native flow (`hermes_cli/dashboard_auth/routes.py`, `native_flow.py`,
+  `refresh_singleflight.py`) and Conduit's `NativeOAuth.swift`. The server accepts only `http://127.0.0.1`/`[::1]`
+  redirects, so the app runs a one-shot loopback server; refresh tokens rotate, with a 30 s server replay cache.
+- User's answers: for anyone's dashboard, both Nous-hosted and self-hosted OIDC; a lapsed sign-in posts a "sign in
+  again" notification whose tap opens the browser; approach B (Dart owns PKCE, loopback, tokens and renewal; a thin
+  native channel opens and closes the browser: `ASWebAuthenticationSession` on iOS, Custom Tab on Android).
+- Draft: `docs/superpowers/specs/2026-12-08-native-oauth-design.md`. Open: which browser-provider dashboard the device
+  pass uses; the user's approval of the spec.
+- Next: the user's review, then O-plan (`superpowers:writing-plans`).
+
+### O-spec, O-plan - done - 2026-12-08 - Opus
+- Spec approved by the user: `docs/superpowers/specs/2026-12-08-native-oauth-design.md` (`5d2344e`). Device pass on
+  the user's own server through a debug-only browser switch; Nous Portal / OIDC live check deferred until the user
+  has an account.
+- Plan: `docs/superpowers/plans/2026-12-08-native-oauth.md`, 12 tasks in segments NB1 (Opus) to NB5 (Opus).
+- Deviations: none.
+- Next: the user reviews the plan; then NB1 (Opus), Task 1 (read-only live probe; needs the user's yes).
+
+### NB1 Task 1 — read-only live probe — done — 2026-12-09 — Opus
+- With the user's yes (plan approved in the same message). Access service-token headers only, no sign-in, nothing changed on the server.
+- `GET /api/status` -> 200, `version` "unknown", `release_date` "2026.9.24" (the release the spec was written against), `config_version` 50.
+- `GET /api/auth/providers` -> 200, one provider: `basic` ("Username & Password"), `supports_password: true`. So the device pass needs the debug-only browser switch, as the spec says.
+- `GET /auth/native/authorize` (no parameters) -> 400 `{"detail":"code_challenge_method must be S256"}`: the native flow exists on this server.
+- Deviations: none. Side note, not Iris: `/api/status` reports `gateway_state: degraded` (api_server platform fatal, port 8642 in use since 2026-11-23).
+- Next: Task 2 (token set, browser provider, schema v6).
+
+### NB1 Task 2 — token set, browser provider, schema v6 — done — 2026-12-09 — Opus
+- Commits: a3e4e46 feat(auth): token set in the keystore and browser provider on the server
+- Verified: the three test files failed to compile first (no TokenSet / tokens / browserProvider), then 38 pass (with test/data/db); `flutter analyze lib test` -> No issues found; `flutter test --exclude-tags live` -> 2,126 pass, 4 skipped.
+- Deviations: `TokenSet.fromWire`/`fromJson` are static methods returning `TokenSet?` (a Dart factory cannot return null). fromWire is also null without `expires_at` (a set with no expiry cannot be renewed on time). The keystore JSON nests the set under `tokens` in the same shape as the wire body. `TokenSet` has value equality (the keeper's "stored set differs" check in Task 5 uses it). Extra tests: `expiresWithin compares against the given time`, `tokens alone are not empty`.
+- Decisions for later tasks: `addServer` writes `config.browserProvider` already; Task 7 only has to set it on the config.
+- Next: Task 3 (PKCE, authorize URL, callback parsing, loopback receiver).
+
+### NB1 Task 3 — PKCE, authorize URL, callback parsing, loopback receiver — done — 2026-12-09 — Opus
+- Commits: 02ec6a9 feat(auth): PKCE and a one-shot loopback receiver for browser sign-in
+- Verified: test file failed to compile first; then 2 real failures (RFC example, second callback still answered) fixed as below; 17 pass. `flutter analyze lib test` -> No issues found; full suite 2,143 pass, 4 skipped.
+- Packages: crypto 3.0.7 (was transitive at the same version; now a pinned direct dependency).
+- Deviations / rulings:
+  - Ruling: the plan's RFC 7636 example verifier was mistyped (`...-mJ92Ipv...`); the RFC's is `dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk` (checked with Python hashlib: gives `E9Melhoa...-cM`). Test and plan fixed.
+  - Ruling: a GET /callback with a wrong or repeated `state` gets 400 and does **not** end the flow (Review Focus 3 and the spec's "shuts down on the first valid hit"); Task 3 Step 3's "after the first callback (valid or a failure), close" applies only to callbacks carrying the right `state`. A right-state callback with `error` or a bad `code` ends it as a failure. `parseCallback` still reports a wrong state as the security-check failure, as the plan's unit test says. Cost if wrong: a real redirect with a mangled state waits until the 10-min timeout instead of failing at once.
+  - Ruling: a right-state failure page reads "Sign-in didn't finish. You can return to Iris." (the plan gives copy only for success).
+  - Every answer is `Connection: close` and the server closes with force after the first valid callback (a kept-alive connection could otherwise be served a second time). State is compared in constant time.
+  - Extra tests: a matching state and one code, a repeated state, no return link unless asked, a provider error ends the flow.
+- Next: Task 4 (the browser flow and token exchange).
+
+### NB1 Task 4 — browser flow and token exchange — done — 2026-12-09 — Opus
+- Commits: 6002bb8 feat(auth): browser sign-in flow and native token exchange
+- Verified: the three test files failed first (BrowserSignIn/BrowserOutcome/redeem/refresh missing; the redaction test was also run red against the old patterns by stashing logging.dart); then one real failure (`redirectUri` read after close threw "HttpServer is not bound") fixed by keeping the port; 53 pass. `flutter analyze lib test` -> No issues found; full suite 2,160 pass, 4 skipped.
+- Deviations / rulings:
+  - Ruling: no `fake_async`. The loopback receiver does real socket I/O, which fake_async cannot drive, so `BrowserSignIn` takes `timeout` (default 10 min) and a new `lateCallbackWait` (default 2 s) and the tests use short real durations plus two tests pinning the defaults. Cost if wrong: none at run time; tests take ~0.5 s more.
+  - Ruling: the spec says redaction covers the new fields; `IrisLog.redact` now also hides JSON `access_token`, `id_token`, `code_verifier` and query `code`, `code_verifier`, `state` (Bearer was already covered). Test `browser sign-in tokens and codes are removed`. Cost if wrong: an unrelated `?code=` or `?state=` value is hidden in a log.
+  - `redeem` maps 400 and 401/403 to the "didn't accept" failure; a body without both tokens and `expires_at` is `malformed`. `refresh` maps 401/403 to `unauthorized` ("Sign in again."), everything else passes through (503 stays `server`). Both log only the new expiry.
+  - The flow closes the browser on any end except when the browser is already gone (dismissed, or never opened); a bind failure reads as "The sign-in page couldn't open."
+  - Extra tests: redeem 400, redeem without tokens, provider refusal ends without redeeming, the two default durations.
+- Decisions for later tasks: `PlatformBrowserPresenter` (browser_channel.dart) has no test of its own (the channel has no native side until Task 10; a missing plugin fails as "couldn't open"). `BrowserSignIn` is a `final class`: Task 7's "fake BrowserSignIn" should be a real `BrowserSignIn` over a fake `BrowserPresenter` (as `FakeBrowser` in browser_sign_in_test.dart), or Task 7 rules otherwise.
+- Next: Task 5 (SignInKeeper, Bearer, one place that renews).
+
+### NB1 Task 5 — SignInKeeper, Bearer, one place that renews — done — 2026-12-09 — Opus
+- Commits: b65cc75 feat(auth): one keeper renews every sign-in, with Bearer on every request
+- Verified: `sign_in_keeper_test.dart` failed to compile first (no keeper, no `store` on create); one real failure (the 401 retry mutated the first attempt's recorded options) fixed by retrying a copy; 19 pass. `flutter analyze lib test` -> No issues found; full suite 2,179 pass, 4 skipped. `grep mintTicket()` in lib: only `DashboardAuth` and `ServerConnection.ticket()`.
+- Deviations / rulings:
+  - Ruling: `ticket()` does not renew a second time for a token server. Its ticket request already went through the Bearer interceptor, which renewed and retried once on the 401; `ticket()` only turns a lapse into "Sign in again.". A password server renews in `ticket()` (sign in, mint again) as before. Cost if wrong: none found; the alternative sent two refreshes per refused ticket.
+  - Ruling: `ServerRepository._prove` keeps its own first password sign-in (it is the first sign-in, not a renewal, and gives the connect screen the dashboard's own refusal text); only its ticket goes through `ticket()`.
+  - Ruling: on a renewal, the keystore is re-read and the stored set adopted only when it holds tokens with a different refresh token; a store with no tokens (e.g. during `addServer`, before anything is saved) does not stop a refresh.
+  - `lapses` emits only for a browser sign-in (password refusals return `lapsed` but do not post), matching the spec's lapse notification.
+  - `ServerConnection.create` also takes `clock` (passed to the keeper) for the expiry tests. `ServerConnection.secrets` is now the keeper's live secrets.
+  - The Bearer retry is `dio.fetch` on a copy of the options with `iris.bearer.retried`; `/auth/` paths are skipped.
+  - Extra tests: no bearer without tokens, a refused password is a lapse and 503 is not, neither method is lapsed, a 401 then success returns the answer, four `ticket()` cases.
+- Incident: a `dart format lib test` reformatted ~60 unrelated files; all restored with `git checkout` before the commit (none had local changes).
+- Not done here: the existing `dashboard_session_test.dart` password cases stay green unchanged (they now pass through `ticket()`), so no edit was needed there.
+- Next: NB2.
+
+### segment NB1 complete — 2026-12-09 — Opus
+- Tasks 1-5 done (`7f42d7e`..b65cc75). Next segment: **NB2** (Sonnet), Task 6 (provider-aware probe).
+
+### NB2 — doing — 2026-12-09
+- Running as Sonnet 5.5. Git matches the log (NB1 `b65cc75`; HEAD `dc2b19a` on `feat/native-oauth`; only unrelated untracked drafts and `windows/flutter/*` regenerated files outside this subphase).
+- Next: Task 6 (provider-aware probe).
+
+### NB2 Task 6 — provider-aware probe — done — 2026-12-09 — Sonnet 5.5
+- Commits: f35677f feat(auth): the probe lists sign-in providers and checks for browser sign-in
+- Verified: the test file failed to compile first (no `supportsBrowserSignIn`, `providers`, `browser`); then `flutter test test/data/dashboard_auth_test.dart` -> 28 pass. `flutter analyze lib test` -> No issues found; full suite 2,186 pass, 4 skipped.
+- Deviations / rulings:
+  - The old test `OAuth-only providers mean browser-only sign-in` is replaced by the five plan tests (a browser provider on a Hermes without the flow is now `browserNeedsUpdate`; `browserOnly` is left for a redirect or 401 on the provider list).
+  - `connect_screen.dart` had to change here: its `switch` on `DashboardAccess` stopped being exhaustive. The two new values share the existing "only offers browser sign-in" message until Task 8 gives them their own screens.
+  - `supportsBrowserSignIn` is true only for a 400; in debug builds a password-only dashboard is also checked (for the debug switch), so debug probes make one extra request.
+  - Extra tests: three for `supportsBrowserSignIn` (400, missing route, 500).
+- Decisions for later tasks: `DashboardProbe.providers` lists every provider (password ones too); `displayName` falls back to `name`. A password dashboard with a browser provider is `password` with `browserSignIn` true.
+- Next: Task 7 (repository: add with a browser sign-in, sign in again).
+
+### NB2 Task 7 — repository: add with a browser sign-in, sign in again — done — 2026-12-09 — Sonnet 5.5
+- Commits: 0c4690f feat(servers): add a dashboard and sign in again through the browser
+- Verified: `server_repository_test.dart` failed to compile first (no `addServerWithBrowser`, `reauthorize`, `lapses`); then 30 pass (8 new). `flutter analyze lib test` -> No issues found; full suite 2,194 pass, 4 skipped.
+- Deviations / rulings:
+  - `reauthorize` does not release and reopen the session as the plan says. The live link shares the connection whose keeper just adopted the new tokens, so it calls `reconnectNow()` on the existing session (a no-op if there is none or it is live). Pinned by `reauthorize replaces tokens and reconnects` (the next ticket request carries the new Bearer). Cost if wrong: none found; releasing would also drop the read cache wiring and the capability watcher for nothing.
+  - `addServer` and `addServerWithBrowser` share a private `_add` (validate, prove, save); the only difference is the `prove` step, which returns the secrets to save. The browser variant adopts the tokens into the keeper before the ticket proof, so the proof goes out with Bearer.
+  - `ServerRepository._keep` is the one place a connection is registered (cache, map, lapse relay); `connectionFor` no longer uses `putIfAbsent`. `lapses` emits the `ServerConfig` as it was when the connection was opened (labels renamed since are stale; the notice should look the server up by id if it matters, Task 9).
+  - `FakeBrowser` moved from `browser_sign_in_test.dart` to `test/support/fake_browser.dart` with a `FakeBrowser.returning()` that plays a user who signs in at once. Fixture tokens in the repository tests expire in 2100, so the keeper never renews on its own there.
+  - Extra tests: `tokens the dashboard will not use are not saved`, `a cancelled reauthorize keeps what was stored`.
+- Decisions for later tasks: `browserSignInProvider` (lib/app/providers.dart) is the one `BrowserSignIn`; screens call `addServerWithBrowser(... browser: ref.read(browserSignInProvider))` and tests override the provider with a `BrowserSignIn` over `FakeBrowser`.
+- Next: Task 8 (connect screen, link status, switcher).
+
+### NB2 Task 8 — connect screen, link status, switcher — done — 2026-12-09 — Sonnet 5.5
+- Commits: d2bb801 feat(servers): browser sign-in buttons and a Sign in action when it lapses
+- Verified: connect and link-status tests failed first (no `debugBrowserSignIn`, no buttons); then `connect_screen_test` 19, `link_status_screen_test` 4, `server_switcher_test` 3 pass. `flutter analyze lib test` -> No issues found; full suite 2,206 pass, 4 skipped. No golden covers these screens, so none changed.
+- Deviations / rulings:
+  - New steps `_Step.browser` (address, found chip, optional name, one primary button per browser provider) and `_Step.update` (the old-Hermes copy plus a **Check again** button, which the plan did not list: without it the screen is a dead end once the user has updated Hermes). A browser sign-in keeps `_step` and uses a `_signingIn` flag, so the password fields never appear during it. A password dashboard that also lists browser providers shows the buttons under Sign in, only when the flow exists.
+  - The debug flag is `ConnectScreen.debugBrowserSignIn` (default `kDebugMode`); the button runs the flow with the first password provider and shows only when the Hermes has the native flow.
+  - `SignInAgainButton` (new, `lib/features/servers/sign_in_again.dart`) is shared by link status and the switcher; it calls `reauthorize` with `browserSignInProvider` and writes a failure under itself (the switcher omits that text, a cramped row). `describeLink(link, {server})` words a lapse for a browser server; the other two callers still pass no server and read only the headline.
+  - The switcher test file is new (the plan listed none): Sign in shows only on a lapsed, active, browser server.
+  - `FakeBrowser.returning` now builds its client under `HttpOverrides.runWithHttpOverrides(..., _RealHttp())`: a widget-test binding makes every `HttpClient` answer 400, and the loopback server is real.
+  - Test finders use capitals for field labels (`USERNAME`), as the existing connect tests do.
+- Incident: I ran `dart format` over `lib` again and it reformatted 13 unrelated files; restored with `git checkout` before committing (none had local changes). Format by file name only.
+- Next: Task 9 (lapse notifications and the sign-in tap).
+
+### NB2 Task 9 — lapse notifications and the sign-in tap — done — 2026-12-09 — Sonnet 5.5
+- Commits: 2998e25 feat(push): a sign-in-again notification whose tap reopens the browser
+- Verified: the five test files failed to compile first (no `needsSignIn`, `serverId`, `signInNeeded`, `lapsesEnded`, `SignInLapseNotifier`, `signInFromTap`); then they pass together (88). `flutter analyze lib test` -> No issues found; full suite 2,221 pass, 4 skipped.
+- Deviations / rulings:
+  - `signInNotice(server)` with a numeric id is not built. Android keys a notification by tag and id, and the existing poster uses one id (7300) with a tag per notice, so the app and the service replace each other by sharing the tag `sign_in-<server id>` (`signInTag`). The notice itself is `signInPost(server)` in `android_push_task.dart`, not `lib/app`: the service isolate in `lib/data` cannot import `lib/app`. `PushTap.signIn` (`sign_in`) and `serverId` are on `PushTap`; a sign_in tap has `sessionId` empty.
+  - `PushConnection.needsSignIn` lives in `push_stream_client.dart` (where the enum is), not `push_models.dart`. `PushStreamClient.run` sets it on `Renewal.lapsed` and returns; the service rebuilds its client when it gets `reload` while in that state, reading the new tokens from the keystore. `serviceNoticeFor(state, {server})` carries the lapse copy; Settings shows "Sign in again".
+  - New `PushChannel.signIn` (high importance, like approvals; `PushChannel.urgent` replaces three copies of the approval check). `LocalNotificationPoster.createChannels()` is split out of `init()` because the app has already initialised the plugin with its tap callback and a second `initialize` would replace it.
+  - New `ServerRepository.lapsesEnded` (reauthorize success, forget), which `SignInLapseNotifier` uses to withdraw the notice; the plan had no such stream. A cancelled reauthorize does not emit.
+  - "After a successful sign-in the app tells the service to reload": `PushHost` sends `reload` when the link goes live while `pushConnectionProvider` is `needsSignIn`, so it works for every way of signing in (tap, Sign in button, switcher), not just the tap.
+  - `signInFromTap(ref, tap)` (a function, not a provider: a provider would cache its result and ignore a second tap) switches to the server if it is not active, then calls `reauthorize`. It is called from `PushHost._open` for `sign_in` taps.
+  - Test names differ slightly from the plan's where the platform part cannot run in a unit test: `the service posts the sign-in notice with the lapse copy` and `the app and the service share one tag, so they replace` stand in for `the service posts the sign-in notice once per lapse` (the service task itself is not unit-testable).
+- Not done, and why:
+  - **iOS app-side lapse notification** (spec section 4: app in the background on iOS finds the lapse). `SignInLapseNotifier` is platform-neutral and takes any `NotificationPoster`, but it is wired only on Android. Initialising `flutter_local_notifications` on iOS would take over the notification delegate that Iris's native APNs code uses for banners, which cannot be checked without a phone and Swift. Task 10 (NB3, Opus, native) or the iPhone device pass should decide; until then iOS shows the in-app prompt only.
+  - `PushHost` and `IrisServiceTask` wiring (listeners, `_reload`, `_setState`) has no unit test; it is covered on the Moto G45 in NB4.
+- Decisions for later tasks: `BrowserSignIn` runs only once the native channel exists (Task 10); until then a sign-in from the notification ends in "The sign-in page couldn't open."
+- segment NB2 complete — 2026-12-09 — Sonnet 5.5
+  - Tasks 6-9 done (`f35677f`..2998e25). Next segment: **NB3** (Opus), Task 10 (native browser channel: Android Custom Tab, iOS `ASWebAuthenticationSession`; decide the iOS lapse notification above).
+
+### NB3 — doing — 2026-12-09
+- Running as Opus 5.5. Git matches the log (NB2 `2998e25`, logged in `a3b1495`, HEAD on `feat/native-oauth`); only unrelated untracked drafts and regenerated `windows/flutter/*` outside this subphase.
+- Next: Task 10 Step 1 (channel test).
+
+### NB3 Task 10 — native browser channel — done — 2026-12-09 — Opus 5.5
+- Commits: 3953052 feat(auth): native browser channel (Custom Tab, ASWebAuthenticationSession)
+- Verified: `flutter test test/data/browser_channel_test.dart` -> 2 pass. `flutter build apk --debug` -> Built app-debug.apk (Kotlin compiles). `flutter analyze lib test` -> No issues found; full suite 2,223 pass, 4 skipped.
+- Packages: `androidx.browser:browser:1.9.0` (Android; the version url_launcher_android 6.3.30 already declares, so nothing new resolves).
+- Deviations / rulings:
+  - Ruling: the channel test passed on its first run (Step 2 expected FAIL). The Dart side (`PlatformBrowserPresenter`) was written in Task 4, as the plan allowed ("if Task 4 already covers it, extend it"); the new file pins `closed`, `dismissed`, an unknown answer as dismissed, `browser_failed` passing through as a `PlatformException`, and `close`. Cost if wrong: none; the native halves have no Dart-testable seam.
+  - Ruling: the `iris://signed-in` intent filter is on a new trampoline, `SignedInActivity` (translucent, noHistory, excludeFromRecents), not on `MainActivity`. Started by the browser, a filter on `MainActivity` (singleTop, under the tab, `taskAffinity=""`) can create a second `MainActivity` and a second Flutter engine above the tab. The trampoline finds Iris's task (`ActivityManager.appTasks`), starts `MainActivity` in it with `CLEAR_TOP | SINGLE_TOP` (the same as `close`), moves it to the front and finishes; Iris not running -> starts it with `NEW_TASK`. The link's data never reaches Dart. Cost if wrong: one extra exported activity, which only brings Iris forward.
+  - Android `close` answers the pending `open` with `closed` before starting `MainActivity`; a start refused by the system is swallowed (the page's "Return to Iris" link is the fallback). `onResume` answers `dismissed` only if the activity was paused since the tab opened. `open` rejects a non-http(s) URL with `browser_failed`, as does a missing browser (`ActivityNotFoundException`).
+  - iOS: a `generation` counter keeps a cancelled older session's completion from answering a newer `open`. A completion with no error (a redirect to `iris-browser-sign-in://`, which nothing sends) counts like a cancel. `prefersEphemeralWebBrowserSession = false`; anchor is the key window of the connected scenes. No entitlements or Info.plist keys added.
+  - Ruling (open item from NB2): the **iOS app-side lapse notification stays off** for now; iOS shows the in-app "Sign in again" only. Wiring `SignInLapseNotifier` on iOS initialises `flutter_local_notifications`, whose notification-centre callbacks run alongside `IrisPushPlugin`'s (FlutterAppDelegate forwards to every plugin); whether that disturbs APNs banners and taps can only be checked on an iPhone, and iOS suspends Dart within seconds of backgrounding, so the notice would rarely fire. Cost if wrong: an iPhone user whose sign-in lapses in the background sees the prompt only on opening Iris. NB4 can revisit on the iPhone.
+- Environment: `flutter build apk` failed at Gradle startup with `IOException: Unable to establish loopback connection` (`SocketException: Invalid argument: connect`) in this shell; it built with `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=D:\Projects\Flutter\iris\build`. Not a code problem.
+- Not verified: **Swift does not compile here** (no Mac); unverified until NB4, as in PS5. Android Custom Tab behaviour on a device (tab in Iris's task, `close` bringing Iris forward while the tab is in front, which Android 14+ background-start rules might refuse) is for NB4 on the Moto G45; the "Return to Iris" link covers a refused start.
+- Next: NB4.
+
+### segment NB3 complete — 2026-12-09 — Opus 5.5
+- Task 10 done (`3953052`). Next segment: **NB4** (Sonnet), Task 11 (device pass: Moto G45, iPhone; compile the Swift first).
+
+### NB4 — deferred by the user — 2026-12-09 — Opus 5.5
+- The user deferred the device pass ("defer the device pass for later"). **Task 11 is not run and not passed.** Nothing on a phone has been checked: Custom Tab sign-in and coming back to Iris by itself (or the "Return to Iris" fallback), chat/image/voice/push on a browser entry, cancel and 10-minute timeout, renewal past expiry, lapse notification and its tap, and all of Step 5 (iPhone).
+- iOS parts moved to `ios-deferred.md` (I4 Swift compile of `BrowserSignInPlugin`, I5 iPhone sign-in pass). The Android part (Steps 1-4 on the Moto G45) waits for the user; run it from Task 11 of `2026-12-08-native-oauth.md` and write `2026-12-08-native-oauth-device/RESULTS.md`.
+- A later `/phase9` chat skips this row (the user's deferral) and goes to NB5, unless the user asks for the device pass.
+- Next: NB5 (Opus), Task 12 Step 1.
+
+### NB5 Task 12 Steps 1-2 — final review and checks — done — 2026-12-09 — Opus 5.5
+- Reviewed `55baccb..HEAD` (31 product files, +2,222/-156) against the spec, Global Constraints and Review Focus: `SignInKeeper` (single-flight renew, re-read keystore before refresh, write before use, 401 = lapse, other failures = unavailable), `_BearerInterceptor` (skips `/auth/`, one renew and one retry, relative paths under `baseUrl`), `ServerConnection.ticket()`, `LoopbackReceiver` (IPv4 loopback, GET `/callback` only, constant-time `state`, stray requests 404/400 without ending the flow, pages carry no code or state), `withTokens`/`withLogin` clearing each other, Android `BrowserSignInChannel` and `SignedInActivity`.
+- Greps: no `mintTicket(` outside `dashboard_auth.dart` and `server_connection.dart`; auth log lines print only expiry, provider or failure kind; `TokenSet`, `ServerSecrets`, `PkcePair`, `CallbackCode` `toString` print no secret; the sign-in notification payload is `{kind: sign_in, server_id}`; the database holds `browser_provider` only.
+- Verified: `flutter analyze lib test` -> No issues found. `flutter test --exclude-tags live` -> 2,223 pass, 4 skipped. `flutter build apk --release --split-per-abi --target-platform android-arm64` -> Built app-arm64-v8a-release.apk (44.0 MB) (with the `JAVA_TOOL_OPTIONS` unix-socket tmpdir workaround from NB3).
+- Findings: no defects. Notes for the PR, not fixed: (1) Bearer is sent over cleartext `http` too, unlike Access headers; same exposure as the password cookie on a LAN dashboard. (2) If the keystore write after a refresh fails, the other isolate still holds the spent refresh token; past Hermes' 30 s replay window its next refresh lapses the sign-in (logged as a warning; needs a failing keystore).
+- Not verified: everything in NB4 (deferred by the user); Swift (`ios-deferred.md` I4, I5).
+- PR base: `feat/push` holds 9.3 (`21a3ee2`, #45 merged into it), so the PR goes to `feat/push`. Nothing pushed.
+- Next: NB5 Step 3, push and open the PR on the user's yes; then 9.5 W-spec (Opus).
+
+### NB5 Task 12 Step 3 — PR — done — 2026-12-09 — Opus 5.5
+- With the user's yes: pushed `feat/native-oauth` (at `d753379`) and opened PR #46 into `feat/push`.
+- 9.4 is done apart from the deferred NB4 device pass and the iOS items I4, I5.
+- Next: 9.5 W-spec (Opus, brainstorming).

@@ -2,7 +2,8 @@
 ///
 /// Android carries the payload as a JSON string on a local notification; iOS delivers the APNs `userInfo`, where the
 /// plugin's own fields sit under `iris`. Either way the fields are the notice's: `kind`, `session_id` (the stored id),
-/// `event_id`.
+/// `event_id`. A `sign_in` tap carries a `server_id` instead of a session: it asks Iris to sign in to that server
+/// again.
 library;
 
 import 'dart:convert';
@@ -14,13 +15,17 @@ final class PushTap {
     this.eventId,
     this.action,
     this.command,
+    this.serverId,
   });
 
-  /// `reply`, `approval`, `job` (or `test`, which opens nothing).
+  /// `reply`, `approval`, `job`, `sign_in` (or `test`, which opens nothing).
   final String kind;
 
-  /// The stored id of the chat, or the `cron_<job id>_<date>_<time>` id of a job's run.
+  /// The stored id of the chat, or the `cron_<job id>_<date>_<time>` id of a job's run. Empty for `sign_in`.
   final String sessionId;
+
+  /// The server a `sign_in` tap is about; null for every other kind.
+  final String? serverId;
   final String? eventId;
 
   /// The button pressed on an approval: `once` or `deny`. Null for a plain tap.
@@ -29,6 +34,9 @@ final class PushTap {
   /// What the notification showed for an approval (the command, when the person chose to see it). Used only to pick
   /// the right one when more than one is waiting.
   final String? command;
+
+  /// The kind of the notification that asks for a new sign-in.
+  static const signIn = 'sign_in';
 
   /// The actions a notification offers. Anything else is dropped: session and always stay in the app.
   static const actions = {'once', 'deny'};
@@ -44,11 +52,17 @@ final class PushTap {
     return trimmed.isEmpty ? null : trimmed;
   }
 
-  /// Null when there is nothing to open (no kind or no session).
+  /// Null when there is nothing to open (no kind, or no session, or for a `sign_in` no server).
   static PushTap? fromPayload(Map<String, Object?> payload) {
     final nested = payload['iris'];
     final source = nested is Map ? nested.cast<String, Object?>() : payload;
     final kind = _text(source['kind']);
+    if (kind == signIn) {
+      final server = _text(source['server_id']);
+      return server == null
+          ? null
+          : PushTap(kind: signIn, sessionId: '', serverId: server);
+    }
     final session = _text(source['session_id']);
     if (kind == null || session == null) return null;
     final action = _text(source['action']);
@@ -81,8 +95,10 @@ final class PushTap {
       other.sessionId == sessionId &&
       other.eventId == eventId &&
       other.action == action &&
-      other.command == command;
+      other.command == command &&
+      other.serverId == serverId;
 
   @override
-  int get hashCode => Object.hash(kind, sessionId, eventId, action, command);
+  int get hashCode =>
+      Object.hash(kind, sessionId, eventId, action, command, serverId);
 }

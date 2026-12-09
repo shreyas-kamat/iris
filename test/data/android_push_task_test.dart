@@ -5,6 +5,7 @@ library;
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/push/android_push_task.dart';
 import 'package:iris/data/push/push_models.dart';
 import 'package:iris/data/push/push_stream_client.dart';
@@ -155,6 +156,51 @@ void main() {
   test('a kind Iris does not know is ignored', () async {
     await notifier.handle(_notice(kind: 'weather'));
     expect(poster.shown, isEmpty);
+  });
+
+  group('sign-in notice', () {
+    const server = ServerConfig(
+      id: 'srv-1',
+      baseUrl: 'https://h.example',
+      label: 'Home',
+      browserProvider: 'nous',
+    );
+
+    test('the service posts the sign-in notice with the lapse copy', () async {
+      await notifier.signInNeeded(server);
+
+      final notice = poster.shown.single;
+      expect(notice.title, 'Sign in to Home again');
+      expect(notice.body, "Iris can't reach Home until you sign in.");
+      expect(notice.channel, PushChannel.signIn);
+      expect(jsonDecode(notice.payload), {
+        'kind': 'sign_in',
+        'server_id': 'srv-1',
+      });
+    });
+
+    test('its tap reads back as a sign-in for that server', () async {
+      await notifier.signInNeeded(server);
+      final tap = tapFromResponse(poster.shown.single.payload, null);
+      expect(tap?.kind, 'sign_in');
+      expect(tap?.serverId, 'srv-1');
+    });
+
+    test('the app and the service share one tag, so they replace', () async {
+      await notifier.signInNeeded(server);
+      expect(poster.shown.single.tag, signInTag(server));
+      await notifier.signInCleared(server);
+      expect(poster.cancelled, [signInTag(server)]);
+    });
+
+    test('the permanent notification asks for the same sign-in', () {
+      final notice = serviceNoticeFor(
+        PushConnection.needsSignIn,
+        server: 'Home',
+      );
+      expect(notice.title, 'Sign in to Home again');
+      expect(notice.text, "Iris can't reach Home until you sign in.");
+    });
   });
 
   test('the connection notification says only what is true', () {

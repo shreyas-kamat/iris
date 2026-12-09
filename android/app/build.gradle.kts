@@ -79,4 +79,6 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Custom Tabs for browser sign-in. The version url_launcher_android already brings in, so nothing new resolves.
+    implementation("androidx.browser:browser:1.9.0")
 }

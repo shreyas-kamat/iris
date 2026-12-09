@@ -252,23 +252,8 @@ final class DashboardSession {
   }
 
   Future<Result<RpcClient>> _connectOnce() async {
-    final auth = _http.auth;
-    var ticket = await auth.mintTicket();
-    if (ticket case Err(
-      :final failure,
-    ) when failure.kind == FailureKind.unauthorized) {
-      final secrets = _http.secrets;
-      if (!secrets.hasLogin) return Err(failure);
-      _log.info('session expired; signing in again');
-      final signedIn = await auth.signIn(
-        username: secrets.username!.trim(),
-        password: secrets.password!,
-      );
-      if (signedIn case Err(failure: final signInFailure)) {
-        return Err(signInFailure);
-      }
-      ticket = await auth.mintTicket();
-    }
+    // The connection renews the sign-in itself (password or refresh token).
+    final ticket = await _http.ticket();
     switch (ticket) {
       case Err(:final failure):
         return Err(failure);

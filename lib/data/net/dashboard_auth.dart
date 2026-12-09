@@ -13,9 +13,11 @@ library;
 import 'package:flutter/foundation.dart';
 
 import '../../core/failure.dart';
+import '../../core/json.dart';
 import '../../core/logging.dart';
 import '../../core/result.dart';
 import 'api_client.dart';
+import 'credentials.dart';
 
 /// What a dashboard needs before it will open a live connection.
 enum DashboardAccess {
@@ -25,7 +27,17 @@ enum DashboardAccess {
   /// Nothing: auth is not configured. Common on a private network.
   open,
 
-  /// Only browser (OAuth) sign-in is offered. Not supported yet.
+  /// Browser sign-in is all there is, and this Hermes has the native flow:
+  /// one button per [DashboardProbe.providers] entry.
+  browser,
+
+  /// Browser sign-in is all there is, but this Hermes predates the native flow
+  /// and can only be signed in to from a web page. It needs updating.
+  browserNeedsUpdate,
+
+  /// The dashboard sits behind something that sends a redirect or a 401 where
+  /// the provider list should be (a login proxy), so Iris cannot tell what it
+  /// offers and cannot sign in. No provider list is known.
   browserOnly,
 
   /// An access proxy (Cloudflare Access) stands in front and wants a service
@@ -39,12 +51,44 @@ enum DashboardAccess {
   unreachable,
 }
 
+/// One way the dashboard offers to sign in, from `/api/auth/providers`.
+@immutable
+final class SignInProvider {
+  const SignInProvider({
+    required this.name,
+    required this.displayName,
+    required this.takesPassword,
+  });
+
+  /// The id the server knows it by (`basic`, `nous`, ...).
+  final String name;
+
+  /// What a button says; [name] when the server gives none.
+  final String displayName;
+
+  /// A username and password, rather than the browser.
+  final bool takesPassword;
+}
+
 /// The outcome of looking at a dashboard's front door.
 @immutable
 final class DashboardProbe {
-  const DashboardProbe({required this.access, this.version, this.failure});
+  const DashboardProbe({
+    required this.access,
+    this.version,
+    this.failure,
+    this.providers = const [],
+    this.browserSignIn = false,
+  });
 
   final DashboardAccess access;
+
+  /// Everything the dashboard lists, password and browser alike.
+  final List<SignInProvider> providers;
+
+  /// Whether this Hermes has the native browser flow. Asked only when a
+  /// browser provider is listed, or in debug builds for the debug switch.
+  final bool browserSignIn;
 
   /// What `/api/status` reported, for confirmation on screen.
   final String? version;
@@ -106,29 +150,49 @@ final class DashboardAuth {
         if (!value['providers'].isList) {
           return const DashboardProbe(access: DashboardAccess.notHermes);
         }
-        final list = value['providers'].list;
+        final list = [
+          for (final p in value['providers'].list)
+            SignInProvider(
+              name: p['name'].string(),
+              displayName: p['display_name'].stringOrNull ?? p['name'].string(),
+              takesPassword: p['supports_password'].boolean(),
+            ),
+        ];
         final version = await _version();
-        if (list.any((p) => p['supports_password'].boolean())) {
-          return DashboardProbe(
-            access: DashboardAccess.password,
-            version: version,
-          );
-        }
+        final hasBrowser = list.any((p) => !p.takesPassword);
+        final hasPassword = list.any((p) => p.takesPassword);
+        final native = hasBrowser || (kDebugMode && hasPassword)
+            ? await supportsBrowserSignIn()
+            : false;
         return DashboardProbe(
-          access: list.isEmpty
+          access: hasPassword
+              ? DashboardAccess.password
+              : !hasBrowser
               ? DashboardAccess.open
-              : DashboardAccess.browserOnly,
+              : native
+              ? DashboardAccess.browser
+              : DashboardAccess.browserNeedsUpdate,
           version: version,
+          providers: list,
+          browserSignIn: native,
         );
     }
   }
 
-  Future<String?> _version() async => switch (await _client.get(
-    '/api/status',
-  )) {
-    Ok(:final value) => value['version'].stringOrNull,
-    Err() => null,
-  };
+  /// Whether this Hermes has the native browser flow: its authorize route
+  /// answers a bare request with 400 (it wants PKCE parameters), where an older
+  /// one has no such route.
+  Future<bool> supportsBrowserSignIn() async =>
+      switch (await _client.get('/auth/native/authorize')) {
+        Err(:final failure) => failure.statusCode == 400,
+        Ok() => false,
+      };
+
+  Future<String?> _version() async =>
+      switch (await _client.get('/api/status')) {
+        Ok(:final value) => value['version'].stringOrNull,
+        Err() => null,
+      };
 
   /// Exchanges a username and password for a session cookie.
   ///
@@ -158,7 +222,8 @@ final class DashboardAuth {
           IrisFailure(
             FailureKind.unauthorized,
             message:
-                failure.message ?? 'That username or password was not accepted.',
+                failure.message ??
+                'That username or password was not accepted.',
             statusCode: failure.statusCode,
             endpoint: path,
           ),
@@ -200,6 +265,85 @@ final class DashboardAuth {
       case Err(:final failure):
         return Err(failure);
     }
+  }
+
+  /// Trades a browser sign-in's one-time code, with the PKCE verifier that
+  /// only this app holds, for a token set (`POST /auth/native/token`).
+  ///
+  /// The code is single use and lives 120 s, so a refusal is final: the user
+  /// signs in again rather than Iris retrying.
+  Future<Result<TokenSet>> redeem({
+    required String code,
+    required String verifier,
+  }) async {
+    const path = '/auth/native/token';
+    final result = await _client.post(
+      path,
+      body: {'code': code, 'code_verifier': verifier},
+    );
+    switch (result) {
+      case Ok(:final value):
+        return _tokensFrom(value, path);
+      case Err(:final failure)
+          when failure.statusCode == 400 ||
+              failure.kind == FailureKind.unauthorized:
+        return Err(
+          IrisFailure(
+            FailureKind.rejected,
+            message: "The dashboard didn't accept the sign-in. Try again.",
+            statusCode: failure.statusCode,
+            endpoint: path,
+          ),
+        );
+      case Err(:final failure):
+        return Err(failure);
+    }
+  }
+
+  /// Renews [current] (`POST /auth/native/refresh`). The answer carries a new
+  /// refresh token too; [current]'s is spent from then on.
+  ///
+  /// A 401 (`session_expired`) means the sign-in has lapsed and only the
+  /// browser can bring it back: [FailureKind.unauthorized]. A 503 or no network
+  /// keeps its own kind, which is not a lapse.
+  Future<Result<TokenSet>> refresh(TokenSet current) async {
+    const path = '/auth/native/refresh';
+    final result = await _client.post(
+      path,
+      body: {
+        'refresh_token': current.refreshToken,
+        'provider': current.provider,
+      },
+    );
+    switch (result) {
+      case Ok(:final value):
+        return _tokensFrom(value, path);
+      case Err(:final failure) when failure.kind == FailureKind.unauthorized:
+        return Err(
+          IrisFailure(
+            FailureKind.unauthorized,
+            message: 'Sign in again.',
+            statusCode: failure.statusCode,
+            endpoint: path,
+          ),
+        );
+      case Err(:final failure):
+        return Err(failure);
+    }
+  }
+
+  static Result<TokenSet> _tokensFrom(Json body, String path) {
+    final tokens = TokenSet.fromWire(body);
+    if (tokens == null) {
+      return Err(
+        IrisFailure.malformed(
+          message: 'The dashboard answered the sign-in without its tokens.',
+          endpoint: path,
+        ),
+      );
+    }
+    _log.info('tokens issued, expire ${tokens.expiresAt.toIso8601String()}');
+    return Ok(tokens);
   }
 
   /// A plain 3xx: not an access gate, which keeps its own kind.

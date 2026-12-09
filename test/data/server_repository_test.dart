@@ -13,6 +13,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iris/core/failure.dart';
 import 'package:iris/data/db/database.dart';
+import 'package:iris/data/net/browser_sign_in.dart';
 import 'package:iris/data/net/capabilities.dart';
 import 'package:iris/data/net/connection_mode.dart';
 import 'package:iris/data/net/credentials.dart';
@@ -21,6 +22,7 @@ import 'package:iris/data/net/server_connection.dart';
 import 'package:iris/data/offline/file_store.dart';
 import 'package:iris/data/repositories/server_repository.dart';
 
+import '../support/fake_browser.dart';
 import '../support/fake_http.dart';
 import '../support/fakes.dart';
 
@@ -85,6 +87,23 @@ void main() {
     expect(added.isOk, isTrue);
     final saved = (await repository.listServers()).single;
     expect(saved.mode, ConnectionMode.tailscale);
+  });
+
+  test('browserProvider survives listServers', () async {
+    await db
+        .into(db.servers)
+        .insert(
+          ServersCompanion.insert(
+            id: 'srv-oidc',
+            baseUrl: 'https://oidc.example.com',
+            label: 'Oidc',
+            browserProvider: const Value('nous'),
+          ),
+        );
+    await seedServer();
+    final servers = await repository.listServers();
+    expect(servers.first.browserProvider, 'nous');
+    expect(servers.last.browserProvider, null);
   });
 
   group('url normalisation', () {
@@ -241,6 +260,231 @@ void main() {
         label: 'Again',
       );
       expect(result.isErr, isTrue);
+    });
+  });
+
+  group('browser sign-in', () {
+    /// A set that outlives the test, so the keeper never renews on its own.
+    final far = DateTime.utc(2100).millisecondsSinceEpoch ~/ 1000;
+
+    TokenSet tokens(String access, {String refresh = 'rt'}) => TokenSet(
+      accessToken: access,
+      refreshToken: refresh,
+      expiresAt: DateTime.utc(2100),
+      provider: 'nous',
+    );
+
+    void dashboardOk({String access = 'at1'}) => http
+      ..on(
+        'POST',
+        '/auth/native/token',
+        (_) => FakeReply.json({
+          'access_token': access,
+          'refresh_token': 'rt1',
+          'token_type': 'Bearer',
+          'expires_at': far,
+          'provider': 'nous',
+        }),
+      )
+      ..on(
+        'POST',
+        '/api/auth/ws-ticket',
+        (_) => FakeReply.json({'ticket': 't1'}),
+      );
+
+    Future<String> seedBrowserServer({String access = 'old'}) async {
+      final id = await seedServer(label: 'Nous');
+      await (db.update(db.servers)..where((s) => s.id.equals(id))).write(
+        const ServersCompanion(browserProvider: Value('nous')),
+      );
+      await credentials.write(
+        id,
+        ServerSecrets(tokens: tokens(access, refresh: 'rt0')),
+      );
+      return id;
+    }
+
+    test('adding with the browser saves tokens and the provider', () async {
+      dashboardOk();
+      final result = await repository.addServerWithBrowser(
+        baseUrl: 'https://h.example',
+        label: 'H',
+        provider: 'nous',
+        access: const ServerSecrets(
+          accessClientId: 'id.access',
+          accessClientSecret: 'shh',
+        ),
+        browser: BrowserSignIn(browser: FakeBrowser.returning()),
+      );
+
+      final config = result.valueOrNull!;
+      expect(config.browserProvider, 'nous');
+      expect(config.requiresPassword, isFalse);
+      expect(config.usesAccessToken, isTrue);
+      expect((await repository.listServers()).single.browserProvider, 'nous');
+      final saved = credentials.entries[config.id]!;
+      expect(saved.tokens?.accessToken, 'at1');
+      expect(saved.accessClientId, 'id.access');
+      expect(saved.hasLogin, isFalse);
+      expect(
+        http.to('/api/auth/ws-ticket').single.headers['Authorization'],
+        'Bearer at1',
+        reason: 'the proof must go out signed in, or it proves nothing',
+      );
+    });
+
+    test('a failed browser sign-in saves nothing', () async {
+      dashboardOk();
+      final result = await repository.addServerWithBrowser(
+        baseUrl: 'https://h.example',
+        label: 'H',
+        provider: 'nous',
+        browser: BrowserSignIn(
+          browser: FakeBrowser((_, _) async => BrowserOutcome.dismissed),
+          lateCallbackWait: Duration.zero,
+        ),
+      );
+
+      expect(result.failureOrNull?.message, 'Sign-in was cancelled.');
+      expect(await repository.listServers(), isEmpty);
+      expect(credentials.entries, isEmpty);
+    });
+
+    test('tokens the dashboard will not use are not saved', () async {
+      dashboardOk();
+      http.on(
+        'POST',
+        '/api/auth/ws-ticket',
+        (_) => FakeReply.json({'detail': 'no'}, status: 401),
+      );
+      final result = await repository.addServerWithBrowser(
+        baseUrl: 'https://h.example',
+        label: 'H',
+        provider: 'nous',
+        browser: BrowserSignIn(browser: FakeBrowser.returning()),
+      );
+
+      expect(result.isErr, isTrue);
+      expect(await repository.listServers(), isEmpty);
+      expect(credentials.entries, isEmpty);
+    });
+
+    test('reauthorize replaces tokens and reconnects', () async {
+      final id = await seedBrowserServer();
+      dashboardOk(access: 'at2');
+      final reconnecting = ServerRepository(
+        database: db,
+        credentials: credentials,
+        connect: (config, {required secrets}) =>
+            ServerConnection.create(config, secrets: secrets, adapter: http),
+        connector: (_, _) async => throw const SocketException('no socket'),
+      );
+      addTearDown(reconnecting.dispose);
+      final config = (await reconnecting.listServers()).single;
+      await reconnecting.sessionFor(config);
+
+      final result = await reconnecting.reauthorize(
+        config,
+        browser: BrowserSignIn(browser: FakeBrowser.returning()),
+      );
+
+      expect(result.isOk, isTrue);
+      expect(credentials.entries[id]?.tokens?.accessToken, 'at2');
+      final connection = (await reconnecting.connectionFor(config)).valueOrNull;
+      expect(connection?.secrets.tokens?.accessToken, 'at2');
+      expect(
+        http.to('/api/auth/ws-ticket').last.headers['Authorization'],
+        'Bearer at2',
+        reason: 'the live link must try again with the new sign-in',
+      );
+    });
+
+    test('reauthorize refuses a password server', () async {
+      await seedServer(requiresPassword: true, password: 'pw');
+      final config = (await repository.listServers()).single;
+      final browser = FakeBrowser.returning();
+      final result = await repository.reauthorize(
+        config,
+        browser: BrowserSignIn(browser: browser),
+      );
+
+      expect(result.failureOrNull?.kind, FailureKind.rejected);
+      expect(browser.opened, isEmpty);
+    });
+
+    test('a cancelled reauthorize keeps what was stored', () async {
+      final id = await seedBrowserServer();
+      final config = (await repository.listServers()).single;
+      final result = await repository.reauthorize(
+        config,
+        browser: BrowserSignIn(
+          browser: FakeBrowser((_, _) async => BrowserOutcome.dismissed),
+          lateCallbackWait: Duration.zero,
+        ),
+      );
+
+      expect(result.isErr, isTrue);
+      expect(credentials.entries[id]?.tokens?.accessToken, 'old');
+    });
+
+    test('reauthorize and forgetting both end the lapse', () async {
+      final id = await seedBrowserServer();
+      dashboardOk(access: 'at2');
+      final config = (await repository.listServers()).single;
+      final ended = <String>[];
+      final sub = repository.lapsesEnded.listen((s) => ended.add(s.id));
+      addTearDown(sub.cancel);
+
+      await repository.reauthorize(
+        config,
+        browser: BrowserSignIn(browser: FakeBrowser.returning()),
+      );
+      await repository.forget(config);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(ended, [id, id]);
+    });
+
+    test('a cancelled reauthorize does not end the lapse', () async {
+      await seedBrowserServer();
+      final config = (await repository.listServers()).single;
+      final ended = <String>[];
+      final sub = repository.lapsesEnded.listen((s) => ended.add(s.id));
+      addTearDown(sub.cancel);
+
+      await repository.reauthorize(
+        config,
+        browser: BrowserSignIn(
+          browser: FakeBrowser((_, _) async => BrowserOutcome.dismissed),
+          lateCallbackWait: Duration.zero,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(ended, isEmpty);
+    });
+
+    test('forget deletes the tokens', () async {
+      final id = await seedBrowserServer();
+      await repository.forget((await repository.listServers()).single);
+
+      expect(credentials.entries, isNot(contains(id)));
+    });
+
+    test('a keeper lapse appears on lapses with its server', () async {
+      final id = await seedBrowserServer();
+      http.on(
+        'POST',
+        '/auth/native/refresh',
+        (_) => FakeReply.json({'error': 'session_expired'}, status: 401),
+      );
+      final config = (await repository.listServers()).single;
+      final connection = (await repository.connectionFor(config)).valueOrNull!;
+      final lapsed = repository.lapses.first;
+
+      await connection.keeper.renew();
+
+      expect((await lapsed).id, id);
     });
   });
 

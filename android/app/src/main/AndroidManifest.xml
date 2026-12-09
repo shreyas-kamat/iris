@@ -49,6 +49,23 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- iris://signed-in, the "Return to Iris" link on the page shown after
+             a browser sign-in. It only brings Iris's own task back to the front
+             (see SignedInActivity); it carries nothing and changes nothing. -->
+        <activity
+            android:name=".SignedInActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="iris" android:host="signed-in"/>
+            </intent-filter>
+        </activity>
         <!-- The shared foreground service (flutter_foreground_task; the name is
              the plugin's and must not change). Not stopWithTask: push outlives
              the app's task; a call-only service is stopped by its own isolate

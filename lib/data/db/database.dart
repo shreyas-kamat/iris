@@ -40,6 +40,10 @@ class Servers extends Table {
   /// stored name). Null for servers added before modes existed.
   TextColumn get connectionMode => text().nullable()();
 
+  /// The provider a browser sign-in uses (`ServerConfig.browserProvider`).
+  /// The tokens themselves are in the keystore.
+  TextColumn get browserProvider => text().nullable()();
+
   /// What `/api/status` last reported, for display. Never used to gate a
   /// feature.
   TextColumn get serverVersion => text().nullable()();
@@ -273,7 +277,7 @@ class IrisDatabase extends _$IrisDatabase {
   IrisDatabase(super.executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -323,6 +327,9 @@ class IrisDatabase extends _$IrisDatabase {
         await rebuild(outbox, [outbox.profile]);
         await migrator.createTable(offlineMarkers);
         await migrator.createTable(cachedFiles);
+      }
+      if (from < 6) {
+        await migrator.addColumn(servers, servers.browserProvider);
       }
     },
     beforeOpen: (details) async {

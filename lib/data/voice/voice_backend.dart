@@ -317,7 +317,7 @@ final class DashboardVoice implements VoiceBackend {
 
   @override
   Future<Result<AudioSocket>> openSocket(String route) async {
-    final ticket = await _session.connection.auth.mintTicket();
+    final ticket = await _session.connection.ticket();
     if (ticket case Err(:final failure)) return Err(failure);
 
     final base = _session.connection.config.uri;

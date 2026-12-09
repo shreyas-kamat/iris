@@ -28,6 +28,7 @@ String _connectionLabel(PushConnection state) => switch (state) {
   PushConnection.connected => 'Connected',
   PushConnection.connecting => 'Connecting…',
   PushConnection.unreachable => "Can't reach it",
+  PushConnection.needsSignIn => 'Sign in again',
   PushConnection.off => '—',
 };
 
