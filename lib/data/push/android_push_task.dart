@@ -462,12 +462,15 @@ final class IrisServiceTask extends TaskHandler {
       }
     }
     final server = config.serverConfig;
+    final store = CredentialStore.platform();
     final secrets =
-        (await CredentialStore.platform().read(server.id)).valueOrNull ??
-        ServerSecrets.none;
+        (await store.read(server.id)).valueOrNull ?? ServerSecrets.none;
+    // The store lets this isolate and the app see each other's renewals, so
+    // neither presents a refresh token the other has already spent.
     final connection = _connection = ServerConnection.create(
       server,
       secrets: secrets,
+      store: store,
     );
     final client = _client = PushStreamClient(
       transport: DashboardPushStreamTransport(

@@ -14,6 +14,7 @@ import 'package:dio/dio.dart';
 
 import '../../core/logging.dart';
 import '../net/server_connection.dart';
+import '../net/sign_in_keeper.dart';
 import 'push_models.dart';
 
 /// What the "connected" notification and Settings say.
@@ -145,8 +146,8 @@ abstract interface class PushStreamTransport {
   /// Opens the stream after [after] (no cursor: from now).
   Future<StreamOpening> open({String? after});
 
-  /// Signs in again with the stored login. False when there is none or it was refused.
-  Future<bool> signIn();
+  /// Renews the sign-in through the connection's keeper.
+  Future<Renewal> renew();
 }
 
 /// The real transport, over one server connection's Dio (its cookie jar and Access headers).
@@ -191,15 +192,7 @@ final class DashboardPushStreamTransport implements PushStreamTransport {
   }
 
   @override
-  Future<bool> signIn() async {
-    final secrets = _connection.secrets;
-    if (!secrets.hasLogin) return false;
-    final result = await _connection.auth.signIn(
-      username: secrets.username!,
-      password: secrets.password!,
-    );
-    return result.isOk;
-  }
+  Future<Renewal> renew() => _connection.keeper.renew();
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -276,7 +269,7 @@ final class PushStreamClient {
           }
         case StreamRefused() when opening.needsSignIn && !signedIn:
           signedIn = true;
-          if (await _transport.signIn()) {
+          if (await _transport.renew() == Renewal.renewed) {
             _log.info('signed in again');
             continue;
           }

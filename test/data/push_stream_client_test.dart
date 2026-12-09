@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:iris/data/net/sign_in_keeper.dart';
 import 'package:iris/data/push/push_models.dart';
 import 'package:iris/data/push/push_stream_client.dart';
 
@@ -33,9 +34,9 @@ final class _Transport implements PushStreamTransport {
   }
 
   @override
-  Future<bool> signIn() async {
+  Future<Renewal> renew() async {
     signIns++;
-    return signInWorks;
+    return signInWorks ? Renewal.renewed : Renewal.unavailable;
   }
 }
 

@@ -118,8 +118,11 @@ final class ServerRepository {
        _credentials = credentials,
        _connect =
            connect ??
-           ((config, {required secrets}) =>
-               ServerConnection.create(config, secrets: secrets)),
+           ((config, {required secrets}) => ServerConnection.create(
+             config,
+             secrets: secrets,
+             store: credentials,
+           )),
        _connector = connector;
 
   static const _log = IrisLog('servers');
@@ -303,7 +306,7 @@ final class ServerRepository {
       );
       if (signedIn case Err(:final failure)) return Err(failure);
     }
-    return (await connection.auth.mintTicket()).map((_) {});
+    return (await connection.ticket()).map((_) {});
   }
 
   /// The HTTP side of [config], built once with its stored secrets.
