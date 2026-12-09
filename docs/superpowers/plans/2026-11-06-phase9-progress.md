@@ -48,7 +48,7 @@ newest last. Models are the minimum; a higher one is fine.
 | NB2 | Tasks 6–9: probe providers, repository, screens, lapse notifications | Sonnet | done | `2998e25` |
 | NB3 | Task 10: native browser channel (Android, iOS) | Opus | done (Swift not compiled) | `3953052` |
 | NB4 | Task 11: device pass (Moto G45, iPhone) | Sonnet | deferred by the user (not run; see journal) | |
-| NB5 | Task 12: final review, PR | Opus | doing (Steps 1-2 done; PR waits for the user's yes) | |
+| NB5 | Task 12: final review, PR | Opus | done (PR #46) | `d753379` |
 | 9.5 | **Usage alerts and widgets** (`feat/usage-widgets`) | | | |
 | W-spec | Brainstorm and design | Opus | todo | |
 | W-plan | Implementation plan with segment table | Opus | todo | |
@@ -1232,3 +1232,8 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Not verified: everything in NB4 (deferred by the user); Swift (`ios-deferred.md` I4, I5).
 - PR base: `feat/push` holds 9.3 (`21a3ee2`, #45 merged into it), so the PR goes to `feat/push`. Nothing pushed.
 - Next: NB5 Step 3, push and open the PR on the user's yes; then 9.5 W-spec (Opus).
+
+### NB5 Task 12 Step 3 — PR — done — 2026-12-09 — Opus 5.5
+- With the user's yes: pushed `feat/native-oauth` (at `d753379`) and opened PR #46 into `feat/push`.
+- 9.4 is done apart from the deferred NB4 device pass and the iOS items I4, I5.
+- Next: 9.5 W-spec (Opus, brainstorming).
