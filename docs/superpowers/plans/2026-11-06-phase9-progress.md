@@ -50,7 +50,7 @@ newest last. Models are the minimum; a higher one is fine.
 | NB4 | Task 11: device pass (Moto G45, iPhone) | Sonnet | deferred by the user (not run; see journal) | |
 | NB5 | Task 12: final review, PR | Opus | done (PR #46 merged into `feat/push` as `63776e7`) | `d753379` |
 | 9.5 | **Usage alerts and widgets** (`feat/usage-widgets`) | | | |
-| W-spec | Brainstorm and design | Opus | todo | |
+| W-spec | Brainstorm and design | Opus | doing | |
 | W-plan | Implementation plan with segment table | Opus | todo | |
 | W-build | Per the plan (Opus for widget extensions) | per plan | todo | |
 | 9.6 | **Localisation** (`feat/l10n`) | | | |
@@ -1238,3 +1238,9 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - 9.4 is done apart from the deferred NB4 device pass and the iOS items I4, I5.
 - Next: 9.5 W-spec (Opus, brainstorming).
 - 2026-12-10: CI green (Analyze, Gitleaks, Test, Android release build); the user had PR #46 merged into `feat/push` (`63776e7`, merge commit). Auto-fix was not turned on.
+
+### W-spec — doing — 2026-12-10 — Opus 5.5
+- Running as Opus 5.5. Git matches the log (NB5 `d753379`, logged up to `b79f16f`).
+- Branch `feat/usage-widgets` cut from `b79f16f` (`feat/native-oauth` tip = `feat/push` at `63776e7` + the PR #46 log), not `main`: `main` lacks 9.1-9.4. This also carries the unpushed log commit `b79f16f`.
+- Found: usage is `model.options` over the live WebSocket (Phase 4 usage strip, `lib/app/usage.dart`), so today nothing reads it while the app is closed. Android already has a foreground push service; iOS has APNs from the `hermes-iris` plugin (9.2).
+- Next: brainstorm with the user.
