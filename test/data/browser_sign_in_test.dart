@@ -18,6 +18,7 @@ import 'package:iris/data/net/browser_sign_in.dart';
 import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/net/server_connection.dart';
 
+import '../support/fake_browser.dart';
 import '../support/fake_http.dart';
 
 void main() {
@@ -517,29 +518,4 @@ void main() {
       expect(http.to('/auth/native/token'), isEmpty);
     });
   });
-}
-
-/// A browser driven by the test: [onOpen] plays the user and the provider.
-final class FakeBrowser implements BrowserPresenter {
-  FakeBrowser(this.onOpen);
-
-  final Future<BrowserOutcome> Function(Uri url, FakeBrowser self) onOpen;
-  final List<Uri> opened = [];
-  int closes = 0;
-  final _closed = Completer<BrowserOutcome>();
-
-  /// Completes when Iris closes the browser, as the real sheet does.
-  Future<BrowserOutcome> get untilClosed => _closed.future;
-
-  @override
-  Future<BrowserOutcome> open(Uri url) {
-    opened.add(url);
-    return onOpen(url, this);
-  }
-
-  @override
-  Future<void> close() async {
-    closes++;
-    if (!_closed.isCompleted) _closed.complete(BrowserOutcome.closed);
-  }
 }

@@ -19,6 +19,8 @@ import '../data/chat/chat_models.dart';
 import '../data/db/database.dart';
 import '../data/genui/genui_api.dart';
 import '../data/genui/genui_controller.dart';
+import '../data/net/browser_channel.dart';
+import '../data/net/browser_sign_in.dart';
 import '../data/net/capabilities.dart';
 import '../data/net/credentials.dart';
 import '../data/net/server_config.dart';
@@ -64,6 +66,11 @@ final serverRepositoryProvider = Provider<ServerRepository>((ref) {
   ref.onDispose(repository.dispose);
   return repository;
 });
+
+/// Signs in through the system browser. Tests override it with a fake browser.
+final browserSignInProvider = Provider<BrowserSignIn>(
+  (ref) => BrowserSignIn(browser: const PlatformBrowserPresenter()),
+);
 
 /// Every server the user has added.
 final serversProvider = StreamProvider<List<ServerConfig>>(
