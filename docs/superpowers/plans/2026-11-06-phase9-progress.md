@@ -45,7 +45,7 @@ newest last. Models are the minimum; a higher one is fine.
 | O-spec | Brainstorm and design | Opus | done | `5d2344e` |
 | O-plan | Implementation plan with segment table (`2026-12-08-native-oauth.md`) | Opus | done (awaiting the user's review) | see journal |
 | NB1 | Tasks 1–5: probe, secrets and schema, PKCE and loopback, flow, renewal | Opus | done | `b65cc75` |
-| NB2 | Tasks 6–9: probe providers, repository, screens, lapse notifications | Sonnet | todo | |
+| NB2 | Tasks 6–9: probe providers, repository, screens, lapse notifications | Sonnet | doing | |
 | NB3 | Task 10: native browser channel (Android, iOS) | Opus | todo | |
 | NB4 | Task 11: device pass (Moto G45, iPhone) | Sonnet | todo | |
 | NB5 | Task 12: final review, PR | Opus | todo | |
@@ -1138,3 +1138,18 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 
 ### segment NB1 complete — 2026-12-09 — Opus
 - Tasks 1-5 done (`7f42d7e`..b65cc75). Next segment: **NB2** (Sonnet), Task 6 (provider-aware probe).
+
+### NB2 — doing — 2026-12-09
+- Running as Sonnet 5.5. Git matches the log (NB1 `b65cc75`; HEAD `dc2b19a` on `feat/native-oauth`; only unrelated untracked drafts and `windows/flutter/*` regenerated files outside this subphase).
+- Next: Task 6 (provider-aware probe).
+
+### NB2 Task 6 — provider-aware probe — done — 2026-12-09 — Sonnet 5.5
+- Commits: f35677f feat(auth): the probe lists sign-in providers and checks for browser sign-in
+- Verified: the test file failed to compile first (no `supportsBrowserSignIn`, `providers`, `browser`); then `flutter test test/data/dashboard_auth_test.dart` -> 28 pass. `flutter analyze lib test` -> No issues found; full suite 2,186 pass, 4 skipped.
+- Deviations / rulings:
+  - The old test `OAuth-only providers mean browser-only sign-in` is replaced by the five plan tests (a browser provider on a Hermes without the flow is now `browserNeedsUpdate`; `browserOnly` is left for a redirect or 401 on the provider list).
+  - `connect_screen.dart` had to change here: its `switch` on `DashboardAccess` stopped being exhaustive. The two new values share the existing "only offers browser sign-in" message until Task 8 gives them their own screens.
+  - `supportsBrowserSignIn` is true only for a 400; in debug builds a password-only dashboard is also checked (for the debug switch), so debug probes make one extra request.
+  - Extra tests: three for `supportsBrowserSignIn` (400, missing route, 500).
+- Decisions for later tasks: `DashboardProbe.providers` lists every provider (password ones too); `displayName` falls back to `name`. A password dashboard with a browser provider is `password` with `browserSignIn` true.
+- Next: Task 7 (repository: add with a browser sign-in, sign in again).
