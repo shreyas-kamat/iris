@@ -14,6 +14,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -51,16 +52,32 @@ enum _Step {
 
   /// Signing in, proving a ticket, saving.
   joining,
+
+  /// The dashboard signs in through the browser: one button per provider.
+  browser,
+
+  /// The dashboard signs in through the browser but is too old to do it from
+  /// an app.
+  update,
 }
 
 class ConnectScreen extends ConsumerStatefulWidget {
-  const ConnectScreen({required this.mode, this.onConnected, super.key});
+  const ConnectScreen({
+    required this.mode,
+    this.onConnected,
+    this.debugBrowserSignIn = kDebugMode,
+    super.key,
+  });
 
   /// How the user said they reach the server; it changes the wording only.
   final ConnectionMode mode;
 
   /// Called once a server is saved and reachable.
   final ValueChanged<ServerConfig>? onConnected;
+
+  /// Offers browser sign-in on a password dashboard, so the flow can be tried
+  /// on a server that has no browser provider. Debug builds only.
+  final bool debugBrowserSignIn;
 
   @override
   ConsumerState<ConnectScreen> createState() => _ConnectScreenState();
@@ -78,6 +95,14 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   IrisFailure? _failure;
   String? _version;
   bool _allowSelfSigned = false;
+
+  /// What the last probe found: the ways to sign in, and whether this Hermes
+  /// can do it through the browser.
+  List<SignInProvider> _providers = const [];
+  bool _nativeFlow = false;
+
+  /// A browser sign-in is under way (the form is not, so [_step] stays).
+  bool _signingIn = false;
 
   @override
   void dispose() {
@@ -111,7 +136,8 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     return true;
   }
 
-  bool get _busy => _step == _Step.probing || _step == _Step.joining;
+  bool get _busy =>
+      _step == _Step.probing || _step == _Step.joining || _signingIn;
 
   static String? _text(TextEditingController controller) {
     final value = controller.text.trim();
@@ -123,6 +149,12 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   ServerSecrets get _secrets => ServerSecrets(
     username: _text(_username),
     password: _password.text.isEmpty ? null : _password.text,
+    accessClientId: _text(_clientId),
+    accessClientSecret: _text(_clientSecret),
+  );
+
+  /// Only the Cloudflare token: a browser sign-in has no password to send.
+  ServerSecrets get _accessSecrets => ServerSecrets(
     accessClientId: _text(_clientId),
     accessClientSecret: _text(_clientSecret),
   );
@@ -143,6 +175,8 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
         );
     if (!mounted) return;
 
+    _providers = probe.providers;
+    _nativeFlow = probe.browserSignIn;
     switch (probe.access) {
       case DashboardAccess.accessGate:
         setState(() {
@@ -164,10 +198,17 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       case DashboardAccess.open:
         setState(() => _version = probe.version);
         await _join();
-      // Task 8 gives `browser` and `browserNeedsUpdate` their own screens.
-      case DashboardAccess.browser ||
-          DashboardAccess.browserNeedsUpdate ||
-          DashboardAccess.browserOnly:
+      case DashboardAccess.browser:
+        setState(() {
+          _version = probe.version;
+          _step = _Step.browser;
+        });
+      case DashboardAccess.browserNeedsUpdate:
+        setState(() {
+          _version = probe.version;
+          _step = _Step.update;
+        });
+      case DashboardAccess.browserOnly:
         setState(() {
           _step = _Step.address;
           _failure = const IrisFailure(
@@ -225,6 +266,40 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     }
   }
 
+  /// Signs in through the browser with [provider], then saves the server.
+  Future<void> _browse(String provider) async {
+    setState(() {
+      _signingIn = true;
+      _failure = null;
+    });
+    final result = await ref
+        .read(serverRepositoryProvider)
+        .addServerWithBrowser(
+          baseUrl: _addressText,
+          label: _label.text,
+          provider: provider,
+          browser: ref.read(browserSignInProvider),
+          access: _accessSecrets,
+          allowSelfSigned: _allowSelfSigned,
+          mode: widget.mode,
+        );
+    if (!mounted) return;
+
+    switch (result) {
+      case Ok(:final value):
+        setState(() => _signingIn = false);
+        ref.read(activeServerIdProvider.notifier).select(value.id);
+        widget.onConnected?.call(value);
+      case Err(:final failure):
+        setState(() {
+          _signingIn = false;
+          // The step stays: the buttons are the way to try again.
+          if (failure.kind == FailureKind.accessGate) _step = _Step.accessToken;
+          _failure = failure;
+        });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = context.iris;
@@ -245,12 +320,17 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
               Row(
                 children: [
                   IrisOrb(
-                    state: switch (_step) {
-                      _Step.address => AgentState.idle,
-                      _Step.probing => AgentState.thinking,
-                      _Step.accessToken || _Step.login => AgentState.waiting,
-                      _Step.joining => AgentState.working,
-                    },
+                    state: _signingIn
+                        ? AgentState.working
+                        : switch (_step) {
+                            _Step.address => AgentState.idle,
+                            _Step.probing => AgentState.thinking,
+                            _Step.accessToken ||
+                            _Step.login ||
+                            _Step.browser ||
+                            _Step.update => AgentState.waiting,
+                            _Step.joining => AgentState.working,
+                          },
                     size: 40,
                   ),
                   const Spacer(),
@@ -350,18 +430,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       ),
     ],
     _Step.login || _Step.joining => [
-      _addressField(),
-      const SizedBox(height: IrisSpace.sm),
-      // Confirmation that the address reached a real dashboard before the
-      // password is typed. Without it, a wrong address and a wrong password
-      // produce the same dead end.
-      IrisChip.state(
-        _version == null
-            ? 'Hermes dashboard found'
-            : 'Hermes dashboard found, version $_version',
-        AgentState.done,
-        context.palette,
-      ),
+      ..._found(context),
       const SizedBox(height: IrisSpace.lg),
       IrisField(
         label: 'Username',
@@ -382,26 +451,111 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
         hint: 'Home server',
       ),
     ],
+    _Step.browser => [
+      ..._found(context),
+      const SizedBox(height: IrisSpace.lg),
+      IrisField(
+        label: 'Name (optional)',
+        controller: _label,
+        hint: 'Home server',
+      ),
+    ],
+    _Step.update => [
+      ..._found(context),
+      const SizedBox(height: IrisSpace.lg),
+      Text(
+        'This dashboard signs in through the browser, which needs a newer '
+        'Hermes. Update Hermes and try again.',
+        style: context.type.body,
+      ),
+    ],
   };
 
-  Widget _primaryAction() => IrisButton(
-    label: switch (_step) {
-      _Step.address || _Step.accessToken => 'Continue',
-      _Step.probing => 'Contacting the server',
-      _Step.login => 'Sign in',
-      _Step.joining => 'Connecting',
-    },
-    tone: IrisButtonTone.primary,
-    expand: true,
-    busy: _busy,
-    onPressed: _busy
-        ? null
-        : switch (_step) {
-            _Step.address || _Step.accessToken => _probe,
-            _Step.login => _join,
-            _ => null,
-          },
-  );
+  /// The address, kept editable, and the confirmation that it reached a real
+  /// dashboard before anything is typed. Without it, a wrong address and a
+  /// wrong password produce the same dead end.
+  List<Widget> _found(BuildContext context) => [
+    _addressField(),
+    const SizedBox(height: IrisSpace.sm),
+    IrisChip.state(
+      _version == null
+          ? 'Hermes dashboard found'
+          : 'Hermes dashboard found, version $_version',
+      AgentState.done,
+      context.palette,
+    ),
+  ];
+
+  Widget _primaryAction() {
+    final browserButtons = _browserButtons();
+    return switch (_step) {
+      // Nothing to continue: the provider buttons are the action.
+      _Step.browser => Column(children: browserButtons),
+      _Step.update => IrisButton(
+        label: 'Check again',
+        tone: IrisButtonTone.primary,
+        expand: true,
+        onPressed: _busy ? null : _probe,
+      ),
+      _ => Column(
+        children: [
+          IrisButton(
+            label: switch (_step) {
+              _Step.address || _Step.accessToken => 'Continue',
+              _Step.probing => 'Contacting the server',
+              _Step.login => 'Sign in',
+              _ => 'Connecting',
+            },
+            tone: IrisButtonTone.primary,
+            expand: true,
+            busy: _step == _Step.probing || _step == _Step.joining,
+            onPressed: _busy
+                ? null
+                : switch (_step) {
+                    _Step.address || _Step.accessToken => _probe,
+                    _Step.login => _join,
+                    _ => null,
+                  },
+          ),
+          ...browserButtons,
+        ],
+      ),
+    };
+  }
+
+  /// One button per browser provider, and in debug builds one that runs the
+  /// browser flow against a password provider.
+  List<Widget> _browserButtons() {
+    if (!_nativeFlow || (_step != _Step.browser && _step != _Step.login)) {
+      return const [];
+    }
+    final first = _step == _Step.browser;
+    final password = _providers.where((p) => p.takesPassword).firstOrNull;
+    return [
+      for (final provider in _providers)
+        if (!provider.takesPassword)
+          Padding(
+            padding: const EdgeInsets.only(top: IrisSpace.sm),
+            child: IrisButton(
+              label: 'Sign in with ${provider.displayName}',
+              tone: first ? IrisButtonTone.primary : IrisButtonTone.secondary,
+              expand: true,
+              busy: _signingIn,
+              onPressed: _busy ? null : () => unawaited(_browse(provider.name)),
+            ),
+          ),
+      if (widget.debugBrowserSignIn && password != null)
+        Padding(
+          padding: const EdgeInsets.only(top: IrisSpace.sm),
+          child: IrisButton(
+            label: 'Sign in in the browser (debug)',
+            tone: IrisButtonTone.ghost,
+            expand: true,
+            onPressed: _busy ? null : () => unawaited(_browse(password.name)),
+          ),
+        ),
+    ];
+  }
 }
 
 /// Guidance under the address field.

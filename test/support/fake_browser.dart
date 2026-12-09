@@ -6,6 +6,9 @@ import 'dart:io';
 
 import 'package:iris/data/net/browser_sign_in.dart';
 
+/// The default `dart:io` behaviour, for use inside a test binding's mock.
+final class _RealHttp extends HttpOverrides {}
+
 /// A browser driven by the test: [onOpen] plays the user and the provider.
 final class FakeBrowser implements BrowserPresenter {
   FakeBrowser(this.onOpen);
@@ -16,20 +19,24 @@ final class FakeBrowser implements BrowserPresenter {
   FakeBrowser.returning({String code = 'gw1'})
     : onOpen = ((url, self) async {
         final redirect = Uri.parse(url.queryParameters['redirect_uri']!);
-        final client = HttpClient();
-        try {
-          final request = await client.getUrl(
-            redirect.replace(
-              queryParameters: {
-                'code': code,
-                'state': url.queryParameters['state'],
-              },
-            ),
-          );
-          await (await request.close()).drain<void>();
-        } finally {
-          client.close(force: true);
-        }
+        // The loopback server is real, and a widget test's binding turns every
+        // `HttpClient` into one that answers 400, so ask for an unmocked one.
+        await HttpOverrides.runWithHttpOverrides(() async {
+          final client = HttpClient();
+          try {
+            final request = await client.getUrl(
+              redirect.replace(
+                queryParameters: {
+                  'code': code,
+                  'state': url.queryParameters['state'],
+                },
+              ),
+            );
+            await (await request.close()).drain<void>();
+          } finally {
+            client.close(force: true);
+          }
+        }, _RealHttp());
         return self.untilClosed;
       });
 
