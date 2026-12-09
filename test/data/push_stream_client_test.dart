@@ -25,6 +25,7 @@ final class _Transport implements PushStreamTransport {
   final afters = <String?>[];
   var signIns = 0;
   bool signInWorks = true;
+  bool lapsed = false;
 
   @override
   Future<StreamOpening> open({String? after}) async {
@@ -36,6 +37,7 @@ final class _Transport implements PushStreamTransport {
   @override
   Future<Renewal> renew() async {
     signIns++;
+    if (lapsed) return Renewal.lapsed;
     return signInWorks ? Renewal.renewed : Renewal.unavailable;
   }
 }
@@ -159,6 +161,21 @@ void main() {
         PushConnection.connecting,
         PushConnection.connected,
       ]);
+    });
+
+    test('a lapsed renewal sets needsSignIn and stops retrying', () async {
+      final transport = _Transport([
+        () => const StreamRefused(401),
+        () => const StreamRefused(401),
+      ])..lapsed = true;
+      final rig = _Rig(transport, stopAfterSleeps: 5);
+      // Completes by itself: nothing is left to wait for or retry.
+      await rig.run();
+
+      expect(rig.states.last, PushConnection.needsSignIn);
+      expect(transport.afters, hasLength(1), reason: 'it did not ask again');
+      expect(transport.signIns, 1);
+      expect(rig.sleeps, isEmpty);
     });
 
     test('a login that is refused backs off as unreachable', () async {

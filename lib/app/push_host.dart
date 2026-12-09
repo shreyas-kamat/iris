@@ -15,17 +15,20 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/logging.dart';
+import '../data/net/server_config.dart';
 import '../data/push/android_push_task.dart';
 import '../data/push/foreground_arbiter.dart';
 import '../data/push/foreground_driver.dart';
 import '../data/push/ios_push_channel.dart';
 import '../data/push/push_intents.dart';
 import '../data/push/push_stream_client.dart';
+import '../data/rpc/dashboard_session.dart';
 import '../demo/demo_mode.dart';
 import 'offline_providers.dart';
 import 'providers.dart';
 import 'push_providers.dart';
 import 'push_router.dart';
+import 'sign_in_lapse.dart';
 
 /// What the service should do. [unknown] while the app cannot tell yet (no server chosen, the demo): the service is
 /// left as it is, so a cold start does not stop and restart a connection that was fine.
@@ -88,6 +91,7 @@ class PushHost {
   AppLifecycleListener? _lifecycle;
   bool _resumed = true;
   bool _started = false;
+  SignInLapseNotifier? _lapseNotifier;
 
   /// The arbiter's push notice follows the state the service reports.
   ForegroundArbiter get _arbiter => foregroundArbiter;
@@ -111,7 +115,8 @@ class PushHost {
         (_, next) => unawaited(_apply(next)),
         fireImmediately: true,
       )
-      ..listen<String?>(foregroundChatProvider, (_, _) => _sendForeground());
+      ..listen<String?>(foregroundChatProvider, (_, _) => _sendForeground())
+      ..listen<AsyncValue<LinkState>>(activeLinkProvider, _onLink);
     unawaited(_listenForTaps());
   }
 
@@ -148,6 +153,7 @@ class PushHost {
 
   void dispose() {
     _lifecycle?.dispose();
+    _lapseNotifier?.dispose();
     if (!_started) return;
     FlutterForegroundTask.removeTaskDataCallback(_onData);
   }
@@ -167,7 +173,7 @@ class PushHost {
         final state = _ref.read(pushConnectionProvider);
         await _arbiter.need(
           ServiceOwner.push,
-          serviceNoticeFor(
+          _noticeFor(
             state == PushConnection.off ? PushConnection.connecting : state,
           ),
         );
@@ -197,9 +203,30 @@ class PushHost {
     if (state != null) {
       _ref.read(pushConnectionProvider.notifier).set(state);
       if (state != PushConnection.off) {
-        _arbiter.remember(ServiceOwner.push, serviceNoticeFor(state));
+        _arbiter.remember(ServiceOwner.push, _noticeFor(state));
       }
     }
+  }
+
+  /// The permanent notification's words, naming the server a sign-in prompt is about.
+  ServiceNotice _noticeFor(PushConnection state) => serviceNoticeFor(
+    state,
+    server: _ref.read(activeServerProvider)?.label ?? 'your server',
+  );
+
+  /// The service stops its stream when the sign-in lapses. Once the link is live again the person has signed in, so
+  /// it is told to start over (it reads the new tokens from the keystore).
+  void _onLink(AsyncValue<LinkState>? _, AsyncValue<LinkState> next) {
+    if (next.value?.phase == LinkPhase.live &&
+        _ref.read(pushConnectionProvider) == PushConnection.needsSignIn) {
+      FlutterForegroundTask.sendDataToTask({PushTaskMessages.reload: true});
+    }
+  }
+
+  /// Push is on for [server]: the service holds its stream and posts the sign-in notice itself.
+  bool _serviceCovers(ServerConfig server) {
+    final wanted = _applied;
+    return wanted is PushOn && wanted.config.serverConfig.id == server.id;
   }
 
   /// The chat on screen, only while the app itself is.
@@ -236,6 +263,17 @@ class PushHost {
         onDidReceiveNotificationResponse: (response) =>
             _open(tapFromResponse(response.payload, response.actionId)),
       );
+      // The plugin is initialised here, with the tap callback; the poster only needs its channels.
+      final poster = LocalNotificationPoster(plugin);
+      await poster.createChannels();
+      final repository = _ref.read(serverRepositoryProvider);
+      _lapseNotifier = SignInLapseNotifier(
+        lapses: repository.lapses,
+        ended: repository.lapsesEnded,
+        poster: poster,
+        resumed: () => _resumed,
+        serviceCovers: _serviceCovers,
+      );
       final launch = await plugin.getNotificationAppLaunchDetails();
       final response = launch?.notificationResponse;
       if ((launch?.didNotificationLaunchApp ?? false) && response != null) {
@@ -247,6 +285,11 @@ class PushHost {
   }
 
   void _open(PushTap? tap) {
-    if (tap != null) _ref.read(pushRouterProvider).openWhenReady(tap);
+    if (tap == null) return;
+    if (tap.kind == PushTap.signIn) {
+      unawaited(signInFromTap(_ref, tap));
+      return;
+    }
+    _ref.read(pushRouterProvider).openWhenReady(tap);
   }
 }

@@ -427,6 +427,43 @@ void main() {
       expect(credentials.entries[id]?.tokens?.accessToken, 'old');
     });
 
+    test('reauthorize and forgetting both end the lapse', () async {
+      final id = await seedBrowserServer();
+      dashboardOk(access: 'at2');
+      final config = (await repository.listServers()).single;
+      final ended = <String>[];
+      final sub = repository.lapsesEnded.listen((s) => ended.add(s.id));
+      addTearDown(sub.cancel);
+
+      await repository.reauthorize(
+        config,
+        browser: BrowserSignIn(browser: FakeBrowser.returning()),
+      );
+      await repository.forget(config);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(ended, [id, id]);
+    });
+
+    test('a cancelled reauthorize does not end the lapse', () async {
+      await seedBrowserServer();
+      final config = (await repository.listServers()).single;
+      final ended = <String>[];
+      final sub = repository.lapsesEnded.listen((s) => ended.add(s.id));
+      addTearDown(sub.cancel);
+
+      await repository.reauthorize(
+        config,
+        browser: BrowserSignIn(
+          browser: FakeBrowser((_, _) async => BrowserOutcome.dismissed),
+          lateCallbackWait: Duration.zero,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(ended, isEmpty);
+    });
+
     test('forget deletes the tokens', () async {
       final id = await seedBrowserServer();
       await repository.forget((await repository.listServers()).single);

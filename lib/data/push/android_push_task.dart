@@ -118,8 +118,22 @@ final class PushTaskConfig {
   int get hashCode => encode().hashCode;
 }
 
-/// The permanent notification's words for the stream's state.
-ServiceNotice serviceNoticeFor(PushConnection state) => switch (state) {
+/// What a lapsed sign-in says, in the notification that asks for a new one and in the permanent one while the stream
+/// waits for it.
+({String title, String body}) _signInCopy(String server) => (
+  title: 'Sign in to $server again',
+  body: "Iris can't reach $server until you sign in.",
+);
+
+/// The permanent notification's words for the stream's state. [server] is the server's name, for the sign-in prompt.
+ServiceNotice serviceNoticeFor(
+  PushConnection state, {
+  String server = 'your server',
+}) => switch (state) {
+  PushConnection.needsSignIn => ServiceNotice(
+    title: _signInCopy(server).title,
+    text: _signInCopy(server).body,
+  ),
   PushConnection.connected => const ServiceNotice(
     title: 'Iris is connected',
     text: 'Waiting for replies, approvals and jobs',
@@ -162,6 +176,13 @@ enum PushChannel {
   ),
   job('iris_job', 'Scheduled jobs', 'A scheduled job finished.'),
 
+  /// A sign-in that has ended and needs the person, from the service or from the app.
+  signIn(
+    'iris_sign_in',
+    'Sign-in',
+    'Iris needs you to sign in to a server again.',
+  ),
+
   /// The service's own notification. Created by the service plugin, low importance: it never makes a sound.
   connection(
     'iris_connection',
@@ -174,6 +195,9 @@ enum PushChannel {
   final String id;
   final String label;
   final String description;
+
+  /// Interrupts: something is waiting for the person.
+  bool get urgent => this == approval || this == signIn;
 
   static PushChannel? forKind(String kind) => switch (kind) {
     'reply' || 'test' => reply,
@@ -213,6 +237,23 @@ final class PostedNotice {
   final List<PostedAction> actions;
 }
 
+/// The tag every notification asking for [server]'s sign-in carries. The service and the app post under the same
+/// one, so whichever speaks second replaces the first instead of adding to it.
+String signInTag(ServerConfig server) => 'sign_in-${server.id}';
+
+/// The notification that asks for a new browser sign-in to [server]. Its tap carries `kind: sign_in` and the server's
+/// id ([PushTap.fromPayload]).
+PostedNotice signInPost(ServerConfig server) {
+  final copy = _signInCopy(server.label);
+  return PostedNotice(
+    tag: signInTag(server),
+    channel: PushChannel.signIn,
+    title: copy.title,
+    body: copy.body,
+    payload: jsonEncode({'kind': PushTap.signIn, 'server_id': server.id}),
+  );
+}
+
 abstract interface class NotificationPoster {
   Future<void> show(PostedNotice notice);
   Future<void> cancel(String tag);
@@ -237,6 +278,23 @@ final class PushNotifier {
     final next = _last.then((_) => _handle(notice));
     _last = next.catchError((Object error) {
       _log.warn('a notice failed', data: error.runtimeType);
+    });
+    return next;
+  }
+
+  /// Asks for a new sign-in to [server]. Posted under a tag the app shares ([signInTag]), so it never shows twice.
+  Future<void> signInNeeded(ServerConfig server) =>
+      _post(() => _poster.show(signInPost(server)));
+
+  /// Withdraws that request once the person has signed in again (or the stream was turned off).
+  Future<void> signInCleared(ServerConfig server) =>
+      _post(() => _poster.cancel(signInTag(server)));
+
+  /// In order with the notices, for the same reason [handle] is.
+  Future<void> _post(Future<void> Function() action) {
+    final next = _last.then((_) => action());
+    _last = next.catchError((Object error) {
+      _log.warn('a sign-in notice failed', data: error.runtimeType);
     });
     return next;
   }
@@ -300,6 +358,11 @@ final class LocalNotificationPoster implements NotificationPoster {
         android: AndroidInitializationSettings(icon),
       ),
     );
+    await createChannels();
+  }
+
+  /// For an isolate that has already initialised the plugin itself (the app, which needs its own tap callback).
+  Future<void> createChannels() async {
     final android = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -311,7 +374,7 @@ final class LocalNotificationPoster implements NotificationPoster {
           channel.id,
           channel.label,
           description: channel.description,
-          importance: channel == PushChannel.approval
+          importance: channel.urgent
               ? Importance.high
               : Importance.defaultImportance,
         ),
@@ -330,10 +393,10 @@ final class LocalNotificationPoster implements NotificationPoster {
         notice.channel.id,
         notice.channel.label,
         channelDescription: notice.channel.description,
-        importance: notice.channel == PushChannel.approval
+        importance: notice.channel.urgent
             ? Importance.high
             : Importance.defaultImportance,
-        priority: notice.channel == PushChannel.approval
+        priority: notice.channel.urgent
             ? Priority.high
             : Priority.defaultPriority,
         tag: notice.tag,
@@ -378,6 +441,9 @@ final class IrisServiceTask extends TaskHandler {
   ServerConnection? _connection;
   PushStreamClient? _client;
   PushConnection _state = PushConnection.off;
+
+  /// The server whose sign-in request is on the screen, so it can be withdrawn whatever the config says by then.
+  ServerConfig? _lapsed;
 
   /// Whose notification is up. Push's unless the app says a call holds it; with the app gone there is no call.
   String _holder = 'push';
@@ -436,7 +502,10 @@ final class IrisServiceTask extends TaskHandler {
     final config = PushTaskConfig.decode(
       await FlutterForegroundTask.getData<String>(key: PushTaskKeys.config),
     );
-    if (config == _config && _client != null) {
+    // A reload while waiting for a sign-in is the app saying "try now".
+    if (config == _config &&
+        _client != null &&
+        _state != PushConnection.needsSignIn) {
       // The app asks for a reload on every start and has just put "connecting" on the notification (it does not know
       // better yet); say again what is true.
       if (_holder == 'push' && _state != PushConnection.off) {
@@ -505,13 +574,26 @@ final class IrisServiceTask extends TaskHandler {
   void _setState(PushConnection state) {
     _state = state;
     FlutterForegroundTask.sendDataToMain({PushTaskMessages.state: state.name});
+    if (state == PushConnection.needsSignIn) {
+      final server = _config?.serverConfig;
+      if (server != null) {
+        _lapsed = server;
+        unawaited(_notifier.signInNeeded(server));
+      }
+    } else if (_lapsed case final server?) {
+      _lapsed = null;
+      unawaited(_notifier.signInCleared(server));
+    }
     if (_holder == 'push' && state != PushConnection.off) {
       unawaited(_showState());
     }
   }
 
   Future<void> _showState() async {
-    final notice = serviceNoticeFor(_state);
+    final notice = serviceNoticeFor(
+      _state,
+      server: _config?.serverConfig.label ?? 'your server',
+    );
     await FlutterForegroundTask.updateService(
       notificationTitle: notice.title,
       notificationText: notice.text,

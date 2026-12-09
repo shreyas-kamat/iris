@@ -29,7 +29,11 @@ enum PushConnection {
   connected,
 
   /// The last attempt failed; waiting to try again.
-  unreachable;
+  unreachable,
+
+  /// The browser sign-in has ended. The stream is closed and stays so until the person signs in again and the
+  /// service reloads.
+  needsSignIn;
 
   static PushConnection? fromWire(Object? value) =>
       value is String ? values.asNameMap()[value] : null;
@@ -269,12 +273,18 @@ final class PushStreamClient {
           }
         case StreamRefused() when opening.needsSignIn && !signedIn:
           signedIn = true;
-          if (await _transport.renew() == Renewal.renewed) {
-            _log.info('signed in again');
-            continue;
+          switch (await _transport.renew()) {
+            case Renewal.renewed:
+              _log.info('signed in again');
+              continue;
+            case Renewal.lapsed:
+              // Asking again would only fail again, and the person has to act.
+              _set(PushConnection.needsSignIn);
+              return;
+            case Renewal.unavailable:
+              _set(PushConnection.unreachable);
+              await _wait(backoff(failures++));
           }
-          _set(PushConnection.unreachable);
-          await _wait(backoff(failures++));
         case StreamRefused():
           _log.debug(
             'stream refused',

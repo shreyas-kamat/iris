@@ -5,6 +5,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:iris/data/push/push_intents.dart';
 
 void main() {
+  group('sign_in taps', () {
+    test('a sign_in payload parses with its server id', () {
+      final tap = PushTap.fromPayload({
+        'kind': 'sign_in',
+        'server_id': 'srv-1',
+      });
+      expect(tap, isNotNull);
+      expect(tap!.kind, 'sign_in');
+      expect(tap.serverId, 'srv-1');
+    });
+
+    test('a sign_in payload without a server opens nothing', () {
+      expect(PushTap.fromPayload({'kind': 'sign_in'}), isNull);
+    });
+
+    test('other kinds still need a chat, whatever else they carry', () {
+      expect(
+        PushTap.fromPayload({'kind': 'reply', 'server_id': 'srv-1'}),
+        isNull,
+      );
+      expect(
+        PushTap.fromPayload({'kind': 'reply', 'session_id': 's1'})?.serverId,
+        isNull,
+      );
+    });
+  });
+
   group('PushTap.fromPayload', () {
     test('reads a flat payload (Android)', () {
       final tap = PushTap.fromPayload({

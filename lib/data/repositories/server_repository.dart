@@ -156,10 +156,15 @@ final class ServerRepository {
 
   final _lapses = StreamController<ServerConfig>.broadcast();
   final Map<String, StreamSubscription<Renewal>> _lapseWatchers = {};
+  final _lapsesEnded = StreamController<ServerConfig>.broadcast();
 
   /// Each server whose browser sign-in has just ended, so the app can ask the
   /// user to sign in again.
   Stream<ServerConfig> get lapses => _lapses.stream;
+
+  /// Each server whose lapse is over, because the user signed in again or removed it. What was said about the lapse
+  /// can be taken back.
+  Stream<ServerConfig> get lapsesEnded => _lapsesEnded.stream;
 
   /// Keeps [connection] for [config] and relays its keeper's lapses.
   void _keep(ServerConfig config, ServerConnection connection) {
@@ -405,6 +410,7 @@ final class ServerRepository {
     connection.keeper.adopt(secrets);
     // The link shares this connection, so it needs no rebuilding, only a nudge
     // past the "sign in again" it stopped on.
+    _lapsesEnded.add(config);
     await _sessions[config.id]?.reconnectNow();
     _log.info('signed in again to ${config.label}');
     return const Ok(null);
@@ -550,6 +556,7 @@ final class ServerRepository {
     // Before the rows go: they name the files.
     await _files?.forgetServer(config.id);
     await _db.forgetServer(config.id);
+    _lapsesEnded.add(config);
     _log.info('forgot ${config.label}');
   }
 
@@ -563,6 +570,7 @@ final class ServerRepository {
     }
     _lapseWatchers.clear();
     unawaited(_lapses.close());
+    unawaited(_lapsesEnded.close());
     for (final session in _sessions.values) {
       unawaited(session.dispose());
     }
