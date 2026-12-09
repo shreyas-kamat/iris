@@ -50,9 +50,13 @@ newest last. Models are the minimum; a higher one is fine.
 | NB4 | Task 11: device pass (Moto G45, iPhone) | Sonnet | deferred by the user (not run; see journal) | |
 | NB5 | Task 12: final review, PR | Opus | done (PR #46 merged into `feat/push` as `63776e7`) | `d753379` |
 | 9.5 | **Usage alerts and widgets** (`feat/usage-widgets`) | | | |
-| W-spec | Brainstorm and design | Opus | doing | |
-| W-plan | Implementation plan with segment table | Opus | todo | |
-| W-build | Per the plan (Opus for widget extensions) | per plan | todo | |
+| W-spec | Brainstorm and design | Opus | done | `75a6208` |
+| W-plan | Implementation plan with segment table (`2026-12-10-usage-widgets.md`) | Opus | done (awaiting the user's review) | see journal |
+| WB1 | Tasks 1–3: probe, forecast core, sampler/route/render | Opus | todo | |
+| WB2 | Tasks 4–6: app data, settings and tap, strip, snapshot | Sonnet | todo | |
+| WB3 | Tasks 7–9: Android service refresh, Android widget, iOS widget | Opus | todo | |
+| WB4 | Task 10: live install and device pass (Moto G45) | Sonnet | todo | |
+| WB5 | Task 11: final review, PR | Opus | todo | |
 | 9.6 | **Localisation** (`feat/l10n`) | | | |
 | L-spec | Brainstorm and design | Opus | todo | |
 | L-plan | Implementation plan with segment table | Opus | todo | |
@@ -1252,3 +1256,10 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
   `GET usage` route; `home_widget` for the hand-off; small and medium widgets following the home strip's Main/Secondary.
 - Design written: `docs/superpowers/specs/2026-12-10-usage-widgets-design.md`. Waiting for the user's approval.
 - Next: user approves or corrects the design; then W-plan (`superpowers:writing-plans`) in this chat.
+
+### W-spec, W-plan — done — 2026-12-10 — Opus 5.5
+- User approved the design (`docs/superpowers/specs/2026-12-10-usage-widgets-design.md`, `75a6208`).
+- Plan: `docs/superpowers/plans/2026-12-10-usage-widgets.md`, 11 tasks in segments WB1 (Opus) to WB5 (Opus).
+- Deviations from the spec (rulings in the plan's Global Constraints): Android shows the server's relative-time body like iOS (no clock times in notifications; widget and strip use clock times); the 6 h pace window applies when the reset is more than 24 h away (Hermes reports no window length). The widget snapshot carries display-ready text formatted in Dart, so native code only lays it out and checks staleness and past run-out times.
+- Decisions for later tasks: usage notices have an empty `session_id` (Dart must accept it for `kind: usage`); per-provider mutes live in the device settings as `usage.muted`; App Group `group.com.iflotech.iris` is added to `Runner.entitlements` only on the Mac (ios-deferred I6).
+- Next: the user reviews the plan; then WB1 (Opus), Task 1 (read-only probe of Hermes' usage source; needs the user's yes).
