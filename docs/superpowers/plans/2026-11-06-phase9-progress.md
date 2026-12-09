@@ -1096,3 +1096,15 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Deviations: `TokenSet.fromWire`/`fromJson` are static methods returning `TokenSet?` (a Dart factory cannot return null). fromWire is also null without `expires_at` (a set with no expiry cannot be renewed on time). The keystore JSON nests the set under `tokens` in the same shape as the wire body. `TokenSet` has value equality (the keeper's "stored set differs" check in Task 5 uses it). Extra tests: `expiresWithin compares against the given time`, `tokens alone are not empty`.
 - Decisions for later tasks: `addServer` writes `config.browserProvider` already; Task 7 only has to set it on the config.
 - Next: Task 3 (PKCE, authorize URL, callback parsing, loopback receiver).
+
+### NB1 Task 3 — PKCE, authorize URL, callback parsing, loopback receiver — done — 2026-12-09 — Opus
+- Commits: 02ec6a9 feat(auth): PKCE and a one-shot loopback receiver for browser sign-in
+- Verified: test file failed to compile first; then 2 real failures (RFC example, second callback still answered) fixed as below; 17 pass. `flutter analyze lib test` -> No issues found; full suite 2,143 pass, 4 skipped.
+- Packages: crypto 3.0.7 (was transitive at the same version; now a pinned direct dependency).
+- Deviations / rulings:
+  - Ruling: the plan's RFC 7636 example verifier was mistyped (`...-mJ92Ipv...`); the RFC's is `dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk` (checked with Python hashlib: gives `E9Melhoa...-cM`). Test and plan fixed.
+  - Ruling: a GET /callback with a wrong or repeated `state` gets 400 and does **not** end the flow (Review Focus 3 and the spec's "shuts down on the first valid hit"); Task 3 Step 3's "after the first callback (valid or a failure), close" applies only to callbacks carrying the right `state`. A right-state callback with `error` or a bad `code` ends it as a failure. `parseCallback` still reports a wrong state as the security-check failure, as the plan's unit test says. Cost if wrong: a real redirect with a mangled state waits until the 10-min timeout instead of failing at once.
+  - Ruling: a right-state failure page reads "Sign-in didn't finish. You can return to Iris." (the plan gives copy only for success).
+  - Every answer is `Connection: close` and the server closes with force after the first valid callback (a kept-alive connection could otherwise be served a second time). State is compared in constant time.
+  - Extra tests: a matching state and one code, a repeated state, no return link unless asked, a provider error ends the flow.
+- Next: Task 4 (the browser flow and token exchange).
