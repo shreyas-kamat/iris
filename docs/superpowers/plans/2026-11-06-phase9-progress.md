@@ -47,8 +47,8 @@ newest last. Models are the minimum; a higher one is fine.
 | NB1 | Tasks 1–5: probe, secrets and schema, PKCE and loopback, flow, renewal | Opus | done | `b65cc75` |
 | NB2 | Tasks 6–9: probe providers, repository, screens, lapse notifications | Sonnet | done | `2998e25` |
 | NB3 | Task 10: native browser channel (Android, iOS) | Opus | done (Swift not compiled) | `3953052` |
-| NB4 | Task 11: device pass (Moto G45, iPhone) | Sonnet | todo | |
-| NB5 | Task 12: final review, PR | Opus | todo | |
+| NB4 | Task 11: device pass (Moto G45, iPhone) | Sonnet | deferred by the user (not run; see journal) | |
+| NB5 | Task 12: final review, PR | Opus | doing | |
 | 9.5 | **Usage alerts and widgets** (`feat/usage-widgets`) | | | |
 | W-spec | Brainstorm and design | Opus | todo | |
 | W-plan | Implementation plan with segment table | Opus | todo | |
@@ -1217,3 +1217,9 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 
 ### segment NB3 complete — 2026-12-09 — Opus 5.5
 - Task 10 done (`3953052`). Next segment: **NB4** (Sonnet), Task 11 (device pass: Moto G45, iPhone; compile the Swift first).
+
+### NB4 — deferred by the user — 2026-12-09 — Opus 5.5
+- The user deferred the device pass ("defer the device pass for later"). **Task 11 is not run and not passed.** Nothing on a phone has been checked: Custom Tab sign-in and coming back to Iris by itself (or the "Return to Iris" fallback), chat/image/voice/push on a browser entry, cancel and 10-minute timeout, renewal past expiry, lapse notification and its tap, and all of Step 5 (iPhone).
+- iOS parts moved to `ios-deferred.md` (I4 Swift compile of `BrowserSignInPlugin`, I5 iPhone sign-in pass). The Android part (Steps 1-4 on the Moto G45) waits for the user; run it from Task 11 of `2026-12-08-native-oauth.md` and write `2026-12-08-native-oauth-device/RESULTS.md`.
+- A later `/phase9` chat skips this row (the user's deferral) and goes to NB5, unless the user asks for the device pass.
+- Next: NB5 (Opus), Task 12 Step 1.
