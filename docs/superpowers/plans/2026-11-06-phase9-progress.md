@@ -1153,3 +1153,15 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
   - Extra tests: three for `supportsBrowserSignIn` (400, missing route, 500).
 - Decisions for later tasks: `DashboardProbe.providers` lists every provider (password ones too); `displayName` falls back to `name`. A password dashboard with a browser provider is `password` with `browserSignIn` true.
 - Next: Task 7 (repository: add with a browser sign-in, sign in again).
+
+### NB2 Task 7 — repository: add with a browser sign-in, sign in again — done — 2026-12-09 — Sonnet 5.5
+- Commits: 0c4690f feat(servers): add a dashboard and sign in again through the browser
+- Verified: `server_repository_test.dart` failed to compile first (no `addServerWithBrowser`, `reauthorize`, `lapses`); then 30 pass (8 new). `flutter analyze lib test` -> No issues found; full suite 2,194 pass, 4 skipped.
+- Deviations / rulings:
+  - `reauthorize` does not release and reopen the session as the plan says. The live link shares the connection whose keeper just adopted the new tokens, so it calls `reconnectNow()` on the existing session (a no-op if there is none or it is live). Pinned by `reauthorize replaces tokens and reconnects` (the next ticket request carries the new Bearer). Cost if wrong: none found; releasing would also drop the read cache wiring and the capability watcher for nothing.
+  - `addServer` and `addServerWithBrowser` share a private `_add` (validate, prove, save); the only difference is the `prove` step, which returns the secrets to save. The browser variant adopts the tokens into the keeper before the ticket proof, so the proof goes out with Bearer.
+  - `ServerRepository._keep` is the one place a connection is registered (cache, map, lapse relay); `connectionFor` no longer uses `putIfAbsent`. `lapses` emits the `ServerConfig` as it was when the connection was opened (labels renamed since are stale; the notice should look the server up by id if it matters, Task 9).
+  - `FakeBrowser` moved from `browser_sign_in_test.dart` to `test/support/fake_browser.dart` with a `FakeBrowser.returning()` that plays a user who signs in at once. Fixture tokens in the repository tests expire in 2100, so the keeper never renews on its own there.
+  - Extra tests: `tokens the dashboard will not use are not saved`, `a cancelled reauthorize keeps what was stored`.
+- Decisions for later tasks: `browserSignInProvider` (lib/app/providers.dart) is the one `BrowserSignIn`; screens call `addServerWithBrowser(... browser: ref.read(browserSignInProvider))` and tests override the provider with a `BrowserSignIn` over `FakeBrowser`.
+- Next: Task 8 (connect screen, link status, switcher).
