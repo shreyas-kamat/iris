@@ -1244,3 +1244,11 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Branch `feat/usage-widgets` cut from `b79f16f` (`feat/native-oauth` tip = `feat/push` at `63776e7` + the PR #46 log), not `main`: `main` lacks 9.1-9.4. This also carries the unpushed log commit `b79f16f`.
 - Found: usage is `model.options` over the live WebSocket (Phase 4 usage strip, `lib/app/usage.dart`), so today nothing reads it while the app is closed. Android already has a foreground push service; iOS has APNs from the `hermes-iris` plugin (9.2).
 - Next: brainstorm with the user.
+
+### W-spec — doing — 2026-12-10 — Opus 5.5
+- Why (user): hit a provider limit mid-task without warning; usage was climbing steadily.
+- User's answers: alerts first, widgets second; forecast alert plus a 95% backstop; a plain heads-up (no actions);
+  widget freshness approach A (snapshot the app keeps current, "as of" stamp); server sampler in `hermes-iris` with a
+  `GET usage` route; `home_widget` for the hand-off; small and medium widgets following the home strip's Main/Secondary.
+- Design written: `docs/superpowers/specs/2026-12-10-usage-widgets-design.md`. Waiting for the user's approval.
+- Next: user approves or corrects the design; then W-plan (`superpowers:writing-plans`) in this chat.
