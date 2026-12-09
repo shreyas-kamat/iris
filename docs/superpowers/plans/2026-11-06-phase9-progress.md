@@ -44,7 +44,7 @@ newest last. Models are the minimum; a higher one is fine.
 | 9.4 | **Native PKCE OAuth** (`feat/native-oauth`) | | | |
 | O-spec | Brainstorm and design | Opus | done | `5d2344e` |
 | O-plan | Implementation plan with segment table (`2026-12-08-native-oauth.md`) | Opus | done (awaiting the user's review) | see journal |
-| NB1 | Tasks 1–5: probe, secrets and schema, PKCE and loopback, flow, renewal | Opus | todo | |
+| NB1 | Tasks 1–5: probe, secrets and schema, PKCE and loopback, flow, renewal | Opus | doing | |
 | NB2 | Tasks 6–9: probe providers, repository, screens, lapse notifications | Sonnet | todo | |
 | NB3 | Task 10: native browser channel (Android, iOS) | Opus | todo | |
 | NB4 | Task 11: device pass (Moto G45, iPhone) | Sonnet | todo | |
@@ -1081,3 +1081,11 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Plan: `docs/superpowers/plans/2026-12-08-native-oauth.md`, 12 tasks in segments NB1 (Opus) to NB5 (Opus).
 - Deviations: none.
 - Next: the user reviews the plan; then NB1 (Opus), Task 1 (read-only live probe; needs the user's yes).
+
+### NB1 Task 1 — read-only live probe — done — 2026-12-09 — Opus
+- With the user's yes (plan approved in the same message). Access service-token headers only, no sign-in, nothing changed on the server.
+- `GET /api/status` -> 200, `version` "unknown", `release_date` "2026.9.24" (the release the spec was written against), `config_version` 50.
+- `GET /api/auth/providers` -> 200, one provider: `basic` ("Username & Password"), `supports_password: true`. So the device pass needs the debug-only browser switch, as the spec says.
+- `GET /auth/native/authorize` (no parameters) -> 400 `{"detail":"code_challenge_method must be S256"}`: the native flow exists on this server.
+- Deviations: none. Side note, not Iris: `/api/status` reports `gateway_state: degraded` (api_server platform fatal, port 8642 in use since 2026-11-23).
+- Next: Task 2 (token set, browser provider, schema v6).
