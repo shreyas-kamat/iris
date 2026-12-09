@@ -1165,3 +1165,16 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
   - Extra tests: `tokens the dashboard will not use are not saved`, `a cancelled reauthorize keeps what was stored`.
 - Decisions for later tasks: `browserSignInProvider` (lib/app/providers.dart) is the one `BrowserSignIn`; screens call `addServerWithBrowser(... browser: ref.read(browserSignInProvider))` and tests override the provider with a `BrowserSignIn` over `FakeBrowser`.
 - Next: Task 8 (connect screen, link status, switcher).
+
+### NB2 Task 8 — connect screen, link status, switcher — done — 2026-12-09 — Sonnet 5.5
+- Commits: see the `feat(servers): browser sign-in buttons and a Sign in action when it lapses` commit (sha in the next entry).
+- Verified: connect and link-status tests failed first (no `debugBrowserSignIn`, no buttons); then `connect_screen_test` 19, `link_status_screen_test` 4, `server_switcher_test` 3 pass. `flutter analyze lib test` -> No issues found; full suite 2,206 pass, 4 skipped. No golden covers these screens, so none changed.
+- Deviations / rulings:
+  - New steps `_Step.browser` (address, found chip, optional name, one primary button per browser provider) and `_Step.update` (the old-Hermes copy plus a **Check again** button, which the plan did not list: without it the screen is a dead end once the user has updated Hermes). A browser sign-in keeps `_step` and uses a `_signingIn` flag, so the password fields never appear during it. A password dashboard that also lists browser providers shows the buttons under Sign in, only when the flow exists.
+  - The debug flag is `ConnectScreen.debugBrowserSignIn` (default `kDebugMode`); the button runs the flow with the first password provider and shows only when the Hermes has the native flow.
+  - `SignInAgainButton` (new, `lib/features/servers/sign_in_again.dart`) is shared by link status and the switcher; it calls `reauthorize` with `browserSignInProvider` and writes a failure under itself (the switcher omits that text, a cramped row). `describeLink(link, {server})` words a lapse for a browser server; the other two callers still pass no server and read only the headline.
+  - The switcher test file is new (the plan listed none): Sign in shows only on a lapsed, active, browser server.
+  - `FakeBrowser.returning` now builds its client under `HttpOverrides.runWithHttpOverrides(..., _RealHttp())`: a widget-test binding makes every `HttpClient` answer 400, and the loopback server is real.
+  - Test finders use capitals for field labels (`USERNAME`), as the existing connect tests do.
+- Incident: I ran `dart format` over `lib` again and it reformatted 13 unrelated files; restored with `git checkout` before committing (none had local changes). Format by file name only.
+- Next: Task 9 (lapse notifications and the sign-in tap).
