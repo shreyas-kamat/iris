@@ -176,6 +176,7 @@ final class ServerRepository {
     usesAccessToken: row.usesAccessToken,
     allowSelfSignedCertificate: row.allowSelfSigned,
     mode: ConnectionMode.fromStoredName(row.connectionMode),
+    browserProvider: row.browserProvider,
   );
 
   /// Looks at [baseUrl] without saving anything, so the connect screen asks
@@ -276,6 +277,7 @@ final class ServerRepository {
             usesAccessToken: Value(config.usesAccessToken),
             allowSelfSigned: Value(config.allowSelfSignedCertificate),
             connectionMode: Value(mode?.storedName),
+            browserProvider: Value(config.browserProvider),
             lastConnectedAt: Value(DateTime.now()),
             position: Value(existing.length),
           ),

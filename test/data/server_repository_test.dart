@@ -87,6 +87,23 @@ void main() {
     expect(saved.mode, ConnectionMode.tailscale);
   });
 
+  test('browserProvider survives listServers', () async {
+    await db
+        .into(db.servers)
+        .insert(
+          ServersCompanion.insert(
+            id: 'srv-oidc',
+            baseUrl: 'https://oidc.example.com',
+            label: 'Oidc',
+            browserProvider: const Value('nous'),
+          ),
+        );
+    await seedServer();
+    final servers = await repository.listServers();
+    expect(servers.first.browserProvider, 'nous');
+    expect(servers.last.browserProvider, null);
+  });
+
   group('url normalisation', () {
     test('a bare host gets https, not http', () {
       // Defaulting to http on a guessed address would silently put a password

@@ -93,6 +93,17 @@ class $ServersTable extends Servers with TableInfo<$ServersTable, Server> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _browserProviderMeta = const VerificationMeta(
+    'browserProvider',
+  );
+  @override
+  late final GeneratedColumn<String> browserProvider = GeneratedColumn<String>(
+    'browser_provider',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _serverVersionMeta = const VerificationMeta(
     'serverVersion',
   );
@@ -160,6 +171,7 @@ class $ServersTable extends Servers with TableInfo<$ServersTable, Server> {
     allowSelfSigned,
     usesAccessToken,
     connectionMode,
+    browserProvider,
     serverVersion,
     capabilitiesJson,
     probedAt,
@@ -232,6 +244,15 @@ class $ServersTable extends Servers with TableInfo<$ServersTable, Server> {
         connectionMode.isAcceptableOrUnknown(
           data['connection_mode']!,
           _connectionModeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('browser_provider')) {
+      context.handle(
+        _browserProviderMeta,
+        browserProvider.isAcceptableOrUnknown(
+          data['browser_provider']!,
+          _browserProviderMeta,
         ),
       );
     }
@@ -311,6 +332,10 @@ class $ServersTable extends Servers with TableInfo<$ServersTable, Server> {
         DriftSqlType.string,
         data['${effectivePrefix}connection_mode'],
       ),
+      browserProvider: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}browser_provider'],
+      ),
       serverVersion: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}server_version'],
@@ -355,6 +380,10 @@ class Server extends DataClass implements Insertable<Server> {
   /// stored name). Null for servers added before modes existed.
   final String? connectionMode;
 
+  /// The provider a browser sign-in uses (`ServerConfig.browserProvider`).
+  /// The tokens themselves are in the keystore.
+  final String? browserProvider;
+
   /// What `/api/status` last reported, for display. Never used to gate a
   /// feature.
   final String? serverVersion;
@@ -375,6 +404,7 @@ class Server extends DataClass implements Insertable<Server> {
     required this.allowSelfSigned,
     required this.usesAccessToken,
     this.connectionMode,
+    this.browserProvider,
     this.serverVersion,
     required this.capabilitiesJson,
     this.probedAt,
@@ -392,6 +422,9 @@ class Server extends DataClass implements Insertable<Server> {
     map['uses_access_token'] = Variable<bool>(usesAccessToken);
     if (!nullToAbsent || connectionMode != null) {
       map['connection_mode'] = Variable<String>(connectionMode);
+    }
+    if (!nullToAbsent || browserProvider != null) {
+      map['browser_provider'] = Variable<String>(browserProvider);
     }
     if (!nullToAbsent || serverVersion != null) {
       map['server_version'] = Variable<String>(serverVersion);
@@ -418,6 +451,9 @@ class Server extends DataClass implements Insertable<Server> {
       connectionMode: connectionMode == null && nullToAbsent
           ? const Value.absent()
           : Value(connectionMode),
+      browserProvider: browserProvider == null && nullToAbsent
+          ? const Value.absent()
+          : Value(browserProvider),
       serverVersion: serverVersion == null && nullToAbsent
           ? const Value.absent()
           : Value(serverVersion),
@@ -445,6 +481,7 @@ class Server extends DataClass implements Insertable<Server> {
       allowSelfSigned: serializer.fromJson<bool>(json['allowSelfSigned']),
       usesAccessToken: serializer.fromJson<bool>(json['usesAccessToken']),
       connectionMode: serializer.fromJson<String?>(json['connectionMode']),
+      browserProvider: serializer.fromJson<String?>(json['browserProvider']),
       serverVersion: serializer.fromJson<String?>(json['serverVersion']),
       capabilitiesJson: serializer.fromJson<String>(json['capabilitiesJson']),
       probedAt: serializer.fromJson<DateTime?>(json['probedAt']),
@@ -463,6 +500,7 @@ class Server extends DataClass implements Insertable<Server> {
       'allowSelfSigned': serializer.toJson<bool>(allowSelfSigned),
       'usesAccessToken': serializer.toJson<bool>(usesAccessToken),
       'connectionMode': serializer.toJson<String?>(connectionMode),
+      'browserProvider': serializer.toJson<String?>(browserProvider),
       'serverVersion': serializer.toJson<String?>(serverVersion),
       'capabilitiesJson': serializer.toJson<String>(capabilitiesJson),
       'probedAt': serializer.toJson<DateTime?>(probedAt),
@@ -479,6 +517,7 @@ class Server extends DataClass implements Insertable<Server> {
     bool? allowSelfSigned,
     bool? usesAccessToken,
     Value<String?> connectionMode = const Value.absent(),
+    Value<String?> browserProvider = const Value.absent(),
     Value<String?> serverVersion = const Value.absent(),
     String? capabilitiesJson,
     Value<DateTime?> probedAt = const Value.absent(),
@@ -494,6 +533,9 @@ class Server extends DataClass implements Insertable<Server> {
     connectionMode: connectionMode.present
         ? connectionMode.value
         : this.connectionMode,
+    browserProvider: browserProvider.present
+        ? browserProvider.value
+        : this.browserProvider,
     serverVersion: serverVersion.present
         ? serverVersion.value
         : this.serverVersion,
@@ -521,6 +563,9 @@ class Server extends DataClass implements Insertable<Server> {
       connectionMode: data.connectionMode.present
           ? data.connectionMode.value
           : this.connectionMode,
+      browserProvider: data.browserProvider.present
+          ? data.browserProvider.value
+          : this.browserProvider,
       serverVersion: data.serverVersion.present
           ? data.serverVersion.value
           : this.serverVersion,
@@ -545,6 +590,7 @@ class Server extends DataClass implements Insertable<Server> {
           ..write('allowSelfSigned: $allowSelfSigned, ')
           ..write('usesAccessToken: $usesAccessToken, ')
           ..write('connectionMode: $connectionMode, ')
+          ..write('browserProvider: $browserProvider, ')
           ..write('serverVersion: $serverVersion, ')
           ..write('capabilitiesJson: $capabilitiesJson, ')
           ..write('probedAt: $probedAt, ')
@@ -563,6 +609,7 @@ class Server extends DataClass implements Insertable<Server> {
     allowSelfSigned,
     usesAccessToken,
     connectionMode,
+    browserProvider,
     serverVersion,
     capabilitiesJson,
     probedAt,
@@ -580,6 +627,7 @@ class Server extends DataClass implements Insertable<Server> {
           other.allowSelfSigned == this.allowSelfSigned &&
           other.usesAccessToken == this.usesAccessToken &&
           other.connectionMode == this.connectionMode &&
+          other.browserProvider == this.browserProvider &&
           other.serverVersion == this.serverVersion &&
           other.capabilitiesJson == this.capabilitiesJson &&
           other.probedAt == this.probedAt &&
@@ -595,6 +643,7 @@ class ServersCompanion extends UpdateCompanion<Server> {
   final Value<bool> allowSelfSigned;
   final Value<bool> usesAccessToken;
   final Value<String?> connectionMode;
+  final Value<String?> browserProvider;
   final Value<String?> serverVersion;
   final Value<String> capabilitiesJson;
   final Value<DateTime?> probedAt;
@@ -609,6 +658,7 @@ class ServersCompanion extends UpdateCompanion<Server> {
     this.allowSelfSigned = const Value.absent(),
     this.usesAccessToken = const Value.absent(),
     this.connectionMode = const Value.absent(),
+    this.browserProvider = const Value.absent(),
     this.serverVersion = const Value.absent(),
     this.capabilitiesJson = const Value.absent(),
     this.probedAt = const Value.absent(),
@@ -624,6 +674,7 @@ class ServersCompanion extends UpdateCompanion<Server> {
     this.allowSelfSigned = const Value.absent(),
     this.usesAccessToken = const Value.absent(),
     this.connectionMode = const Value.absent(),
+    this.browserProvider = const Value.absent(),
     this.serverVersion = const Value.absent(),
     this.capabilitiesJson = const Value.absent(),
     this.probedAt = const Value.absent(),
@@ -641,6 +692,7 @@ class ServersCompanion extends UpdateCompanion<Server> {
     Expression<bool>? allowSelfSigned,
     Expression<bool>? usesAccessToken,
     Expression<String>? connectionMode,
+    Expression<String>? browserProvider,
     Expression<String>? serverVersion,
     Expression<String>? capabilitiesJson,
     Expression<DateTime>? probedAt,
@@ -656,6 +708,7 @@ class ServersCompanion extends UpdateCompanion<Server> {
       if (allowSelfSigned != null) 'allow_self_signed': allowSelfSigned,
       if (usesAccessToken != null) 'uses_access_token': usesAccessToken,
       if (connectionMode != null) 'connection_mode': connectionMode,
+      if (browserProvider != null) 'browser_provider': browserProvider,
       if (serverVersion != null) 'server_version': serverVersion,
       if (capabilitiesJson != null) 'capabilities_json': capabilitiesJson,
       if (probedAt != null) 'probed_at': probedAt,
@@ -673,6 +726,7 @@ class ServersCompanion extends UpdateCompanion<Server> {
     Value<bool>? allowSelfSigned,
     Value<bool>? usesAccessToken,
     Value<String?>? connectionMode,
+    Value<String?>? browserProvider,
     Value<String?>? serverVersion,
     Value<String>? capabilitiesJson,
     Value<DateTime?>? probedAt,
@@ -688,6 +742,7 @@ class ServersCompanion extends UpdateCompanion<Server> {
       allowSelfSigned: allowSelfSigned ?? this.allowSelfSigned,
       usesAccessToken: usesAccessToken ?? this.usesAccessToken,
       connectionMode: connectionMode ?? this.connectionMode,
+      browserProvider: browserProvider ?? this.browserProvider,
       serverVersion: serverVersion ?? this.serverVersion,
       capabilitiesJson: capabilitiesJson ?? this.capabilitiesJson,
       probedAt: probedAt ?? this.probedAt,
@@ -721,6 +776,9 @@ class ServersCompanion extends UpdateCompanion<Server> {
     if (connectionMode.present) {
       map['connection_mode'] = Variable<String>(connectionMode.value);
     }
+    if (browserProvider.present) {
+      map['browser_provider'] = Variable<String>(browserProvider.value);
+    }
     if (serverVersion.present) {
       map['server_version'] = Variable<String>(serverVersion.value);
     }
@@ -752,6 +810,7 @@ class ServersCompanion extends UpdateCompanion<Server> {
           ..write('allowSelfSigned: $allowSelfSigned, ')
           ..write('usesAccessToken: $usesAccessToken, ')
           ..write('connectionMode: $connectionMode, ')
+          ..write('browserProvider: $browserProvider, ')
           ..write('serverVersion: $serverVersion, ')
           ..write('capabilitiesJson: $capabilitiesJson, ')
           ..write('probedAt: $probedAt, ')
@@ -5156,6 +5215,7 @@ typedef $$ServersTableCreateCompanionBuilder =
       Value<bool> allowSelfSigned,
       Value<bool> usesAccessToken,
       Value<String?> connectionMode,
+      Value<String?> browserProvider,
       Value<String?> serverVersion,
       Value<String> capabilitiesJson,
       Value<DateTime?> probedAt,
@@ -5172,6 +5232,7 @@ typedef $$ServersTableUpdateCompanionBuilder =
       Value<bool> allowSelfSigned,
       Value<bool> usesAccessToken,
       Value<String?> connectionMode,
+      Value<String?> browserProvider,
       Value<String?> serverVersion,
       Value<String> capabilitiesJson,
       Value<DateTime?> probedAt,
@@ -5244,6 +5305,11 @@ class $$ServersTableFilterComposer
 
   ColumnFilters<String> get connectionMode => $composableBuilder(
     column: $table.connectionMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get browserProvider => $composableBuilder(
+    column: $table.browserProvider,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5342,6 +5408,11 @@ class $$ServersTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get browserProvider => $composableBuilder(
+    column: $table.browserProvider,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get serverVersion => $composableBuilder(
     column: $table.serverVersion,
     builder: (column) => ColumnOrderings(column),
@@ -5403,6 +5474,11 @@ class $$ServersTableAnnotationComposer
 
   GeneratedColumn<String> get connectionMode => $composableBuilder(
     column: $table.connectionMode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get browserProvider => $composableBuilder(
+    column: $table.browserProvider,
     builder: (column) => column,
   );
 
@@ -5488,6 +5564,7 @@ class $$ServersTableTableManager
                 Value<bool> allowSelfSigned = const Value.absent(),
                 Value<bool> usesAccessToken = const Value.absent(),
                 Value<String?> connectionMode = const Value.absent(),
+                Value<String?> browserProvider = const Value.absent(),
                 Value<String?> serverVersion = const Value.absent(),
                 Value<String> capabilitiesJson = const Value.absent(),
                 Value<DateTime?> probedAt = const Value.absent(),
@@ -5502,6 +5579,7 @@ class $$ServersTableTableManager
                 allowSelfSigned: allowSelfSigned,
                 usesAccessToken: usesAccessToken,
                 connectionMode: connectionMode,
+                browserProvider: browserProvider,
                 serverVersion: serverVersion,
                 capabilitiesJson: capabilitiesJson,
                 probedAt: probedAt,
@@ -5518,6 +5596,7 @@ class $$ServersTableTableManager
                 Value<bool> allowSelfSigned = const Value.absent(),
                 Value<bool> usesAccessToken = const Value.absent(),
                 Value<String?> connectionMode = const Value.absent(),
+                Value<String?> browserProvider = const Value.absent(),
                 Value<String?> serverVersion = const Value.absent(),
                 Value<String> capabilitiesJson = const Value.absent(),
                 Value<DateTime?> probedAt = const Value.absent(),
@@ -5532,6 +5611,7 @@ class $$ServersTableTableManager
                 allowSelfSigned: allowSelfSigned,
                 usesAccessToken: usesAccessToken,
                 connectionMode: connectionMode,
+                browserProvider: browserProvider,
                 serverVersion: serverVersion,
                 capabilitiesJson: capabilitiesJson,
                 probedAt: probedAt,

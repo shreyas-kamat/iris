@@ -20,6 +20,91 @@ import '../../core/json.dart';
 import '../../core/logging.dart';
 import '../../core/result.dart';
 
+/// The tokens a browser sign-in leaves behind: a short-lived access token, the
+/// refresh token that renews it, and when the access token stops working.
+///
+/// Lives only inside [ServerSecrets], so it reaches the keystore and nowhere
+/// else. The refresh token rotates on every use and the server treats a
+/// replayed one as theft, so whoever holds this must write the new set back
+/// before using it.
+@immutable
+final class TokenSet {
+  const TokenSet({
+    required this.accessToken,
+    required this.refreshToken,
+    required this.expiresAt,
+    required this.provider,
+    this.userId,
+  });
+
+  /// Reads a `/auth/native/token` or `/auth/native/refresh` body, or null when
+  /// it lacks either token or the expiry: half a token set cannot be renewed,
+  /// so it is not a sign-in.
+  static TokenSet? fromWire(Json json) {
+    final access = json['access_token'].stringOrNull;
+    final refresh = json['refresh_token'].stringOrNull;
+    final expires = json['expires_at'].doubleOrNull;
+    if (access == null || access.isEmpty) return null;
+    if (refresh == null || refresh.isEmpty) return null;
+    if (expires == null || !expires.isFinite) return null;
+    return TokenSet(
+      accessToken: access,
+      refreshToken: refresh,
+      expiresAt: DateTime.fromMillisecondsSinceEpoch(
+        (expires * 1000).round(),
+        isUtc: true,
+      ),
+      provider: json['provider'].string(),
+      userId: json['user_id'].stringOrNull,
+    );
+  }
+
+  /// The keystore form is the wire form, so one reader serves both.
+  static TokenSet? fromJson(Json json) => fromWire(json);
+
+  final String accessToken;
+  final String refreshToken;
+
+  /// When the access token expires, in UTC.
+  final DateTime expiresAt;
+
+  /// The dashboard's name for the provider that signed in (`nous`, `oidc`).
+  final String provider;
+  final String? userId;
+
+  /// Whether the access token is gone or will be within [window] of [now].
+  bool expiresWithin(Duration window, DateTime now) =>
+      !expiresAt.isAfter(now.toUtc().add(window));
+
+  Map<String, Object?> toJson() => {
+    'access_token': accessToken,
+    'refresh_token': refreshToken,
+    'expires_at': expiresAt.millisecondsSinceEpoch / 1000,
+    'provider': provider,
+    'user_id': userId,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TokenSet &&
+          other.accessToken == accessToken &&
+          other.refreshToken == refreshToken &&
+          other.expiresAt == expiresAt &&
+          other.provider == provider &&
+          other.userId == userId);
+
+  @override
+  int get hashCode =>
+      Object.hash(accessToken, refreshToken, expiresAt, provider, userId);
+
+  /// Provider and expiry only: renewals are logged, and a token in a log is a
+  /// token anyone with the log can use.
+  @override
+  String toString() =>
+      'TokenSet($provider, expires ${expiresAt.toIso8601String()})';
+}
+
 /// Everything secret about one server, kept together so it is written and
 /// erased as a unit.
 @immutable
@@ -29,6 +114,7 @@ final class ServerSecrets {
     this.password,
     this.accessClientId,
     this.accessClientSecret,
+    this.tokens,
   });
 
   factory ServerSecrets.fromJson(Json json) => ServerSecrets(
@@ -36,6 +122,7 @@ final class ServerSecrets {
     password: json['password'].stringOrNull,
     accessClientId: json['access_client_id'].stringOrNull,
     accessClientSecret: json['access_client_secret'].stringOrNull,
+    tokens: TokenSet.fromJson(json['tokens']),
   );
 
   /// Nothing stored: an open dashboard on a private network.
@@ -51,12 +138,35 @@ final class ServerSecrets {
   final String? accessClientId;
   final String? accessClientSecret;
 
+  /// A browser sign-in. A server signs in one way: tokens or a login, never
+  /// both, so [withTokens] and [withLogin] each clear the other.
+  final TokenSet? tokens;
+
   bool get hasLogin => _filled(username) && _filled(password);
 
   bool get hasAccessToken =>
       _filled(accessClientId) && _filled(accessClientSecret);
 
-  bool get isEmpty => !hasLogin && !hasAccessToken;
+  bool get hasTokens => tokens != null;
+
+  bool get isEmpty => !hasLogin && !hasAccessToken && !hasTokens;
+
+  /// These secrets signed in through the browser: [tokens] replace the login,
+  /// and the Access token stays because it guards the transport, not the user.
+  /// Null [tokens] is a lapsed sign-in that keeps only the Access token.
+  ServerSecrets withTokens(TokenSet? tokens) => ServerSecrets(
+    accessClientId: accessClientId,
+    accessClientSecret: accessClientSecret,
+    tokens: tokens,
+  );
+
+  /// These secrets signed in with a password, dropping any tokens.
+  ServerSecrets withLogin(String username, String password) => ServerSecrets(
+    username: username,
+    password: password,
+    accessClientId: accessClientId,
+    accessClientSecret: accessClientSecret,
+  );
 
   static bool _filled(String? value) =>
       value != null && value.trim().isNotEmpty;
@@ -77,6 +187,7 @@ final class ServerSecrets {
     'password': password,
     'access_client_id': accessClientId,
     'access_client_secret': accessClientSecret,
+    'tokens': tokens?.toJson(),
   };
 
   @override
@@ -86,17 +197,24 @@ final class ServerSecrets {
           other.username == username &&
           other.password == password &&
           other.accessClientId == accessClientId &&
-          other.accessClientSecret == accessClientSecret);
+          other.accessClientSecret == accessClientSecret &&
+          other.tokens == tokens);
 
   @override
-  int get hashCode =>
-      Object.hash(username, password, accessClientId, accessClientSecret);
+  int get hashCode => Object.hash(
+    username,
+    password,
+    accessClientId,
+    accessClientSecret,
+    tokens,
+  );
 
   /// Never prints a value: this object ends up in test failures and, through
   /// careless string interpolation, potentially in logs.
   @override
   String toString() =>
-      'ServerSecrets(login: $hasLogin, accessToken: $hasAccessToken)';
+      'ServerSecrets(login: $hasLogin, accessToken: $hasAccessToken, '
+      'tokens: $hasTokens)';
 }
 
 /// Reads and writes server secrets.
