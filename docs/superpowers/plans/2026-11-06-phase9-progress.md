@@ -48,7 +48,7 @@ newest last. Models are the minimum; a higher one is fine.
 | NB2 | Tasks 6–9: probe providers, repository, screens, lapse notifications | Sonnet | done | `2998e25` |
 | NB3 | Task 10: native browser channel (Android, iOS) | Opus | done (Swift not compiled) | `3953052` |
 | NB4 | Task 11: device pass (Moto G45, iPhone) | Sonnet | deferred by the user (not run; see journal) | |
-| NB5 | Task 12: final review, PR | Opus | doing | |
+| NB5 | Task 12: final review, PR | Opus | doing (Steps 1-2 done; PR waits for the user's yes) | |
 | 9.5 | **Usage alerts and widgets** (`feat/usage-widgets`) | | | |
 | W-spec | Brainstorm and design | Opus | todo | |
 | W-plan | Implementation plan with segment table | Opus | todo | |
@@ -1223,3 +1223,12 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - iOS parts moved to `ios-deferred.md` (I4 Swift compile of `BrowserSignInPlugin`, I5 iPhone sign-in pass). The Android part (Steps 1-4 on the Moto G45) waits for the user; run it from Task 11 of `2026-12-08-native-oauth.md` and write `2026-12-08-native-oauth-device/RESULTS.md`.
 - A later `/phase9` chat skips this row (the user's deferral) and goes to NB5, unless the user asks for the device pass.
 - Next: NB5 (Opus), Task 12 Step 1.
+
+### NB5 Task 12 Steps 1-2 — final review and checks — done — 2026-12-09 — Opus 5.5
+- Reviewed `55baccb..HEAD` (31 product files, +2,222/-156) against the spec, Global Constraints and Review Focus: `SignInKeeper` (single-flight renew, re-read keystore before refresh, write before use, 401 = lapse, other failures = unavailable), `_BearerInterceptor` (skips `/auth/`, one renew and one retry, relative paths under `baseUrl`), `ServerConnection.ticket()`, `LoopbackReceiver` (IPv4 loopback, GET `/callback` only, constant-time `state`, stray requests 404/400 without ending the flow, pages carry no code or state), `withTokens`/`withLogin` clearing each other, Android `BrowserSignInChannel` and `SignedInActivity`.
+- Greps: no `mintTicket(` outside `dashboard_auth.dart` and `server_connection.dart`; auth log lines print only expiry, provider or failure kind; `TokenSet`, `ServerSecrets`, `PkcePair`, `CallbackCode` `toString` print no secret; the sign-in notification payload is `{kind: sign_in, server_id}`; the database holds `browser_provider` only.
+- Verified: `flutter analyze lib test` -> No issues found. `flutter test --exclude-tags live` -> 2,223 pass, 4 skipped. `flutter build apk --release --split-per-abi --target-platform android-arm64` -> Built app-arm64-v8a-release.apk (44.0 MB) (with the `JAVA_TOOL_OPTIONS` unix-socket tmpdir workaround from NB3).
+- Findings: no defects. Notes for the PR, not fixed: (1) Bearer is sent over cleartext `http` too, unlike Access headers; same exposure as the password cookie on a LAN dashboard. (2) If the keystore write after a refresh fails, the other isolate still holds the spent refresh token; past Hermes' 30 s replay window its next refresh lapses the sign-in (logged as a warning; needs a failing keystore).
+- Not verified: everything in NB4 (deferred by the user); Swift (`ios-deferred.md` I4, I5).
+- PR base: `feat/push` holds 9.3 (`21a3ee2`, #45 merged into it), so the PR goes to `feat/push`. Nothing pushed.
+- Next: NB5 Step 3, push and open the PR on the user's yes; then 9.5 W-spec (Opus).
