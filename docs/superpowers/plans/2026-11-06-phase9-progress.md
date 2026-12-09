@@ -52,7 +52,7 @@ newest last. Models are the minimum; a higher one is fine.
 | 9.5 | **Usage alerts and widgets** (`feat/usage-widgets`) | | | |
 | W-spec | Brainstorm and design | Opus | done | `75a6208` |
 | W-plan | Implementation plan with segment table (`2026-12-10-usage-widgets.md`) | Opus | done (approved by the user) | see journal |
-| WB1 | Tasks 1–3: probe, forecast core, sampler/route/render | Opus | doing | |
+| WB1 | Tasks 1–3: probe, forecast core, sampler/route/render | Opus | blocked (waiting for the user's yes to the probe) | |
 | WB2 | Tasks 4–6: app data, settings and tap, strip, snapshot | Sonnet | todo | |
 | WB3 | Tasks 7–9: Android service refresh, Android widget, iOS widget | Opus | todo | |
 | WB4 | Task 10: live install and device pass (Moto G45) | Sonnet | todo | |
@@ -1268,3 +1268,7 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 ### WB1 — doing — 2026-12-10 — Opus 5.5
 - Running as Opus 5.5. Git matches the log (W-plan approval `a923209`, HEAD on `feat/usage-widgets`); only regenerated `windows/flutter/*` and unrelated untracked drafts outside this subphase.
 - Next: Task 1 Step 1 (read-only SSH probe of Hermes' usage source); waiting for the user's yes.
+
+### WB1 — blocked — 2026-12-10 — Opus 5.5
+- Asked for the user's yes to Task 1's read-only SSH probe of `root@hermes`; the user said "Not now". Nothing touched on the server; no code changed.
+- Next: a later `/phase9` asks again for the yes, then Task 1 Step 1. Task 2 waits too (plan order); it starts earlier only if the user reorders.
