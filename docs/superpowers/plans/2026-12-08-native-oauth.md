@@ -184,7 +184,7 @@ flutter_local_notifications 22.3.3, flutter_foreground_task 10.0.0 (all present)
     - `Future<void> close()`
 
 - [ ] **Step 1: Failing tests**
-  - `the challenge of the RFC 7636 example verifier` (verifier `dBjftJeZ4CVP-mJ92IpvVqN6t_XfF6eUfi_e0hDVoEU`,
+  - `the challenge of the RFC 7636 example verifier` (verifier `dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk`,
     challenge `E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM`)
   - `random values are 43 url-safe characters`
   - `the authorize uri carries every parameter and keeps a path prefix` (base `https://h.example/hermes` → path
