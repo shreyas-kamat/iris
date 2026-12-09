@@ -52,7 +52,7 @@ newest last. Models are the minimum; a higher one is fine.
 | 9.5 | **Usage alerts and widgets** (`feat/usage-widgets`) | | | |
 | W-spec | Brainstorm and design | Opus | done | `75a6208` |
 | W-plan | Implementation plan with segment table (`2026-12-10-usage-widgets.md`) | Opus | done (approved by the user) | see journal |
-| WB1 | Tasks 1–3: probe, forecast core, sampler/route/render | Opus | todo | |
+| WB1 | Tasks 1–3: probe, forecast core, sampler/route/render | Opus | doing | |
 | WB2 | Tasks 4–6: app data, settings and tap, strip, snapshot | Sonnet | todo | |
 | WB3 | Tasks 7–9: Android service refresh, Android widget, iOS widget | Opus | todo | |
 | WB4 | Task 10: live install and device pass (Moto G45) | Sonnet | todo | |
@@ -1264,3 +1264,7 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Decisions for later tasks: usage notices have an empty `session_id` (Dart must accept it for `kind: usage`); per-provider mutes live in the device settings as `usage.muted`; App Group `group.com.iflotech.iris` is added to `Runner.entitlements` only on the Mac (ios-deferred I6).
 - Next: the user reviews the plan; then WB1 (Opus), Task 1 (read-only probe of Hermes' usage source; needs the user's yes).
 - 2026-12-10: the user approved the plan. segment W-plan complete. Next segment: **WB1** (Opus), Task 1 (read-only probe; ask the user before touching the server).
+
+### WB1 — doing — 2026-12-10 — Opus 5.5
+- Running as Opus 5.5. Git matches the log (W-plan approval `a923209`, HEAD on `feat/usage-widgets`); only regenerated `windows/flutter/*` and unrelated untracked drafts outside this subphase.
+- Next: Task 1 Step 1 (read-only SSH probe of Hermes' usage source); waiting for the user's yes.
