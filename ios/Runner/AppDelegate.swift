@@ -1,3 +1,4 @@
+import AuthenticationServices
 import Flutter
 import UIKit
 import UserNotifications
@@ -19,6 +20,9 @@ import UserNotifications
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "IrisPushPlugin") {
       IrisPushPlugin.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BrowserSignInPlugin") {
+      BrowserSignInPlugin.register(with: registrar)
     }
   }
 
@@ -171,5 +175,114 @@ final class IrisPushPlugin: NSObject, FlutterPlugin {
       pending.append(arguments)
     }
     completionHandler()
+  }
+}
+
+/// Browser sign-in, over the `iris/browser_sign_in` channel (see lib/data/net/browser_channel.dart).
+///
+/// Only the browser lives here: an `ASWebAuthenticationSession` showing the dashboard's sign-in page. The page
+/// redirects to Iris's own `127.0.0.1` listener in Dart, never to the callback scheme, so the session never completes
+/// with a URL; Dart calls `close` once the code has arrived. The code, the PKCE verifier and the tokens never pass
+/// through here.
+///
+/// - `open {url}` answers `closed` once Iris closed the sheet, or `dismissed` when the user did (Cancel). A sheet that
+///   cannot start is the error `browser_failed`.
+/// - `close` cancels the session; its completion then answers `closed`.
+final class BrowserSignInPlugin: NSObject, FlutterPlugin, ASWebAuthenticationPresentationContextProviding {
+  /// Never redirected to (see above); the session needs some scheme to listen for.
+  private static let callbackScheme = "iris-browser-sign-in"
+
+  private var session: ASWebAuthenticationSession?
+  private var pending: FlutterResult?
+  private var closing = false
+  /// Which open a completion belongs to: a cancelled older session must not answer a newer one.
+  private var generation = 0
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: "iris/browser_sign_in", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(BrowserSignInPlugin(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "open":
+      let text = (call.arguments as? [String: Any])?["url"] as? String
+      open(text.flatMap(URL.init(string:)), result: result)
+    case "close":
+      if let session, pending != nil {
+        closing = true
+        session.cancel()
+      }
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func open(_ url: URL?, result: @escaping FlutterResult) {
+    guard let url, url.scheme == "https" || url.scheme == "http" else {
+      result(FlutterError(code: "browser_failed", message: "Not a web address", details: nil))
+      return
+    }
+    // One sign-in at a time; an older one that never heard back is over.
+    if let old = session {
+      session = nil
+      old.cancel()
+      finish("dismissed")
+    }
+    generation += 1
+    let mine = generation
+    let session = ASWebAuthenticationSession(url: url, callbackURLScheme: Self.callbackScheme) {
+      [weak self] _, error in
+      DispatchQueue.main.async {
+        guard let self, self.generation == mine else { return }
+        self.completed(error)
+      }
+    }
+    // Share the browser's cookies, so a provider the person is already signed in to does not ask again.
+    session.prefersEphemeralWebBrowserSession = false
+    session.presentationContextProvider = self
+    pending = result
+    closing = false
+    self.session = session
+    if !session.start() {
+      self.session = nil
+      pending = nil
+      result(FlutterError(code: "browser_failed", message: "The sign-in sheet did not start", details: nil))
+    }
+  }
+
+  /// The session ended. With the loopback redirect it only ends by being cancelled: by Iris (`close`) or by the user.
+  private func completed(_ error: Error?) {
+    session = nil
+    if let error = error as? ASWebAuthenticationSessionError, error.code == .canceledLogin {
+      finish(closing ? "closed" : "dismissed")
+    } else if error != nil {
+      fail()
+    } else {
+      // A redirect to the callback scheme, which nothing sends: Iris did not ask for it, so treat it as the user's.
+      finish(closing ? "closed" : "dismissed")
+    }
+  }
+
+  private func finish(_ outcome: String) {
+    let result = pending
+    pending = nil
+    closing = false
+    result?(outcome)
+  }
+
+  private func fail() {
+    let result = pending
+    pending = nil
+    closing = false
+    result?(FlutterError(code: "browser_failed", message: "The sign-in sheet failed", details: nil))
+  }
+
+  func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+    let windows = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .flatMap(\.windows)
+    return windows.first(where: \.isKeyWindow) ?? windows.first ?? ASPresentationAnchor()
   }
 }
