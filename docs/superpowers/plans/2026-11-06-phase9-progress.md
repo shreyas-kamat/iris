@@ -44,7 +44,7 @@ newest last. Models are the minimum; a higher one is fine.
 | 9.4 | **Native PKCE OAuth** (`feat/native-oauth`) | | | |
 | O-spec | Brainstorm and design | Opus | done | `5d2344e` |
 | O-plan | Implementation plan with segment table (`2026-12-08-native-oauth.md`) | Opus | done (awaiting the user's review) | see journal |
-| NB1 | Tasks 1–5: probe, secrets and schema, PKCE and loopback, flow, renewal | Opus | doing | |
+| NB1 | Tasks 1–5: probe, secrets and schema, PKCE and loopback, flow, renewal | Opus | done | `b65cc75` |
 | NB2 | Tasks 6–9: probe providers, repository, screens, lapse notifications | Sonnet | todo | |
 | NB3 | Task 10: native browser channel (Android, iOS) | Opus | todo | |
 | NB4 | Task 11: device pass (Moto G45, iPhone) | Sonnet | todo | |
@@ -1120,3 +1120,21 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
   - Extra tests: redeem 400, redeem without tokens, provider refusal ends without redeeming, the two default durations.
 - Decisions for later tasks: `PlatformBrowserPresenter` (browser_channel.dart) has no test of its own (the channel has no native side until Task 10; a missing plugin fails as "couldn't open"). `BrowserSignIn` is a `final class`: Task 7's "fake BrowserSignIn" should be a real `BrowserSignIn` over a fake `BrowserPresenter` (as `FakeBrowser` in browser_sign_in_test.dart), or Task 7 rules otherwise.
 - Next: Task 5 (SignInKeeper, Bearer, one place that renews).
+
+### NB1 Task 5 — SignInKeeper, Bearer, one place that renews — done — 2026-12-09 — Opus
+- Commits: b65cc75 feat(auth): one keeper renews every sign-in, with Bearer on every request
+- Verified: `sign_in_keeper_test.dart` failed to compile first (no keeper, no `store` on create); one real failure (the 401 retry mutated the first attempt's recorded options) fixed by retrying a copy; 19 pass. `flutter analyze lib test` -> No issues found; full suite 2,179 pass, 4 skipped. `grep mintTicket()` in lib: only `DashboardAuth` and `ServerConnection.ticket()`.
+- Deviations / rulings:
+  - Ruling: `ticket()` does not renew a second time for a token server. Its ticket request already went through the Bearer interceptor, which renewed and retried once on the 401; `ticket()` only turns a lapse into "Sign in again.". A password server renews in `ticket()` (sign in, mint again) as before. Cost if wrong: none found; the alternative sent two refreshes per refused ticket.
+  - Ruling: `ServerRepository._prove` keeps its own first password sign-in (it is the first sign-in, not a renewal, and gives the connect screen the dashboard's own refusal text); only its ticket goes through `ticket()`.
+  - Ruling: on a renewal, the keystore is re-read and the stored set adopted only when it holds tokens with a different refresh token; a store with no tokens (e.g. during `addServer`, before anything is saved) does not stop a refresh.
+  - `lapses` emits only for a browser sign-in (password refusals return `lapsed` but do not post), matching the spec's lapse notification.
+  - `ServerConnection.create` also takes `clock` (passed to the keeper) for the expiry tests. `ServerConnection.secrets` is now the keeper's live secrets.
+  - The Bearer retry is `dio.fetch` on a copy of the options with `iris.bearer.retried`; `/auth/` paths are skipped.
+  - Extra tests: no bearer without tokens, a refused password is a lapse and 503 is not, neither method is lapsed, a 401 then success returns the answer, four `ticket()` cases.
+- Incident: a `dart format lib test` reformatted ~60 unrelated files; all restored with `git checkout` before the commit (none had local changes).
+- Not done here: the existing `dashboard_session_test.dart` password cases stay green unchanged (they now pass through `ticket()`), so no edit was needed there.
+- Next: NB2.
+
+### segment NB1 complete — 2026-12-09 — Opus
+- Tasks 1-5 done (`7f42d7e`..b65cc75). Next segment: **NB2** (Sonnet), Task 6 (provider-aware probe).
