@@ -1108,3 +1108,15 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
   - Every answer is `Connection: close` and the server closes with force after the first valid callback (a kept-alive connection could otherwise be served a second time). State is compared in constant time.
   - Extra tests: a matching state and one code, a repeated state, no return link unless asked, a provider error ends the flow.
 - Next: Task 4 (the browser flow and token exchange).
+
+### NB1 Task 4 — browser flow and token exchange — done — 2026-12-09 — Opus
+- Commits: 6002bb8 feat(auth): browser sign-in flow and native token exchange
+- Verified: the three test files failed first (BrowserSignIn/BrowserOutcome/redeem/refresh missing; the redaction test was also run red against the old patterns by stashing logging.dart); then one real failure (`redirectUri` read after close threw "HttpServer is not bound") fixed by keeping the port; 53 pass. `flutter analyze lib test` -> No issues found; full suite 2,160 pass, 4 skipped.
+- Deviations / rulings:
+  - Ruling: no `fake_async`. The loopback receiver does real socket I/O, which fake_async cannot drive, so `BrowserSignIn` takes `timeout` (default 10 min) and a new `lateCallbackWait` (default 2 s) and the tests use short real durations plus two tests pinning the defaults. Cost if wrong: none at run time; tests take ~0.5 s more.
+  - Ruling: the spec says redaction covers the new fields; `IrisLog.redact` now also hides JSON `access_token`, `id_token`, `code_verifier` and query `code`, `code_verifier`, `state` (Bearer was already covered). Test `browser sign-in tokens and codes are removed`. Cost if wrong: an unrelated `?code=` or `?state=` value is hidden in a log.
+  - `redeem` maps 400 and 401/403 to the "didn't accept" failure; a body without both tokens and `expires_at` is `malformed`. `refresh` maps 401/403 to `unauthorized` ("Sign in again."), everything else passes through (503 stays `server`). Both log only the new expiry.
+  - The flow closes the browser on any end except when the browser is already gone (dismissed, or never opened); a bind failure reads as "The sign-in page couldn't open."
+  - Extra tests: redeem 400, redeem without tokens, provider refusal ends without redeeming, the two default durations.
+- Decisions for later tasks: `PlatformBrowserPresenter` (browser_channel.dart) has no test of its own (the channel has no native side until Task 10; a missing plugin fails as "couldn't open"). `BrowserSignIn` is a `final class`: Task 7's "fake BrowserSignIn" should be a real `BrowserSignIn` over a fake `BrowserPresenter` (as `FakeBrowser` in browser_sign_in_test.dart), or Task 7 rules otherwise.
+- Next: Task 5 (SignInKeeper, Bearer, one place that renews).
