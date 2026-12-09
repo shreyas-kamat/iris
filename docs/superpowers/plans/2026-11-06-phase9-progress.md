@@ -1089,3 +1089,10 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - `GET /auth/native/authorize` (no parameters) -> 400 `{"detail":"code_challenge_method must be S256"}`: the native flow exists on this server.
 - Deviations: none. Side note, not Iris: `/api/status` reports `gateway_state: degraded` (api_server platform fatal, port 8642 in use since 2026-11-23).
 - Next: Task 2 (token set, browser provider, schema v6).
+
+### NB1 Task 2 — token set, browser provider, schema v6 — done — 2026-12-09 — Opus
+- Commits: a3e4e46 feat(auth): token set in the keystore and browser provider on the server
+- Verified: the three test files failed to compile first (no TokenSet / tokens / browserProvider), then 38 pass (with test/data/db); `flutter analyze lib test` -> No issues found; `flutter test --exclude-tags live` -> 2,126 pass, 4 skipped.
+- Deviations: `TokenSet.fromWire`/`fromJson` are static methods returning `TokenSet?` (a Dart factory cannot return null). fromWire is also null without `expires_at` (a set with no expiry cannot be renewed on time). The keystore JSON nests the set under `tokens` in the same shape as the wire body. `TokenSet` has value equality (the keeper's "stored set differs" check in Task 5 uses it). Extra tests: `expiresWithin compares against the given time`, `tokens alone are not empty`.
+- Decisions for later tasks: `addServer` writes `config.browserProvider` already; Task 7 only has to set it on the config.
+- Next: Task 3 (PKCE, authorize URL, callback parsing, loopback receiver).
