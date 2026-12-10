@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import hashlib
 import importlib
+import re
 
 import pytest
 
@@ -59,7 +61,7 @@ def test_alert_reaches_outbox_with_collapse(root, push_dir):
     assert e["window_label"] == "Session" and e["used_percent"] == 60
     assert e["resets_at"] == T0 + 7200
     assert e["runs_out_at"] == pytest.approx(T0 + 600 + 40 / (5 / 300), abs=1)
-    assert e["collapse"] == f"usage-forecast-{KEY}"
+    assert e["collapse"] == "usage-forecast-" + hashlib.sha256(KEY.encode()).hexdigest()[:16]
     assert "account_label" not in e
     assert e["ts"] == T0 + 600
 
@@ -114,7 +116,9 @@ def test_account_readings_keep_their_label_and_state(root, push_dir):
     assert sampler.run_once(root, T0, lambda profile: [limited]) == 1
     e = _events(push_dir)[0]
     assert e["alert"] == "limit" and e["account_label"] == "Work" and e["account_state"] == "limited"
-    assert e["collapse"] == "usage-limit-openai-codex/codex:a/Weekly"
+    # The account's id is Hermes's, not a label: it never leaves the server, not even inside the collapse tag.
+    assert "codex:a" not in str(e)
+    assert re.fullmatch(r"usage-limit-[0-9a-f]{16}", e["collapse"])
     assert "runs_out_at" not in e
 
 

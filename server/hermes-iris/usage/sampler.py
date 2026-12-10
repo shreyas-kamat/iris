@@ -10,6 +10,7 @@ answering with them. Errors are logged by type only.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import threading
 import time
@@ -71,7 +72,8 @@ def _event(alert: fc.Alert) -> dict[str, Any]:
         "provider_name": r.provider_name,
         "window_label": r.window_label,
         "used_percent": r.used_percent,
-        "collapse": f"usage-{alert.alert}-{r.key}",
+        # The key holds Hermes's account id, which is not a label: send only a digest that still collapses.
+        "collapse": f"usage-{alert.alert}-" + hashlib.sha256(r.key.encode("utf-8")).hexdigest()[:16],
     }
     if r.account_label:
         event["account_label"] = r.account_label
