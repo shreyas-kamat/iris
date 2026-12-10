@@ -498,5 +498,5 @@ Needs the user, the server and the Moto G45. Every server step needs a yes in th
   - `flutter test --exclude-tags live` passes.
   - The plugin's pytest passes.
   - `flutter build apk --release --split-per-abi --target-platform android-arm64` succeeds.
-- [ ] **Step 3:** With the user's yes only, push and open the PR. The base is `feat/push` unless the user says
+- [x] **Step 3:** With the user's yes only, push and open the PR. The base is `feat/push` unless the user says
   otherwise (it holds 9.1–9.4). Log `done` with the sha.

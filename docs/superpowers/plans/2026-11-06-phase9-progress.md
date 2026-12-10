@@ -56,7 +56,7 @@ newest last. Models are the minimum; a higher one is fine.
 | WB2 | Tasks 4–6: app data, settings and tap, strip, snapshot | Sonnet | done (Opus 5.5) | `1a8d119` |
 | WB3 | Tasks 7–9: Android service refresh, Android widget, iOS widget | Opus | done (Swift not compiled) | `24d1b86` |
 | WB4 | Task 10: live install and device pass (Moto G45) | Sonnet | deferred by the user (Step 1 done; Steps 2-4 not run) | `96538d0` |
-| WB5 | Task 11: final review, PR | Opus | doing (Steps 1-2 done; PR waits for the user's yes) | `83190f5` |
+| WB5 | Task 11: final review, PR | Opus | done (PR #49 merged into `feat/push` as `e7aa956`) | `2d00bd1` |
 | 9.6 | **Localisation** (`feat/l10n`) | | | |
 | L-spec | Brainstorm and design | Opus | todo | |
 | L-plan | Implementation plan with segment table | Opus | todo | |
@@ -1379,3 +1379,9 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Release note: fix 3 changes the plugin after the `hermes-iris-v0.5.1` tag; the server and the app's pin still run 0.5.1 (the old collapse tag) until a 0.5.2 release on the user's yes.
 - Deviations: none. WB4 Steps 2-4 (device pass) remain deferred: no usage notification or Android widget has been seen on a phone; Swift not compiled (ios-deferred I6).
 - Next: Step 3, push and PR (base `feat/push`) only with the user's yes; ask whether to release plugin 0.5.2 first.
+
+### WB5 Task 11 Step 3 — PR — done — 2026-12-10 — Opus 5.5
+- The user said yes to opening and merging the PR. Pushed `feat/usage-widgets` (`2d00bd1`); PR #49 into `feat/push` (GitHub answered 500 to four create calls, the fifth succeeded); mergeable, clean, no CI checks on this base; merged with a merge commit `e7aa956`.
+- Not done (no answer from the user): plugin 0.5.2 release. The server and the app's pin stay on 0.5.1, which still sends the old collapse tag with the account id, until it is released.
+- Still open from WB4: the device pass on the Moto G45; Swift compile (ios-deferred I6).
+- segment WB5 complete; subphase 9.5 done. Next: **9.6 Localisation**, L-spec (Opus, `superpowers:brainstorming`), branch `feat/l10n`.
