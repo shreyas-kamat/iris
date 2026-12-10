@@ -63,7 +63,7 @@ newest last. Models are the minimum; a higher one is fine.
 | L-build | Per the plan (mostly Haiku/Sonnet) | per plan | deferred by the user | |
 | 9.7 | **Voice extras** (`feat/voice-extras`): Gemini Live only (Live Activity split out, below) | | | |
 | V-spec | Brainstorm and design (`2026-12-11-gemini-live-design.md`) | Opus | done (approved by the user) | `35063dc` |
-| V-plan | Implementation plan with segment table (`2026-12-11-gemini-live.md`) | Opus | done (awaiting the user's review) | see journal |
+| V-plan | Implementation plan with segment table (`2026-12-11-gemini-live.md`) | Opus | done (approved by the user) | see journal |
 | GB1 | Task 1: live probe of Gemini Live from the server (needs the user's key) | Opus | todo | |
 | GB2 | Tasks 2–3: plugin token minting and routes | Opus | todo | |
 | GB3 | Task 4: app engines, status, choice and fallback | Sonnet | todo | |
@@ -1422,3 +1422,11 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
   instruction; no separate "still working" message (NON_BLOCKING tool); a result is one piece cut at 4,000 characters.
 - Next: the user reviews the plan; then **GB1** (Opus), Task 1, which needs a Gemini key in the server's `.env` and the
   user's yes before the probe runs.
+
+### 9.7 V-plan approval — 2026-12-11 — Sonnet 5.5
+- The user approved the plan. They have no Gemini key and cannot pay for one.
+- Google's docs (billing and pricing pages, read 2026-12-11) say a free AI Studio key works without billing and list
+  Live models as free of charge. Whether a free key can mint ephemeral tokens is not stated: Task 1 must establish it.
+- For GB6 (privacy notes): free-tier content is used to improve Google's products and may be read by human reviewers,
+  and the terms require paid services for API clients offered to users in the EEA, Switzerland and the UK.
+- Next: **GB1** (Opus), once the user has put a free key in the server's `.env` and said yes to the probe.
