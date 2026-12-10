@@ -416,7 +416,7 @@ Copy and README edits ride along in their tasks; there is no separate Haiku segm
 - Modify: `AndroidManifest.xml` (two `<receiver>`s).
 - No Dart tests: Kotlin has no test seam here. Checked on the device in Task 10.
 
-- [ ] **Step 1:** Write the renderer. It reads the `iris.usage.snapshot` JSON from `HomeWidgetPlugin.getData(context)`
+- [x] **Step 1:** Write the renderer. It reads the `iris.usage.snapshot` JSON from `HomeWidgetPlugin.getData(context)`
   and handles these cases:
   - Missing, or not `v` 1: show "Open Iris to load usage".
   - Otherwise: per entry, the name, window, a `ProgressBar` (`fraction`), `used_text`, and `resets_text`.
@@ -424,14 +424,14 @@ Copy and README edits ride along in their tasks; there is no separate Haiku segm
     - Show `as_of_text` in the muted failure colour when `now - as_of > 3_600_000`.
   - Small shows entry 0; medium shows entries 0 and 1.
   - Tapping launches `MainActivity` through `HomeWidgetLaunchIntent`.
-- [ ] **Step 2:** Provider info:
+- [x] **Step 2:** Provider info:
   - Small: min 2×2 cells. Medium: min 4×2 cells.
   - `updatePeriodMillis = 1800000`, so the stale colour appears without a snapshot write.
   - Preview layouts point at the same files.
   - The colours use the Iris palette's surface, ink, inkMuted, accent, and warning and failure hues, light and night.
-- [ ] **Step 3:** `flutter build apk --debug --target-platform android-arm64` builds. `flutter analyze lib test` is
+- [x] **Step 3:** `flutter build apk --debug --target-platform android-arm64` builds. `flutter analyze lib test` is
   clean.
-- [ ] **Step 4:** Commit: `feat(usage): Android usage widgets`.
+- [x] **Step 4:** Commit: `feat(usage): Android usage widgets`.
 
 ### Task 9: iOS widget extension (source only)
 
