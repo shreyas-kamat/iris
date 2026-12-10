@@ -55,7 +55,7 @@ newest last. Models are the minimum; a higher one is fine.
 | WB1 | Tasks 1–3: probe, forecast core, sampler/route/render | Opus | done | `69dbde0` |
 | WB2 | Tasks 4–6: app data, settings and tap, strip, snapshot | Sonnet | done (Opus 5.5) | `1a8d119` |
 | WB3 | Tasks 7–9: Android service refresh, Android widget, iOS widget | Opus | done (Swift not compiled) | `24d1b86` |
-| WB4 | Task 10: live install and device pass (Moto G45) | Sonnet | blocked (phone) | `96538d0` |
+| WB4 | Task 10: live install and device pass (Moto G45) | Sonnet | deferred by the user (Step 1 done; Steps 2-4 not run) | `96538d0` |
 | WB5 | Task 11: final review, PR | Opus | todo | |
 | 9.6 | **Localisation** (`feat/l10n`) | | | |
 | L-spec | Brainstorm and design | Opus | todo | |
@@ -1361,3 +1361,7 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Released 0.5.1 on the user's yes: `7c84f15` (tag `hermes-iris-v0.5.1`), pinned in `96538d0`; plugin pytest 560 pass / 3 skipped, `flutter analyze lib test` clean, `flutter test --exclude-tags live` 2258 pass / 4 skipped; branch and tags pushed, no PR.
 - Step 1 verified on the server: 401 without login, 200 with; capabilities 0.5.1 with `usage`; `sampled_at` 2026-12-10T14:52:18Z with Anthropic (session 48%, week 92%) and Codex (13%, 40%); no plugin errors after the restart. Still to do: compare with the home strip on the phone.
 - Next: Step 2 (connect the Moto G45; `flutter build apk --release --split-per-abi --target-platform android-arm64`, then install; forced alert), Step 3 (widgets), Step 4 (RESULTS.md).
+
+### WB4 — deferred — 2026-12-10 — Sonnet 5.5
+- The user deferred the device pass. Not run: forced alert and tap, muting, both widgets on the home screen, background refresh, stale stamp, server switch and sign-out clearing, strip comparison. No RESULTS.md. Nothing Android-widget or notification related has been seen on a phone.
+- Next: **WB5** (Opus), Task 11 (final review; PR only on the user's yes). Run the WB4 Steps 2-4 whenever the phone is available.
