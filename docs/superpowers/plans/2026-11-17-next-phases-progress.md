@@ -13,9 +13,9 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | B-plan | Implementation plan | Opus | done | 33c00c2 |
 | B1 | Tasks 1 to 4: component, pending rule, transcript, chat screen | Opus | done | f8a5eaf |
 | B2-B4 | Goldens, device pass, review: folded into 10.4 by the redesign spec | | done | n/a |
-| R-spec | Redesign brainstorm with browser mockups, written design | Opus | doing | |
+| R-spec | Redesign brainstorm with browser mockups, written design | Opus | done | d58e9b5 |
 | 10.2 | Foundation (`feat/redesign-foundation`) | | | |
-| FD-plan | Light-mode and component-sheet mockups for approval, then the implementation plan with segment table | Opus | todo | |
+| FD-plan | Light-mode and component-sheet mockups for approval, then the implementation plan with segment table | Opus | doing | |
 | FD-build | Per the plan | per plan | todo | |
 | 10.3 | Home and the chat list (`feat/redesign-home`) | | | |
 | HM-mock | Browser mockups of home in the new look, approved by the user | Opus | todo | |
@@ -157,3 +157,9 @@ subphase ends with a final review and PR row (Opus); add it when the plan is wri
   this table rewritten to match. 10.1's B2 to B4 fold into 10.4. Old 10.2 Bubble depth dropped.
 - `.impeccable/config.json` was created by the design-check hook (font and orb-glow exceptions); untracked.
 - Next: the user approves the spec, then FD-plan (Opus) on `feat/redesign-foundation` from `feat/thinking-bubble`.
+
+### R-spec - done - 2026-12-11 - Opus
+
+- The user approved the redesign spec as written ("approved"), including the calls listed in it.
+- FD-plan started on Opus on `feat/redesign-foundation`, branched from `feat/thinking-bubble` (d58e9b5).
+- Next: FD-plan, light-mode and component-sheet mockups.

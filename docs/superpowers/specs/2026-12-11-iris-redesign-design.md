@@ -1,7 +1,7 @@
 # Iris redesign: design
 
 Date: 2026-12-11. Phase 10 (replaces "Fluid Iris"; see `plans/2026-11-17-next-phases-run.md`). Status: written after a
-brainstorm with browser mockups; awaiting the user's approval.
+brainstorm with browser mockups; approved by the user on 2026-12-11.
 
 Mockups (local, git-ignored): `.superpowers/brainstorm/186-1796934171/content/` — `home-direction.html`,
 `glass-dark.html`, `motion-feel.html`, `back-anim.html`, `card-status.html`, `type.html`, `settings-pages.html`. Values
