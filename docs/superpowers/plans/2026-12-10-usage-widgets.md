@@ -440,7 +440,7 @@ Copy and README edits ride along in their tasks; there is no separate Haiku segm
   `IrisUsageWidget.entitlements`.
 - Modify: `docs/superpowers/plans/ios-deferred.md`.
 
-- [ ] **Step 1:** Write the extension:
+- [x] **Step 1:** Write the extension:
   - A `TimelineProvider` reading `UserDefaults(suiteName: "group.com.iflotech.iris")?.string(forKey:
     "iris.usage.snapshot")`, decoded with `Codable` structs mirroring the v1 JSON.
   - One entry now, and a reload policy of `.after(now + 30 min)`.
@@ -448,13 +448,13 @@ Copy and README edits ride along in their tasks; there is no separate Haiku segm
   - `widgetURL` nil, so a tap opens the app.
   - `containerBackground` for iOS 17+, with a fallback for the deployment target.
   - Kind `IrisUsageWidget`.
-- [ ] **Step 2:** Add `I6` to `ios-deferred.md`, the Mac checklist:
+- [x] **Step 2:** Add `I6` to `ios-deferred.md`, the Mac checklist:
   - Create the Widget Extension target `IrisUsageWidget` in Xcode and add these files.
   - Enable the App Group `group.com.iflotech.iris` on Runner and the extension, adding it to `Runner.entitlements` then,
     not before, so a Mac build without the profile keeps working.
   - Regenerate the provisioning profiles.
   - Build, then check that the small and medium widgets draw a snapshot written by the app.
-- [ ] **Step 3:** Commit: `feat(usage): iOS usage widget source (not compiled; see ios-deferred I6)`. Log `segment WB3
+- [x] **Step 3:** Commit: `feat(usage): iOS usage widget source (not compiled; see ios-deferred I6)`. Log `segment WB3
   complete` (next: WB4, Sonnet, Task 10). Record "Swift not compiled".
 
 ### Task 10: Live install and device pass
