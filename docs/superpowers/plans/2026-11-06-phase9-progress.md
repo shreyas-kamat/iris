@@ -1285,3 +1285,10 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Commits: this log and the plan's ticked Task 1.
 - Deviations: none from the plan. The fallbacks (600 s, active profiles only) were offered and not chosen.
 - Next: Task 2 (forecast and alert rules, pure).
+
+### WB1 Task 2 — forecast and alert rules — done — 2026-12-10 — Opus 5.5
+- Commits: d64757e feat(plugin): usage forecast and alert rules
+- Verified: `pytest tests/test_usage_forecast.py` red first (18 errors, `hermes_iris.usage` missing), then 18 pass; full plugin suite `python -m pytest` -> 540 pass, 3 skipped.
+- Deviations: tests beyond the plan's list (key format, unknown reset, flat usage, starting at 95 %, a usage drop alone starts a period, 30 s reset jitter stays one period, 6 h sample retention). `step` copies the track it is given rather than mutating it.
+- Decisions for later tasks: `step(None, reading, now)` starts a track; `Track.to_json()` stores samples as `[t, used]` pairs; `from_json` drops malformed pairs. The limit check runs before the forecast, so a reading that crosses 95 % raises only `limit`. Re-arm uses `>= 1800 s`.
+- Next: Task 3 (sampler, history, outbox, render, settings, route).

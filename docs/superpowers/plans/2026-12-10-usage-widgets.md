@@ -158,7 +158,7 @@ Copy and README edits ride along in their tasks; there is no separate Haiku segm
   - Re-arm: once `forecast_sent` is set and the forecast goes inactive, record `inactive_since`. After 1800 s inactive,
     clear `forecast_sent`. A forecast that is active again before then clears `inactive_since` and does not alert.
 
-- [ ] **Step 1: Write the failing tests** in `test_usage_forecast.py`:
+- [x] **Step 1: Write the failing tests** in `test_usage_forecast.py`:
   - `test_steady_climb_forecasts_run_out`:
     - Samples every 300 s at 50, 55, 60, 65 over 900 s; `resets_at = now + 7200`.
     - `forecast` returns `now + 35/ (5/300)` (= now + 2100) within 1 s.
@@ -175,11 +175,11 @@ Copy and README edits ride along in their tasks; there is no separate Haiku segm
     - Active and alerted, then flat for 1800 s (inactive), then climbing again gives a second `forecast`.
     - Flat for only 1200 s, then climbing, gives none.
   - `test_track_round_trips_json`.
-- [ ] **Step 2:** Run `server/hermes-iris/.venv/Scripts/python -m pytest tests/test_usage_forecast.py`. Expected: FAIL
+- [x] **Step 2:** Run `server/hermes-iris/.venv/Scripts/python -m pytest tests/test_usage_forecast.py`. Expected: FAIL
   (module missing).
-- [ ] **Step 3:** Implement `usage/forecast.py` to the rules above. No I/O, no clock reads (`now` is passed in).
-- [ ] **Step 4:** Run the file again (PASS), then the whole suite (PASS).
-- [ ] **Step 5:** Commit: `feat(plugin): usage forecast and alert rules`.
+- [x] **Step 3:** Implement `usage/forecast.py` to the rules above. No I/O, no clock reads (`now` is passed in).
+- [x] **Step 4:** Run the file again (PASS), then the whole suite (PASS).
+- [x] **Step 5:** Commit: `feat(plugin): usage forecast and alert rules`.
 
 ### Task 3: Sampler, history, outbox, render, settings, route
 
