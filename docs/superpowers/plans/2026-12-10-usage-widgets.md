@@ -222,7 +222,7 @@ Copy and README edits ride along in their tasks; there is no separate Haiku segm
     - With no history yet: `{sampled_at: null, providers: []}`.
   - `FEATURES` gains `"usage"`. `plugin_api.py` starts the sampler beside `worker_mod.start`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `test_usage_sampler.py`, with a fake `read`:
     - `test_alert_reaches_outbox_with_collapse`: a steady climb over the run gives one outbox event with the fields
       above.
@@ -241,14 +241,14 @@ Copy and README edits ride along in their tasks; there is no separate Haiku segm
   - `test_push_devices.py`: `test_usage_settings_default_and_muted_normalised` (bad slugs dropped, cap 50).
   - `test_usage_route.py`: `test_route_shape`, `test_route_empty_before_first_sample`, and the capability lists
     `usage`. `test_auth.py` picks up the new route automatically; confirm it does.
-- [ ] **Step 2:** Run the new and changed test files. Expected: FAIL.
-- [ ] **Step 3:** Implement as specified.
+- [x] **Step 2:** Run the new and changed test files. Expected: FAIL.
+- [x] **Step 3:** Implement as specified.
   - `source.read_usage` wraps Task 1's call in `try/except Exception`, logging the type only.
   - The sampler thread loops `run_once` every `SAMPLE_S`, catching and logging by type, like `worker._loop`.
   - Bump `plugin.yaml` to 0.5.0 and add a README section, "Usage alerts".
-- [ ] **Step 4:** Run the full plugin suite. Expected: PASS. Also run `tools/build_skill_refs.py --check`, which should
+- [x] **Step 4:** Run the full plugin suite. Expected: PASS. Also run `tools/build_skill_refs.py --check`, which should
   be clean (unchanged).
-- [ ] **Step 5:** Commit: `feat(plugin): usage sampler, alerts and usage route (0.5.0)`. Log `segment WB1 complete`
+- [x] **Step 5:** Commit: `feat(plugin): usage sampler, alerts and usage route (0.5.0)`. Log `segment WB1 complete`
   (next: WB2, Sonnet, Task 4).
 
 ### Task 4: App data, push kind, settings, tap
