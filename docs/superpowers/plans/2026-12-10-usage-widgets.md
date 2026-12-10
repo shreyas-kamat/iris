@@ -355,10 +355,10 @@ Copy and README edits ride along in their tasks; there is no separate Haiku segm
   - `usageWidgetHostProvider` (kept alive by the app). It writes on every change of `providerUsageProvider` or
     `usageReportProvider` for the active server, writes `null` when no server is active, and writes nothing in demo
     mode.
-- [ ] **Step 1:** Add `home_widget` (exact version, per Tech Stack). Run `flutter pub get`, then
+- [x] **Step 1:** Add `home_widget` (exact version, per Tech Stack). Run `flutter pub get`, then
   `flutter build apk --debug --target-platform android-arm64` to prove it resolves and builds (use the
   `JAVA_TOOL_OPTIONS` unix-socket tmpdir workaround from NB3 if Gradle fails to start).
-- [ ] **Step 2: Write the failing tests:**
+- [x] **Step 2: Write the failing tests:**
   - `widget_snapshot_test.dart`:
     - `picks the tightest window across accounts`.
     - `main and secondary only`.
@@ -371,9 +371,9 @@ Copy and README edits ride along in their tasks; there is no separate Haiku segm
     - `switching server rewrites the snapshot and removing it clears it`.
     - `demo mode writes nothing`.
     - `saves the refresh config with resolved slugs`.
-- [ ] **Step 3:** Run them. Expected: FAIL.
-- [ ] **Step 4:** Implement, then run the tests, `flutter analyze lib test` and the full suite. Expected: PASS.
-- [ ] **Step 5:** Commit: `feat(usage): widget snapshot written by the app`. Log `segment WB2 complete` (next: WB3,
+- [x] **Step 3:** Run them. Expected: FAIL.
+- [x] **Step 4:** Implement, then run the tests, `flutter analyze lib test` and the full suite. Expected: PASS.
+- [x] **Step 5:** Commit: `feat(usage): widget snapshot written by the app`. Log `segment WB2 complete` (next: WB3,
   Opus, Task 7).
 
 ### Task 7: Android service refreshes the snapshot

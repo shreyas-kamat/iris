@@ -20,6 +20,7 @@ import 'offline_providers.dart';
 import 'push_host.dart';
 import 'push_router.dart';
 import 'theme_controller.dart';
+import 'usage_widget_host.dart';
 
 class IrisApp extends ConsumerWidget {
   const IrisApp({super.key});
@@ -30,6 +31,8 @@ class IrisApp extends ConsumerWidget {
     // Android push: the service's connection follows the person's switch; taps open their chat.
     ref
       ..watch(pushHostProvider)
+      // Home-screen widgets: the usage snapshot follows the home strip for the active server.
+      ..watch(usageWidgetHostProvider)
       // Offline copy: every chat downloads while the app is open. Listened, not watched, so a pass never rebuilds
       // the app.
       ..listen(activeSyncProvider, (_, _) {});

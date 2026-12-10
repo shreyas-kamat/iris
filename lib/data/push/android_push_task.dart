@@ -31,6 +31,9 @@ import 'push_stream_client.dart';
 abstract final class PushTaskKeys {
   /// The [PushTaskConfig] while push is on; absent while it is off.
   static const config = 'iris.push.config';
+
+  /// The usage widget's `WidgetRefreshConfig` while a server is active; absent otherwise.
+  static const widget = 'iris.usage.widget';
 }
 
 /// Messages between the app and the service isolate.
