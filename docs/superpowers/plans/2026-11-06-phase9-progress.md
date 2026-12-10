@@ -52,7 +52,7 @@ newest last. Models are the minimum; a higher one is fine.
 | 9.5 | **Usage alerts and widgets** (`feat/usage-widgets`) | | | |
 | W-spec | Brainstorm and design | Opus | done | `75a6208` |
 | W-plan | Implementation plan with segment table (`2026-12-10-usage-widgets.md`) | Opus | done (approved by the user) | see journal |
-| WB1 | Tasks 1–3: probe, forecast core, sampler/route/render | Opus | blocked (waiting for the user's yes to the probe) | |
+| WB1 | Tasks 1–3: probe, forecast core, sampler/route/render | Opus | doing | |
 | WB2 | Tasks 4–6: app data, settings and tap, strip, snapshot | Sonnet | todo | |
 | WB3 | Tasks 7–9: Android service refresh, Android widget, iOS widget | Opus | todo | |
 | WB4 | Task 10: live install and device pass (Moto G45) | Sonnet | todo | |
@@ -1272,3 +1272,16 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 ### WB1 — blocked — 2026-12-10 — Opus 5.5
 - Asked for the user's yes to Task 1's read-only SSH probe of `root@hermes`; the user said "Not now". Nothing touched on the server; no code changed.
 - Next: a later `/phase9` asks again for the yes, then Task 1 Step 1. Task 2 waits too (plan order); it starts earlier only if the user reorders.
+
+### WB1 Task 1 — read-only usage probe — done — 2026-12-10 — Opus 5.5
+- The user said yes to the probe in this chat. Read-only SSH (`root@hermes`); three throwaway scripts ran in `/tmp` with `/usr/local/lib/hermes-agent/.venv/bin/python` and were deleted. Nothing installed, changed or restarted.
+- Hermes checkout `0e427d788d` (`/api/status`: release 2026.9.24, version "unknown").
+- Source: `model.options` (`tui_gateway/methods_complete.py`, `@_profile_scoped`) -> `hermes_cli.inventory.build_model_options_payload(ctx)` -> `_apply_limits`, `_apply_usage(rows)`. `_apply_usage` reads the **in-memory** cache `agent.account_usage_cache` (`cached_account_usage(slug[, identity_id])`) and calls `refresh_account_usage_async(slugs)` / `refresh_account_usage_entries_async(...)`. Wire shape per provider row: `usage.windows[] {label, used_percent, resets_at (ISO), scope}` for one account, or `usage.accounts[]` for a pool of 2+, the same shape `UsageParser.providerUsage` reads.
+- Cache: keyed `(hermes_home_key(), provider, identity_id, base_url)`. Refresh at most every **120 s** per slot (`REFRESH_AFTER_S`; failures count as tries); a snapshot older than **15 min** (`SNAPSHOT_STALE_AFTER_S`) is left out of the row. A refresh is a daemon thread doing one GET to the provider's usage endpoint (Codex `usage_api` 1.9 s, Anthropic `/api/oauth/usage` 0.4 s); it spends no model tokens. Each turn's `session.usage` fetch also lands in the cache.
+- Process: the dashboard process hosts the WebSocket gateway (`hermes_cli/web_server.py` imports `tui_gateway.server`), so a plugin thread there shares the same cache, and imports and locks are plain `threading` (no event loop). Profile: the cache key follows `hermes_constants.get_hermes_home()` (contextvar override -> `HERMES_HOME`); `model.options` binds `tui_gateway.model_switch._session_profile_runtime_scope({"profile_home": <home>})` (home + secrets), and the plugin must do the same per profile (a private API: guard the import, fall back to `set_hermes_home_override` / `reset_hermes_home_override`).
+- Shape seen (default profile): openai-codex `Session` 1% and `Weekly` 24% (scope account, resets set); anthropic `Current session` 43% -> 52% a minute later and `Current week` 80-81%; openrouter credits only (no windows, so never cached: skip); gemini `accounts` (pool of 2) with no windows. Supported usage fetchers: openai-codex, anthropic, openrouter, plus plugin provider hooks.
+- Stop rule hit (keeping the cache fresh means a provider call each cycle). Asked the user; **ruling: 300 s, picker-style**: each cycle behaves like a picker open (cache read plus Hermes's throttled background refresh), about one usage GET per provider per 5 min.
+- Exact call for Task 3's `source.py`, per profile inside the profile scope: `rows = build_model_options_payload(load_picker_context())["providers"]`, then each row's `usage` -> `Reading`s (`windows` -> one per window with `account_id None`; `accounts` -> one per account window, with its id/label/state). Measured 0.31 s warm (4.7 s cold, first call in a process). A sample reads what the previous cycle's refresh fetched (at most 300 s old, under the 15 min bound). A row with no `usage`, or a raised exception, is "no reading" (`None` when nothing at all came back).
+- Commits: this log and the plan's ticked Task 1.
+- Deviations: none from the plan. The fallbacks (600 s, active profiles only) were offered and not chosen.
+- Next: Task 2 (forecast and alert rules, pure).

@@ -112,18 +112,18 @@ Copy and README edits ride along in their tasks; there is no separate Haiku segm
 
 **Files:** none in the repo apart from the log.
 
-- [ ] **Step 1:** With the user's yes in the chat (read-only; SSH `root@hermes` from PowerShell's OpenSSH), find in
+- [x] **Step 1:** With the user's yes in the chat (read-only; SSH `root@hermes` from PowerShell's OpenSSH), find in
   the installed hermes-agent (record its version from `GET /api/status`) where `model.options` gets usage:
   `hermes_cli/inventory.py::_apply_usage` and its caller. Record the following:
   - The public function or class the dashboard calls, and its arguments, including how a profile's home is chosen.
   - Whether a call reads a cache, and its TTL, or whether it calls the provider each time.
   - Whether it can run in the dashboard process from a plugin thread (imports, event loop, locks).
-- [ ] **Step 2:** In the Hermes venv, run a one-off Python call of that function for the default profile. Print only
+- [x] **Step 2:** In the Hermes venv, run a one-off Python call of that function for the default profile. Print only
   the shape: slugs, window labels, `used_percent`, `resets_at`, account states. Never print credentials.
   - Expected: the same shape as `UsageParser.providerUsage` reads.
   - If the call needs the agent process, or each call hits the provider, stop and tell the user. The fallbacks are a
     600 s period, or sampling only profiles with a session active in the last hour.
-- [ ] **Step 3:** Log the findings as `WB1 Task 1`, with the exact call Task 3's `source.py` will make. Commit the log.
+- [x] **Step 3:** Log the findings as `WB1 Task 1`, with the exact call Task 3's `source.py` will make. Commit the log.
 
 ### Task 2: Forecast and alert rules (pure)
 
