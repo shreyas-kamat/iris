@@ -30,6 +30,7 @@ def test_defaults_fill_missing_events(plugin):
         "reply": {"on": True, "text": "Attention!", "mode": "text"},
         "approval": {"on": True, "text": "Attention!", "mode": "content"},
         "job": {"on": True, "text": "Attention!", "mode": "content"},
+        "usage": {"on": True, "text": "Attention!", "mode": "content", "muted": []},
     }
     got = normalize_settings({"reply": {"on": False}, "bogus": {"on": True}})
     assert got["reply"] == {"on": False, "text": "Attention!", "mode": "text"}
@@ -146,3 +147,23 @@ def test_profiles_are_separate(client):
     client.put(f"{URL}/devices/{DEVICE}?profile=work", json={"platform": "android", "app_version": "1"})
     assert client.get(f"{URL}/status?profile=work").json()["devices"] == 1
     assert client.get(f"{URL}/status").json()["devices"] == 0
+
+
+def test_usage_settings_default_and_muted_normalised(plugin, devices):
+    from hermes_iris.push.devices import DEFAULT_SETTINGS, EVENTS, normalize_settings
+
+    assert "usage" in EVENTS
+    assert DEFAULT_SETTINGS["usage"] == {"on": True, "text": "Attention!", "mode": "content", "muted": []}
+    assert normalize_settings(None)["usage"]["muted"] == []
+    raw = ["openai-codex", "bad slug!", 5, "x" * 101, "", "openai-codex", "custom:local.box_1"]
+    assert normalize_settings({"usage": {"muted": raw}})["usage"]["muted"] == ["openai-codex", "custom:local.box_1"]
+    many = [f"p{i}" for i in range(80)]
+    assert normalize_settings({"usage": {"muted": many}})["usage"]["muted"] == many[:50]
+    assert normalize_settings({"usage": {"muted": "openai-codex"}})["usage"]["muted"] == []
+    assert "muted" not in normalize_settings({"reply": {"muted": ["x"]}})["reply"]
+
+    devices.register(DEVICE, "android", None, "1.0", None)
+    record = devices.update_settings(DEVICE, {"usage": {"muted": ["anthropic"]}})
+    assert record["settings"]["usage"] == {"on": True, "text": "Attention!", "mode": "content", "muted": ["anthropic"]}
+    record = devices.update_settings(DEVICE, {"usage": {"on": False}})
+    assert record["settings"]["usage"]["muted"] == ["anthropic"] and record["settings"]["usage"]["on"] is False

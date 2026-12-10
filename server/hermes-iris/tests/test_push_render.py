@@ -136,3 +136,70 @@ def test_job_failed_content(plugin):
     from hermes_iris.push.render import notice
 
     assert notice({**JOB, "outcome": "failed"}, _settings(plugin, job="content"))["body"] == "Daily plan failed"
+
+
+T = 1_800_000_000.0
+USAGE = {"id": "21", "ts": T, "kind": "usage", "session_id": "", "alert": "forecast", "provider": "openai-codex",
+         "provider_name": "OpenAI Codex", "window_label": "Session", "used_percent": 71.4, "resets_at": T + 2 * 3600,
+         "runs_out_at": T + 40 * 60, "collapse": "usage-forecast-openai-codex/-/Session"}
+LIMIT = {**USAGE, "id": "22", "alert": "limit", "used_percent": 96.2, "resets_at": T + 3 * 3600 + 120,
+         "collapse": "usage-limit-openai-codex/-/Session"}
+LIMIT.pop("runs_out_at")
+
+
+def test_usage_forecast_copy(plugin):
+    from hermes_iris.push.render import notice
+
+    assert notice(USAGE, _settings(plugin)) == {
+        "event_id": "21", "kind": "usage", "session_id": "", "title": "OpenAI Codex usage",
+        "body": "At this pace it runs out in about 40 min. Resets in about 2 h.", "category": None,
+        "collapse": "usage-forecast-openai-codex/-/Session",
+    }
+    unknown_reset = notice({**USAGE, "resets_at": None}, _settings(plugin))
+    assert unknown_reset["body"] == "At this pace it runs out in about 40 min."
+
+
+def test_usage_limit_copy_and_account_title(plugin):
+    from hermes_iris.push.render import notice
+
+    n = notice(LIMIT, _settings(plugin))
+    assert n["title"] == "OpenAI Codex usage"
+    assert n["body"] == "96% of the Session window used. Resets in about 3 h."
+    work = notice({**LIMIT, "account_label": "Work"}, _settings(plugin))
+    assert work["title"] == "OpenAI Codex usage (Work)"
+    limited = notice({**LIMIT, "account_label": "Work", "account_state": "limited", "used_percent": 70},
+                     _settings(plugin))
+    assert limited["body"] == "Work has hit its limit. Resets in about 3 h."
+    assert notice({**LIMIT, "resets_at": None}, _settings(plugin))["body"] == "96% of the Session window used."
+
+
+def test_usage_text_mode_has_no_body(plugin):
+    from hermes_iris.push.render import notice
+
+    n = notice(USAGE, _settings(plugin, usage="text"))
+    assert n["title"] == "Look!" and n["body"] is None
+    out = json.dumps(n)
+    assert "Codex" not in out and "Session" not in out
+
+
+def test_usage_muted_provider_is_not_rendered(plugin):
+    from hermes_iris.push.render import notice
+
+    s = _settings(plugin)
+    s["usage"]["muted"] = ["openai-codex"]
+    assert notice(USAGE, s) is None
+    assert notice({**USAGE, "provider": "anthropic"}, s) is not None
+    s["usage"]["on"] = False
+    assert notice({**USAGE, "provider": "anthropic"}, s) is None
+
+
+def test_relative_rounding(plugin):
+    from hermes_iris.push.render import _relative
+
+    assert _relative(3 * 60) == "5 min"
+    assert _relative(-30) == "5 min"
+    assert _relative(40 * 60) == "40 min"
+    assert _relative(62 * 60) == "1 h"
+    assert _relative(23 * 3600 + 1800) == "24 h"
+    assert _relative(26 * 3600) == "1 day"
+    assert _relative(50 * 3600) == "2 days"

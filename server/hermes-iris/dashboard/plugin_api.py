@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import sys
+import time
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
@@ -48,11 +49,14 @@ active_mod = importlib.import_module(f"{_PACKAGE}.push.active")
 stream_mod = importlib.import_module(f"{_PACKAGE}.push.stream")
 apns_mod = importlib.import_module(f"{_PACKAGE}.push.apns")
 worker_mod = importlib.import_module(f"{_PACKAGE}.push.worker")
+sampler_mod = importlib.import_module(f"{_PACKAGE}.usage.sampler")
 router = APIRouter()
 
-# The APNs sender runs in this (dashboard) process, once. Tests turn it off with HERMES_IRIS_PUSH_WORKER=0.
+# The APNs sender and the usage sampler run in this (dashboard) process, once: the sampler reads the usage cache that
+# lives here. Tests turn both off with HERMES_IRIS_PUSH_WORKER=0.
 if os.environ.get("HERMES_IRIS_PUSH_WORKER", "1") != "0":
     worker_mod.start(paths.iris_root())
+    sampler_mod.start(paths.iris_root())
 
 
 def _profile_store(profile: str | None):
@@ -64,7 +68,8 @@ def _profile_store(profile: str | None):
 
 
 #: Names of the features this build offers; Iris reads them to decide what to show. Appended to as tasks land.
-FEATURES: list[str] = ["capabilities", "session-flag", "surfaces", "profile", "templates", "feedback", "refine", "push"]
+FEATURES: list[str] = ["capabilities", "session-flag", "surfaces", "profile", "templates", "feedback", "refine", "push",
+                       "usage"]
 
 
 @router.get("/capabilities")
@@ -300,3 +305,13 @@ def push_test(device_id: str, profile: str | None = None):
               "body": "Test notification from Iris", "category": None, "collapse": "test"}
     result = apns_mod.send(cfg, device["apns_token"], notice)
     return {"ok": result == "ok", "result": result}
+
+
+# ---- usage: the sampler's latest numbers and forecasts ---------------------------------------------------------------
+
+
+@router.get("/usage")
+def get_usage(profile: str | None = None):
+    """The last usage sample with each window's forecast. ``sampled_at`` is null until the first sample."""
+    p = _profile_store(profile)
+    return sampler_mod.report(paths.iris_root(), p.name, time.time())

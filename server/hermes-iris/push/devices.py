@@ -17,7 +17,7 @@ from ..genui.store import InvalidName, _atomic_write, _dump, _load, _names, safe
 
 DEFAULT_TEXT = "Attention!"
 TEXT_MAX = 100
-EVENTS = ("reply", "approval", "job")
+EVENTS = ("reply", "approval", "job", "usage")
 MODES = ("content", "text")
 PLATFORMS = ("android", "ios")
 
@@ -25,7 +25,12 @@ DEFAULT_SETTINGS: dict[str, dict[str, Any]] = {
     "reply": {"on": True, "text": DEFAULT_TEXT, "mode": "text"},
     "approval": {"on": True, "text": DEFAULT_TEXT, "mode": "content"},
     "job": {"on": True, "text": DEFAULT_TEXT, "mode": "content"},
+    "usage": {"on": True, "text": DEFAULT_TEXT, "mode": "content", "muted": []},
 }
+
+#: Usage alerts can be muted per provider slug (``openai-codex``, ``custom:box``); at most this many are kept.
+MUTED_MAX = 50
+_MUTED = re.compile(r"[A-Za-z0-9._:-]{1,100}")
 
 _TOKEN = re.compile(r"[0-9A-Fa-f]{64,200}")
 _LOCK = threading.Lock()
@@ -46,7 +51,19 @@ def _normalize_event(raw: object, default: dict[str, Any]) -> dict[str, Any]:
         out["text"] = text.strip()[:TEXT_MAX].rstrip() or DEFAULT_TEXT
     if raw.get("mode") in MODES:
         out["mode"] = raw["mode"]
+    if "muted" in default:
+        out["muted"] = _normalize_muted(raw.get("muted"))
     return out
+
+
+def _normalize_muted(raw: object) -> list[str]:
+    if not isinstance(raw, list):
+        return []
+    out: list[str] = []
+    for slug in raw:
+        if isinstance(slug, str) and _MUTED.fullmatch(slug) and slug not in out:
+            out.append(slug)
+    return out[:MUTED_MAX]
 
 
 def normalize_settings(raw: object) -> dict[str, dict[str, Any]]:
@@ -63,7 +80,7 @@ def _merge_settings(current: dict[str, Any], patch: object) -> dict[str, Any]:
         base = dict(current.get(kind, DEFAULT_SETTINGS[kind]))
         part = src.get(kind)
         if isinstance(part, dict):
-            base.update({k: v for k, v in part.items() if k in ("on", "text", "mode")})
+            base.update({k: v for k, v in part.items() if k in ("on", "text", "mode", "muted")})
         merged[kind] = base
     return normalize_settings(merged)
 
