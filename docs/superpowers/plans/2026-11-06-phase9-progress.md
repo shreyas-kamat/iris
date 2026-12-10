@@ -55,7 +55,7 @@ newest last. Models are the minimum; a higher one is fine.
 | WB1 | Tasks 1–3: probe, forecast core, sampler/route/render | Opus | done | `69dbde0` |
 | WB2 | Tasks 4–6: app data, settings and tap, strip, snapshot | Sonnet | done (Opus 5.5) | `1a8d119` |
 | WB3 | Tasks 7–9: Android service refresh, Android widget, iOS widget | Opus | done (Swift not compiled) | `24d1b86` |
-| WB4 | Task 10: live install and device pass (Moto G45) | Sonnet | todo | |
+| WB4 | Task 10: live install and device pass (Moto G45) | Sonnet | doing | |
 | WB5 | Task 11: final review, PR | Opus | todo | |
 | 9.6 | **Localisation** (`feat/l10n`) | | | |
 | L-spec | Brainstorm and design | Opus | todo | |
@@ -1345,3 +1345,7 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Verified: nothing to run on Windows. **Swift not compiled.** No Dart touched in Task 9 (Task 8's analyze and Task 7's full suite still stand).
 - Deviations: (1) The extension's deployment target is iOS 14.0 (WidgetKit's minimum; Runner stays 13.0), recorded in I6. (2) The palette is inlined in Swift with the same hex values as the Android colours. (3) Same rulings as Android: a bar in the warning hue from 85 %, a snapshot with no entries shows "Open Iris to load usage", medium with only Main leaves the second column empty. (4) The entitlements file holds the App Group for the extension only; `Runner.entitlements` is untouched until the Mac step (I6).
 - segment WB3 complete. Next: **WB4** (Sonnet), Task 10 (Step 0: plugin 0.5.0 bump, tag on the user's yes, pin; then live install and device pass on the Moto G45; needs the user, the server and the phone).
+
+### WB4 — doing — 2026-12-10 — Sonnet 5.5
+- Git matches the log (WB3 `24d1b86`, HEAD `9b368bb`); only regenerated `windows/flutter/*` and unrelated untracked drafts.
+- Next: Task 10 Step 0 (version bump 0.5.0; tag and pin need the user's yes).
