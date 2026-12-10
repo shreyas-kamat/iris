@@ -16,7 +16,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | R-spec | Redesign brainstorm with browser mockups, written design | Opus | done | d58e9b5 |
 | 10.2 | Foundation (`feat/redesign-foundation`) | | | |
 | FD-plan | Light-mode and component-sheet mockups for approval, then the implementation plan with segment table | Opus | done | see journal |
-| FD1 | Tasks 1 to 4: calm springs, Graphite, glass tokens and type, glass box | Sonnet | doing | |
+| FD1 | Tasks 1 to 4: calm springs, Graphite, glass tokens and type, glass box | Sonnet | done | 77394c5 |
 | FD2 | Tasks 5 to 10: cards and lit edge, settings rows, segmented, switch and buttons, sheets, page ground | Sonnet | todo | |
 | FD3 | Tasks 11 and 12: slide-in route with edge swipe, page scaffold | Opus | todo | |
 | FD4 | Task 13: gallery, design language, goldens | Haiku | todo | |
@@ -182,3 +182,30 @@ subphase ends with a final review and PR row (Opus); add it when the plan is wri
 ### segment FD-plan complete
 
 - Next segment: FD1 on **Sonnet**, Task 1 (Calm springs).
+
+### FD1 - Foundation tasks 1 to 4 - done - 2026-12-11 - Sonnet
+
+- Commits: 6d1e01a feat(design): calm springs; e5773d8 feat(design): Graphite skin, used whatever skin is saved;
+  00ca77b feat(design): glass tokens, radii and the two-face type rule; 77394c5 feat(design): glass box
+- Verified: `flutter test test/design/motion_tokens_test.dart` 3 passed; `graphite_test.dart` and
+  `contrast_test.dart` 19 passed; `glass_tokens_test.dart` 7 passed; `glass_box_test.dart` 5 passed (each seen failing
+  first)
+- Verified: `flutter test --exclude-tags live` 2217 passed, 4 skipped, 88 failed, all 88 golden tests (expected until
+  Task 13); `flutter analyze` No issues found
+- Packages: none
+- Deviations: the spring settle test uses a 1.5% threshold (the plan's 0.001 measures 0.81 s for the spec's move
+  spring, not 0.55). The glass shadow is painted by a `CustomPainter` outside the box only, as the CSS mockups do;
+  Flutter's `BoxShadow` shows through a translucent fill. Chips take `palette.chipInk(state)` instead of
+  `colorFor(state)`: once labels stopped being upper-cased the contrast guideline could find them and light "done"
+  measured 3.88 at 12 px. `colorFor` is unchanged. The gallery's skin row grows with text size. Tests that expected
+  upper-cased labels now expect them as written; the label scale-cap test became "a label follows the text size".
+- Decisions for later tasks: `dart format` only the files you touch (formatting all of `test/` rewrote 55 unrelated
+  files and the orb; reverted). Labels written in capitals in source stay for their subphases: `transcript_view.dart`
+  (steer and queue tags, 10.4), `composer.dart` busy word (10.4), `captions_layer.dart` and `voice_controls.dart`
+  (10.7). The lit edge (Task 5) can pass its colour to `IrisGlassBox(border:)`.
+- Next: FD2 (Sonnet), Task 5: cards become glass, with a lit edge.
+
+### segment FD1 complete
+
+- Next segment: FD2 on **Sonnet**, Tasks 5 to 10 of `2026-12-11-redesign-foundation.md`, starting at Task 5.
+
