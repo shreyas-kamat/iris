@@ -283,7 +283,7 @@ Copy and README edits ride along in their tasks; there is no separate Haiku segm
     `genUiPluginProvider` has `'usage'`. It refreshes when `usageOptionsProvider` does (home appearing,
     pull-to-refresh).
   - `DateTime? forecastFor(UsageReport? report, String slug, String windowLabel, {String? accountLabel})`.
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `usage_api_test.dart`: `parses the usage route`, `an empty report has no providers`,
     `runs_out_at only with forecast_active`.
   - `push_models_test.dart`: `usage settings default on in content mode`, `muted round-trips and is omitted when
@@ -292,14 +292,14 @@ Copy and README edits ride along in their tasks; there is no separate Haiku segm
   - `notifications_settings_test.dart`:
     - `usage group lists providers that report usage and saves muted`.
     - `usage group shows the plugin-too-old line without the usage feature`.
-- [ ] **Step 2:** Run them. Expected: FAIL (missing types and members).
-- [ ] **Step 3:** Implement. The settings screen keeps its per-event loop. For `PushEvent.usage`:
+- [x] **Step 2:** Run them. Expected: FAIL (missing types and members).
+- [x] **Step 3:** Implement. The settings screen keeps its per-event loop. For `PushEvent.usage`:
   - It adds a provider list below the mode controls: one switch per provider in `usageOptionsProvider` whose `usage` is
     non-null. A switch turned off adds the slug to `muted`.
   - The whole group is replaced by the "Usage alerts need a newer Iris plugin." line when the plugin lacks `usage`.
-- [ ] **Step 4:** Run the tests, `flutter analyze lib test`, and `flutter test --exclude-tags live`. Look at any
+- [x] **Step 4:** Run the tests, `flutter analyze lib test`, and `flutter test --exclude-tags live`. Look at any
   regenerated golden before committing it.
-- [ ] **Step 5:** Commit: `feat(usage): usage report, alert settings and the usage notification kind`.
+- [x] **Step 5:** Commit: `feat(usage): usage report, alert settings and the usage notification kind`.
 
 ### Task 5: Forecast line on the home strip
 
@@ -463,6 +463,10 @@ Copy and README edits ride along in their tasks; there is no separate Haiku segm
 
 Needs the user, the server and the Moto G45. Every server step needs a yes in the chat first.
 
+- [ ] **Step 0: Release 0.5.0** (user's ruling, WB2: bump and pin in one step, as 0.4.0 and 0.4.1 were). Bump
+  `__init__.py`, `plugin.yaml`, `dashboard/manifest.json` and the README example from 0.4.1 to 0.5.0; commit; tag
+  `hermes-iris-v0.5.0` (annotated) on the user's yes; pin it in `lib/data/plugin/plugin_release.dart` with the tag's
+  commit; the plugin suite and `flutter test` (`PluginRelease is never behind`) pass.
 - [ ] **Step 1: Install plugin 0.5.0.** Use the in-app installer (Settings → plugin row), or copy it over SSH and
   restart `hermes-dashboard`.
   - The journal shows no plugin errors.

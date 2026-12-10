@@ -176,6 +176,13 @@ enum PushChannel {
   ),
   job('iris_job', 'Scheduled jobs', 'A scheduled job finished.'),
 
+  /// A provider's usage is about to run out. Default importance: a heads-up, not an interruption.
+  usage(
+    'iris_usage',
+    'Usage alerts',
+    "A provider's usage is about to run out.",
+  ),
+
   /// A sign-in that has ended and needs the person, from the service or from the app.
   signIn(
     'iris_sign_in',
@@ -203,6 +210,7 @@ enum PushChannel {
     'reply' || 'test' => reply,
     'approval' => approval,
     'job' => job,
+    'usage' => usage,
     _ => null,
   };
 }

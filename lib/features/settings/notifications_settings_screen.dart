@@ -1,5 +1,6 @@
-/// Notifications: one master switch, then per event (a reply, an approval, a finished job) whether to tell the person,
-/// in which words, and whether the notification also says what happened.
+/// Notifications: one master switch, then per event (a reply, an approval, a finished job, a provider about to run out)
+/// whether to tell the person, in which words, and whether the notification also says what happened. Usage alerts also
+/// have a switch per provider.
 ///
 /// The words are the person's own. The server renders every notice from these settings, so an event in "Only my text"
 /// mode never sends a word of content to the phone.
@@ -11,7 +12,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/genui_providers.dart';
 import '../../app/push_providers.dart';
+import '../../app/usage.dart';
 import '../../data/push/push_models.dart';
 import '../../data/push/push_stream_client.dart';
 import '../../design/components/controls.dart';
@@ -37,18 +40,21 @@ extension on PushEvent {
     PushEvent.reply => 'A reply',
     PushEvent.approval => 'Needs your approval',
     PushEvent.job => 'A scheduled job finished',
+    PushEvent.usage => 'A provider running out',
   };
 
   String get group => switch (this) {
     PushEvent.reply => 'Replies',
     PushEvent.approval => 'Approvals',
     PushEvent.job => 'Scheduled jobs',
+    PushEvent.usage => 'Usage alerts',
   };
 
   String get sub => switch (this) {
     PushEvent.reply => 'When a chat you are waiting on has an answer',
     PushEvent.approval => 'When Hermes asks before it runs something',
     PushEvent.job => 'When a scheduled job has run',
+    PushEvent.usage => 'When a provider is about to run out',
   };
 }
 
@@ -239,6 +245,19 @@ class _EventGroupState extends ConsumerState<_EventGroup> {
   Widget build(BuildContext context) {
     final settings = ref.watch(pushSettingsProvider).of(widget.event);
     final theme = context.iris;
+    final usage = widget.event == PushEvent.usage;
+    if (usage) {
+      final plugin = ref.watch(genUiPluginProvider);
+      if (plugin.isLoading && !plugin.hasValue) return const SizedBox.shrink();
+      if (!(plugin.value?.has('usage') ?? false)) {
+        return IrisSettingsGroup(
+          title: widget.event.group,
+          children: const [
+            IrisSettingsRow(label: 'Usage alerts need a newer Iris plugin.'),
+          ],
+        );
+      }
+    }
     return IrisSettingsGroup(
       title: widget.event.group,
       children: [
@@ -279,7 +298,36 @@ class _EventGroupState extends ConsumerState<_EventGroup> {
               ],
             ),
           ),
+        if (usage && settings.on)
+          for (final provider in _usageProviders())
+            IrisSettingsRow(
+              label: provider.name,
+              trailing: IrisSwitch(
+                value: !settings.muted.contains(provider.slug),
+                semanticLabel: provider.name,
+                onChanged: (on) => _save(
+                  (s) => s.copyWith(
+                    muted: on
+                        ? [
+                            for (final slug in s.muted)
+                              if (slug != provider.slug) slug,
+                          ]
+                        : [...s.muted, provider.slug],
+                  ),
+                ),
+              ),
+            ),
       ],
     );
+  }
+
+  /// The providers that report usage, in the gateway's order.
+  List<({String slug, String name})> _usageProviders() {
+    final options = ref.watch(usageOptionsProvider).value;
+    if (options == null) return const [];
+    return [
+      for (final provider in options.providers)
+        if (provider.usage != null) (slug: provider.slug, name: provider.name),
+    ];
   }
 }

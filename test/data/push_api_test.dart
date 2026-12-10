@@ -133,6 +133,7 @@ void main() {
         'reply',
         'approval',
         'job',
+        'usage',
       ]);
     });
 

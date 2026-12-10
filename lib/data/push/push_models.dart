@@ -4,7 +4,9 @@ library;
 
 import 'dart:convert';
 
-/// The three things worth a notification.
+import 'package:flutter/foundation.dart';
+
+/// The things worth a notification.
 enum PushEvent {
   /// A reply in a chat the person is waiting on.
   reply,
@@ -14,6 +16,9 @@ enum PushEvent {
 
   /// A scheduled job finished.
   job,
+
+  /// A provider's usage window is about to run out (a pace forecast, or 95% used).
+  usage,
 }
 
 /// What a notification shows besides the person's own words.
@@ -35,6 +40,7 @@ final class PushEventSettings {
     required this.on,
     required this.text,
     required this.mode,
+    this.muted = const [],
   });
 
   static const defaultText = 'Attention!';
@@ -43,6 +49,9 @@ final class PushEventSettings {
   final bool on;
   final String text;
   final PushMode mode;
+
+  /// Provider slugs whose usage alerts are off ([PushEvent.usage] only).
+  final List<String> muted;
 
   /// [raw] as the server stores it: trimmed, at most [maxText] characters, never empty.
   static String cleanText(String raw) {
@@ -54,24 +63,41 @@ final class PushEventSettings {
     return cut.trimRight();
   }
 
-  PushEventSettings copyWith({bool? on, String? text, PushMode? mode}) =>
-      PushEventSettings(
-        on: on ?? this.on,
-        text: text ?? this.text,
-        mode: mode ?? this.mode,
-      );
+  PushEventSettings copyWith({
+    bool? on,
+    String? text,
+    PushMode? mode,
+    List<String>? muted,
+  }) => PushEventSettings(
+    on: on ?? this.on,
+    text: text ?? this.text,
+    mode: mode ?? this.mode,
+    muted: muted ?? this.muted,
+  );
 
-  Map<String, Object?> toJson() => {'on': on, 'text': text, 'mode': mode.wire};
+  Map<String, Object?> toJson() => {
+    'on': on,
+    'text': text,
+    'mode': mode.wire,
+    if (muted.isNotEmpty) 'muted': muted,
+  };
 
   /// [json] over [fallback]: a field that is missing or the wrong type keeps the fallback's value.
   static PushEventSettings read(Object? json, PushEventSettings fallback) {
     if (json is! Map) return fallback;
     final on = json['on'];
     final text = json['text'];
+    final muted = json['muted'];
     return PushEventSettings(
       on: on is bool ? on : fallback.on,
       text: text is String ? cleanText(text) : fallback.text,
       mode: PushMode.fromWire(json['mode']) ?? fallback.mode,
+      muted: muted is List
+          ? [
+              for (final slug in muted)
+                if (slug is String && slug.isNotEmpty) slug,
+            ]
+          : fallback.muted,
     );
   }
 
@@ -80,10 +106,11 @@ final class PushEventSettings {
       other is PushEventSettings &&
       other.on == on &&
       other.text == text &&
-      other.mode == mode;
+      other.mode == mode &&
+      listEquals(other.muted, muted);
 
   @override
-  int get hashCode => Object.hash(on, text, mode);
+  int get hashCode => Object.hash(on, text, mode, Object.hashAll(muted));
 }
 
 final class PushSettings {
@@ -102,6 +129,11 @@ final class PushSettings {
       mode: PushMode.content,
     ),
     PushEvent.job: PushEventSettings(
+      on: true,
+      text: PushEventSettings.defaultText,
+      mode: PushMode.content,
+    ),
+    PushEvent.usage: PushEventSettings(
       on: true,
       text: PushEventSettings.defaultText,
       mode: PushMode.content,
@@ -162,10 +194,11 @@ final class PushNotice {
 
   final String eventId;
 
-  /// `reply`, `approval`, `job`, `approval_done` (withdraws an approval's notification) or `test`.
+  /// `reply`, `approval`, `job`, `usage`, `approval_done` (withdraws an approval's notification) or `test`.
   final String kind;
 
-  /// The stored chat id, or a scheduled run's `cron_<job id>_<date>_<time>`.
+  /// The stored chat id, or a scheduled run's `cron_<job id>_<date>_<time>`. Empty for `usage`, which is about no
+  /// chat.
   final String sessionId;
 
   /// The person's own words.
@@ -179,12 +212,12 @@ final class PushNotice {
   static String? _text(Object? value) =>
       value is String && value.isNotEmpty ? value : null;
 
-  /// Null when [json] lacks an id, a kind or a session.
+  /// Null when [json] lacks an id, a kind or (for any kind but `usage`) a session.
   static PushNotice? fromJson(Object? json) {
     if (json is! Map) return null;
     final eventId = _text(json['event_id']);
     final kind = _text(json['kind']);
-    final session = _text(json['session_id']);
+    final session = kind == 'usage' ? '' : _text(json['session_id']);
     if (eventId == null || kind == null || session == null) return null;
     return PushNotice(
       eventId: eventId,

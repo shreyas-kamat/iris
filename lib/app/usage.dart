@@ -15,6 +15,9 @@ import '../core/result.dart';
 import '../data/chat/chat_models.dart';
 import '../data/prefs/preferences_store.dart';
 import '../data/rpc/dashboard_session.dart';
+import '../data/usage/usage_api.dart';
+import '../data/usage/usage_models.dart';
+import 'genui_providers.dart';
 import 'preferences.dart';
 import 'providers.dart';
 
@@ -33,10 +36,9 @@ class UsageSelection extends Notifier<List<String>> {
   List<String> build() {
     final server = ref.watch(activeServerIdProvider);
     if (server == null) return fallback;
-    final raw = ref.read(preferencesProvider)[(
-      server,
-      PreferenceKeys.usageProviders,
-    )];
+    final raw = ref.read(
+      preferencesProvider,
+    )[(server, PreferenceKeys.usageProviders)];
     if (raw == null) return fallback;
     try {
       final decoded = jsonDecode(raw);
@@ -164,3 +166,49 @@ final providerUsageProvider = Provider<AsyncValue<List<UsageRow>>>((ref) {
               ),
       );
 });
+
+/// The plugin's usage route for the active server and profile. Null when there is no live server (the demo has none).
+final usageApiProvider = FutureProvider<UsageApi?>((ref) async {
+  final profile = ref.watch(activeProfileProvider);
+  final session = await ref.watch(activeSessionProvider.future);
+  if (session == null) return null;
+  return DashboardUsageApi(session.connection.client, profile: profile);
+});
+
+/// What the plugin's sampler last saw, with the run-out forecast. Null unless the link is live and the plugin reports
+/// `usage`. Asked again whenever [usageOptionsProvider] is (home appearing, pull-to-refresh).
+final usageReportProvider = FutureProvider<UsageReport?>((ref) async {
+  final live = ref.watch(
+    activeLinkProvider.select((link) => link.value?.phase == LinkPhase.live),
+  );
+  if (!live) return null;
+  // Follows the gateway's usage: a refresh there is a refresh here.
+  await ref.watch(usageOptionsProvider.future);
+  final plugin = await ref.watch(genUiPluginProvider.future);
+  if (plugin == null || !plugin.has('usage')) return null;
+  final api = await ref.watch(usageApiProvider.future);
+  if (api == null) return null;
+  return (await api.report()).valueOrNull;
+});
+
+/// When [slug]'s [windowLabel] window (of [accountLabel], for a pooled provider) runs out at its current pace, if the
+/// sampler has an active forecast for it.
+DateTime? forecastFor(
+  UsageReport? report,
+  String slug,
+  String windowLabel, {
+  String? accountLabel,
+}) {
+  if (report == null) return null;
+  for (final provider in report.providers) {
+    if (provider.slug != slug) continue;
+    for (final window in provider.windows) {
+      if (window.label == windowLabel &&
+          window.accountLabel == accountLabel &&
+          window.forecastActive) {
+        return window.runsOutAt;
+      }
+    }
+  }
+  return null;
+}

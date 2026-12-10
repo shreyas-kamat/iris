@@ -40,6 +40,8 @@ class PushRouter {
       case 'job':
         unawaited(prioritiseSync(_ref, tap.sessionId));
         await _openJob(tap);
+      case PushTap.usage:
+        _openHome();
       default:
         return;
     }
@@ -64,6 +66,10 @@ class PushRouter {
 
     unawaited(attempt(0));
   }
+
+  /// Home shows the usage strip: close whatever is open over it.
+  void _openHome() =>
+      irisNavigatorKey.currentState?.popUntil((route) => route.isFirst);
 
   Future<void> _openChat(PushTap tap) async {
     final chat = await _ref.read(activeChatProvider.future);

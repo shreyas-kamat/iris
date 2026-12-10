@@ -132,4 +132,23 @@ void main() {
       expect(tap.jobId, isNull);
     });
   });
+
+  group('usage taps', () {
+    test('a usage tap opens home', () {
+      final tap = PushTap.fromJsonString(
+        '{"kind":"usage","session_id":"","event_id":"e9"}',
+      );
+      expect(tap, isNotNull);
+      expect(tap!.kind, PushTap.usage);
+      expect(tap.sessionId, '');
+      expect(tap.eventId, 'e9');
+      // From APNs, with the plugin's fields under `iris` and no session at all.
+      expect(
+        PushTap.fromPayload({
+          'iris': {'kind': 'usage'},
+        })?.kind,
+        PushTap.usage,
+      );
+    });
+  });
 }
