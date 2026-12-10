@@ -61,10 +61,11 @@ newest last. Models are the minimum; a higher one is fine.
 | L-spec | Brainstorm and design | Opus | deferred by the user (see journal) | |
 | L-plan | Implementation plan with segment table | Opus | deferred by the user | |
 | L-build | Per the plan (mostly Haiku/Sonnet) | per plan | deferred by the user | |
-| 9.7 | **Voice extras** (`feat/voice-extras`): needs Phase 8 merged | | | |
-| V-spec | Brainstorm and design | Opus | todo | |
+| 9.7 | **Voice extras** (`feat/voice-extras`): Gemini Live only (Live Activity split out, below) | | | |
+| V-spec | Brainstorm and design (`2026-12-11-gemini-live-design.md`) | Opus | doing (awaiting the user's review) | |
 | V-plan | Implementation plan with segment table | Opus | todo | |
-| V-build | Per the plan (Opus for Live Activity) | per plan | todo | |
+| V-build | Per the plan | per plan | todo | |
+| 9.7b | **iOS Live Activity / Dynamic Island** (D2): split out by the user; needs a Mac session | Opus | deferred by the user | |
 
 Each subphase ends with its own final review and PR (the plan's last segment, Opus); add that row when the plan is
 written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7 last are fixed.
@@ -1395,3 +1396,15 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
   no spec written. Resume it with L-spec when the user asks.
 - Next: **9.7 Voice extras**, V-spec (Opus, `superpowers:brainstorming`), branch `feat/voice-extras` (Phase 8 voice is
   merged, `b0a64c3`).
+
+### 9.7 V-spec — doing — 2026-12-11 — Opus 5.5
+- Branch `feat/voice-extras` created from `feat/usage-widgets` at `4f71d8b` (= `feat/push` `e7aa956` plus two log
+  commits), not from `main`, which lacks 9.2-9.5.
+- Read-only look at the user's server (with their yes): Hermes `0e427d788d` (2026-10-13) has only `chained` and
+  `gpt-live` (`tools/voice_live.py`); no Gemini Live. GPT-Live's session route needs only an OpenAI key, not the mode.
+  Gemini Live exists only as community Desktop-app plugins (`hermes-gemini-live`, `livetalk`).
+- User's decisions: 9.7 is Gemini Live parity with GPT-Live; approach A (plugin mints single-use Gemini tokens, phone
+  talks to Google, delegations as `voice-live` turns); the person picks the live engine in Iris, per server and
+  profile; the iOS Live Activity is split out until a Mac session (row 9.7b).
+- Spec written: `docs/superpowers/specs/2026-12-11-gemini-live-design.md`. No product code.
+- Next: the user reviews the spec; on approval, V-plan (`superpowers:writing-plans`).
