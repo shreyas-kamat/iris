@@ -95,7 +95,7 @@ Two kinds of glass, because blur only shows when something moves underneath:
 
 The page behind is Graphite: a top-to-bottom fall from `#17171C` to `#0E0E12`.
 
-**Light (my call, to be shown with the foundation's mockups):** the light glass from the first mockup: a pale page with a
+**Light (approved 2026-12-11 in `foundation-sheet.html`):** the light glass from the first mockup: a pale page with a
 faint, cool grey-blue wash (not violet, so the orb stays the only colour), white glass cards, soft shadows tinted to
 the page's hue rather than grey.
 

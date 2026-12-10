@@ -15,8 +15,13 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | B2-B4 | Goldens, device pass, review: folded into 10.4 by the redesign spec | | done | n/a |
 | R-spec | Redesign brainstorm with browser mockups, written design | Opus | done | d58e9b5 |
 | 10.2 | Foundation (`feat/redesign-foundation`) | | | |
-| FD-plan | Light-mode and component-sheet mockups for approval, then the implementation plan with segment table | Opus | doing | |
-| FD-build | Per the plan | per plan | todo | |
+| FD-plan | Light-mode and component-sheet mockups for approval, then the implementation plan with segment table | Opus | done | see journal |
+| FD1 | Tasks 1 to 4: calm springs, Graphite, glass tokens and type, glass box | Sonnet | todo | |
+| FD2 | Tasks 5 to 10: cards and lit edge, settings rows, segmented, switch and buttons, sheets, page ground | Sonnet | todo | |
+| FD3 | Tasks 11 and 12: slide-in route with edge swipe, page scaffold | Opus | todo | |
+| FD4 | Task 13: gallery, design language, goldens | Haiku | todo | |
+| FD5 | Task 14: device pass | Sonnet | todo | |
+| FD6 | Task 15: final review, PR | Opus | todo | |
 | 10.3 | Home and the chat list (`feat/redesign-home`) | | | |
 | HM-mock | Browser mockups of home in the new look, approved by the user | Opus | todo | |
 | HM-plan | Implementation plan with segment table | Opus | todo | |
@@ -163,3 +168,17 @@ subphase ends with a final review and PR row (Opus); add it when the plan is wri
 - The user approved the redesign spec as written ("approved"), including the calls listed in it.
 - FD-plan started on Opus on `feat/redesign-foundation`, branched from `feat/thinking-bubble` (d58e9b5).
 - Next: FD-plan, light-mode and component-sheet mockups.
+
+### FD-plan - Foundation plan - done - 2026-12-11 - Opus
+
+- The user approved the light mode and component sheet mockup (`foundation-sheet.html`): light is a pale page with a
+  faint grey-blue wash, white glass, tinted shadows; primary controls are ink, not violet.
+- Plan written: `plans/2026-12-11-redesign-foundation.md`, 15 tasks in six segments (FD1 to FD6).
+- Decisions for later tasks: the theme resolves to the new `IrisSkin.graphite` whatever skin is saved; existing
+  components keep their APIs and turn glass, so every screen changes look in this subphase; screen-specific font sizes
+  are trimmed per area later.
+- Next: FD1 (Sonnet), Task 1 of `2026-12-11-redesign-foundation.md`.
+
+### segment FD-plan complete
+
+- Next segment: FD1 on **Sonnet**, Task 1 (Calm springs).
