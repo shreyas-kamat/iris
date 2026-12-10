@@ -490,10 +490,10 @@ Needs the user, the server and the Moto G45. Every server step needs a yes in th
 
 ### Task 11: Final review and PR
 
-- [ ] **Step 1:** Review `b79f16f..HEAD` against the spec, the Global Constraints and the Review Focus.
+- [x] **Step 1:** Review `b79f16f..HEAD` against the spec, the Global Constraints and the Review Focus.
   - Grep that no credential or conversation text reaches a usage event, the snapshot, a log line or the route.
   - Check that every new route sits behind auth (`test_auth.py`).
-- [ ] **Step 2:** Run the checks:
+- [x] **Step 2:** Run the checks:
   - `flutter analyze lib test` → No issues found.
   - `flutter test --exclude-tags live` passes.
   - The plugin's pytest passes.

@@ -56,7 +56,7 @@ newest last. Models are the minimum; a higher one is fine.
 | WB2 | Tasks 4–6: app data, settings and tap, strip, snapshot | Sonnet | done (Opus 5.5) | `1a8d119` |
 | WB3 | Tasks 7–9: Android service refresh, Android widget, iOS widget | Opus | done (Swift not compiled) | `24d1b86` |
 | WB4 | Task 10: live install and device pass (Moto G45) | Sonnet | deferred by the user (Step 1 done; Steps 2-4 not run) | `96538d0` |
-| WB5 | Task 11: final review, PR | Opus | todo | |
+| WB5 | Task 11: final review, PR | Opus | doing (Steps 1-2 done; PR waits for the user's yes) | `83190f5` |
 | 9.6 | **Localisation** (`feat/l10n`) | | | |
 | L-spec | Brainstorm and design | Opus | todo | |
 | L-plan | Implementation plan with segment table | Opus | todo | |
@@ -1365,3 +1365,17 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 ### WB4 — deferred — 2026-12-10 — Sonnet 5.5
 - The user deferred the device pass. Not run: forced alert and tap, muting, both widgets on the home screen, background refresh, stale stamp, server switch and sign-out clearing, strip comparison. No RESULTS.md. Nothing Android-widget or notification related has been seen on a phone.
 - Next: **WB5** (Opus), Task 11 (final review; PR only on the user's yes). Run the WB4 Steps 2-4 whenever the phone is available.
+
+### WB5 Task 11 Steps 1-2 — final review and checks — done — 2026-12-10 — Opus 5.5
+- Running as Opus 5.5. Git matched the log (WB4 `96538d0`; HEAD `0244146`); only regenerated `windows/flutter/*` and unrelated untracked drafts.
+- Commits: bf23291 fix(usage): restamp the widget when the same numbers are confirmed again; d8a76fa fix(usage): always send the muted list so the last provider can be unmuted; 83190f5 fix(plugin): keep Hermes account ids out of the usage collapse tag
+- Review findings, each fixed with a test that failed first:
+  1. The app rewrote the snapshot only when the numbers changed, so identical numbers confirmed again left the "as of" stamp old and the widget turned stale-red after an hour although Iris had fresh numbers (the only writer on iOS). It now restamps identical numbers once the last write is 5 min old.
+  2. `PushEventSettings.toJson` left `muted` out when empty, and the server merges a PATCH key by key, so turning the last muted provider back on never reached the server. `usage` now always sends `muted`.
+  3. The outbox event's `collapse` held the Hermes account id (`usage-<alert>-<provider>/<account id>/<window>`), which reaches the phone in content mode; the Global Constraints allow names, labels, percentages and times only. It is now `usage-<alert>-<16 hex of sha256(key)>`.
+- Checked and clean: every route behind auth (`test_auth.py` walks all routes, `/usage` included); plugin and app logs carry failure types only; snapshot and route carry names, labels, percentages and times; Review Focus 1-5 each pinned by their tests; Android and iOS widgets hide a passed run-out time and redraw every 30 min (so a passed run-out can show up to 30 min late if nothing writes; accepted).
+- Not fixed (nits): `lib/data/usage/widget_snapshot.dart` imports `lib/app/usage.dart` (data -> app layer, pulled into the service isolate); Android `ForegroundTaskEventAction.repeat(300000)` also ticks for a call-only service (returns at once).
+- Verified: `flutter analyze lib test` -> No issues found!; `flutter test --exclude-tags live` -> 2259 pass, 4 skipped; plugin `python -m pytest` -> 560 pass, 3 skipped; `tools/build_skill_refs.py --check` clean; `flutter build apk --release --split-per-abi --target-platform android-arm64` -> built app-arm64-v8a-release.apk (45.0 MB).
+- Release note: fix 3 changes the plugin after the `hermes-iris-v0.5.1` tag; the server and the app's pin still run 0.5.1 (the old collapse tag) until a 0.5.2 release on the user's yes.
+- Deviations: none. WB4 Steps 2-4 (device pass) remain deferred: no usage notification or Android widget has been seen on a phone; Swift not compiled (ios-deferred I6).
+- Next: Step 3, push and PR (base `feat/push`) only with the user's yes; ask whether to release plugin 0.5.2 first.
