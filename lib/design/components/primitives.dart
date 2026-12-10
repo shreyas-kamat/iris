@@ -8,13 +8,9 @@ import '../tokens/metrics.dart';
 import '../tokens/motion.dart';
 import '../tokens/palette.dart';
 
-/// The interface speaking in its own voice: small, mono, uppercase, tracked.
-///
-/// Used for section headings, tool names, status words, field labels — anything
-/// the app says *about* the conversation rather than as part of it. The
-/// uppercasing happens at render time so the semantic string stays sentence
-/// case for screen readers, which would otherwise spell out short labels letter
-/// by letter.
+/// A label: section headings, tool names, status words, field names - anything
+/// the app says *about* the conversation rather than as part of it. Sentence
+/// case, as written.
 class IrisLabel extends StatelessWidget {
   const IrisLabel(this.text, {this.color, this.small = false, super.key});
 
@@ -25,23 +21,10 @@ class IrisLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = context.type;
-    return Semantics(
-      label: text,
-      excludeSemantics: true,
-      child: Text(
-        text.toUpperCase(),
-        // Labels are already near the floor of legible size, so they scale with
-        // the user's setting like everything else - but only to a point. Tracked
-        // uppercase mono grows wider much faster than it grows taller, and past
-        // about 1.6x a two-word label wraps mid-word and stops being a label.
-        // Above that the size is capped and the space goes to the content the
-        // label is naming, which is what the person actually came to read.
-        textScaler: TextScaler.linear(
-          MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6),
-        ),
-        style: (small ? type.labelSmall : type.label).copyWith(
-          color: color ?? context.palette.inkMuted,
-        ),
+    return Text(
+      text,
+      style: (small ? type.labelSmall : type.label).copyWith(
+        color: color ?? context.palette.inkMuted,
       ),
     );
   }
@@ -151,7 +134,7 @@ class IrisChip extends StatelessWidget {
   }) => IrisChip(
     text,
     key: key,
-    color: palette.colorFor(state),
+    color: palette.chipInk(state),
     background: palette.quietFor(state),
     leading: leading,
   );

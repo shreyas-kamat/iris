@@ -96,7 +96,7 @@ void main() {
         onAttach: (_) {},
       ),
     );
-    expect(find.text('5 / 5 FILES'), findsOneWidget);
+    expect(find.text('5 / 5 files'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Attach'));
     await tester.pumpAndSettle();
     expect(find.text('Photos'), findsNothing);

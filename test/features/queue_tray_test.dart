@@ -72,7 +72,7 @@ void main() {
         onClear: () => clear = true,
       ),
     );
-    expect(find.text('PAUSED'), findsOneWidget);
+    expect(find.text('Paused'), findsOneWidget);
     await tester.tap(find.text('Send next'));
     await tester.tap(find.text('Clear'));
     expect(next && clear, isTrue);

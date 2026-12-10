@@ -78,7 +78,7 @@ void main() {
     expect(find.text('Connected'), findsOneWidget);
     expect(find.textContaining('0.9.1'), findsOneWidget);
     // IrisChip renders its label through IrisLabel, which is upper-cased.
-    expect(find.text('PROFILES'), findsOneWidget);
+    expect(find.text('Profiles'), findsOneWidget);
   });
 
   testWidgets('an access gate is named', (tester) async {

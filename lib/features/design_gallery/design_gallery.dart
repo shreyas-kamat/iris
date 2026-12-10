@@ -131,8 +131,11 @@ class _SkinPicker extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(themeControllerProvider).skin;
+    // The swatch is 42 (circle and gap) plus one line of label, which grows
+    // with the person's text size.
+    final label = MediaQuery.textScalerOf(context).scale(12 * 1.2);
     return SizedBox(
-      height: 64,
+      height: label + 44 > 64 ? label + 44 : 64,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: IrisSpace.lg),

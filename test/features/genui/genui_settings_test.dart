@@ -96,7 +96,7 @@ void main() {
     await tester.pumpWidget(settings(installed: false));
     await settle(tester);
     await tester.ensureVisible(find.text('Not installed'));
-    expect(find.text('GENERATED DISPLAYS'), findsOneWidget);
+    expect(find.text('Generated displays'), findsWidgets);
     expect(find.text('Not installed'), findsOneWidget);
     expect(find.textContaining('hermes-iris'), findsOneWidget);
     expect(find.byWidgetPredicate(_isGenUiSwitch), findsNothing);

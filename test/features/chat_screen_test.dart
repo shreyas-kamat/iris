@@ -214,7 +214,7 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 500));
         expect(tester.takeException(), isNull);
-        expect(find.text('CONNECT · 8 ITEMS'), findsOneWidget);
+        expect(find.text('Connect · 8 items'), findsOneWidget);
         final composer = tester.getRect(find.byType(Composer));
         expect(composer.bottom, lessThanOrEqualTo(568));
         expect(composer.top, lessThan(568));
@@ -367,7 +367,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await settle(tester);
       // IrisLabel upper-cases its text.
-      expect(find.text('OPENAI CODEX'), findsOneWidget);
+      expect(find.text('OpenAI Codex'), findsOneWidget);
       await tester.tap(find.text('gpt-6-luna'));
       await tester.pump(const Duration(milliseconds: 400));
       await settle(tester);
@@ -795,7 +795,7 @@ void main() {
         find.textContaining('Parent chat', findRichText: true),
         findsOneWidget,
       );
-      expect(find.text('BRANCHED HERE · 14:02'), findsOneWidget);
+      expect(find.text('Branched here · 14:02'), findsOneWidget);
     },
   );
 
@@ -861,7 +861,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(find.text('Up to 5 files per message.'), findsOneWidget);
-    expect(find.text('5 / 5 FILES'), findsOneWidget);
+    expect(find.text('5 / 5 files'), findsOneWidget);
     semantics.dispose();
   });
 

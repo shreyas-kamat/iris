@@ -67,7 +67,7 @@ void main() {
     await settle(tester);
 
     expect(find.textContaining('Backend engineer'), findsOneWidget);
-    expect(find.text('PYTHON'), findsOneWidget);
+    expect(find.text('Python'), findsOneWidget);
     expect(find.text('Deploy status'), findsOneWidget);
     expect(find.text('Deploy decision'), findsOneWidget);
     expect(
@@ -78,7 +78,7 @@ void main() {
     // The sample is bound as `data`, so the live card shows it.
     expect(find.byType(OpenUiView), findsNWidgets(2));
     expect(find.text('api'), findsOneWidget);
-    expect(find.text('DOCKS ABOVE THE COMPOSER'), findsOneWidget);
+    expect(find.text('Docks above the composer'), findsOneWidget);
     expect(api.calls, contains('templates:all'));
   });
 
@@ -207,8 +207,8 @@ void main() {
       await settle(tester);
 
       expect(find.text('Opened in full 6 of 8 times.'), findsOneWidget);
-      expect(find.text('NOW'), findsOneWidget);
-      expect(find.text('PROPOSED'), findsOneWidget);
+      expect(find.text('Now'), findsOneWidget);
+      expect(find.text('Proposed'), findsOneWidget);
       // Before and after are both drawn live.
       expect(find.byType(OpenUiView), findsNWidgets(2));
       expect(find.text('api'), findsOneWidget);
@@ -265,7 +265,7 @@ void main() {
 
       expect(find.text('Never opened in a month.'), findsOneWidget);
       expect(find.textContaining('retire'), findsWidgets);
-      expect(find.text('PROPOSED'), findsNothing);
+      expect(find.text('Proposed'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('apply-deploy')));
       await settle(tester);
 
@@ -312,7 +312,10 @@ void main() {
     await tester.pumpWidget(screen());
     await tester.pump();
     final scopes = tester.widgetList<PopScope<Object?>>(
-      find.descendant(of: find.byType(StudyReviewScreen), matching: find.byWidgetPredicate((w) => w is PopScope)),
+      find.descendant(
+        of: find.byType(StudyReviewScreen),
+        matching: find.byWidgetPredicate((w) => w is PopScope),
+      ),
     );
     expect(scopes, isNotEmpty);
     // A screen that sets onBack to maybePop makes canPop false, and maybePop then calls

@@ -178,6 +178,20 @@ void main() {
     });
   });
 
+  test('chip text passes AA for small text on its tint', () {
+    // Chip labels are 12 px, so the large-text floor above is not enough.
+    for (final entry in palettes.entries) {
+      final p = entry.value;
+      for (final state in AgentState.values) {
+        expect(
+          contrast(p.chipInk(state), p.quietFor(state)),
+          greaterThanOrEqualTo(4.5),
+          reason: '${entry.key}: ${state.name} chip text',
+        );
+      }
+    }
+  });
+
   group('structure', () {
     test('a hairline is visible against the surfaces it divides', () {
       // Below this a divider is decoration rather than structure, and the

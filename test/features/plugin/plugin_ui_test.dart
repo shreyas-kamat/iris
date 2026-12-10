@@ -136,7 +136,7 @@ void main() {
     testWidgets('shows Not installed with an Install button', (tester) async {
       await tester.pumpWidget(section());
       await settle(tester);
-      expect(find.text('IRIS PLUGIN'), findsOneWidget);
+      expect(find.text('Iris plugin'), findsWidgets);
       expect(find.text('Not installed'), findsOneWidget);
       expect(find.widgetWithText(IrisButton, 'Install'), findsOneWidget);
     });
@@ -298,7 +298,7 @@ void main() {
     testWidgets('is hidden in the demo', (tester) async {
       await tester.pumpWidget(section(demo: true, status: null));
       await settle(tester);
-      expect(find.text('IRIS PLUGIN'), findsNothing);
+      expect(find.text('Iris plugin'), findsNothing);
       expect(find.byType(IrisButton), findsNothing);
     });
 

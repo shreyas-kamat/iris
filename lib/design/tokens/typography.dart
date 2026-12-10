@@ -1,26 +1,15 @@
 /// The Iris type system.
 ///
-/// ## The move: mono is the voice of the interface
+/// ## Two faces, one rule
 ///
-/// The usual arrangement gives prose to a sans and code to a mono. Iris inverts
-/// half of it. Mono carries the *interface's own voice* — section labels, status
-/// chips, tool names, timestamps, counts — set small, uppercase and tracked out.
-/// Sans carries what people write and what the model says.
+/// Instrument Serif italic is the one title line of a screen: the greeting, a
+/// page's name. Geist is everything else, in two weights, regular and medium.
+/// Mono is kept for what really is machine text - code, tool names, tool output
+/// - inside the transcript; what the app says on its own behalf (times, counts,
+/// names) is Geist.
 ///
-/// The reason is that this app is an instrument pointed at a machine. Almost
-/// everything the interface says on its own behalf is machine fact: a tool name,
-/// a cron expression, an exit code, a token count, a path. Setting those in the
-/// same face as the agent's prose flattens a distinction the reader actually
-/// needs. Setting them in mono means you can tell, at a glance and without
-/// reading, whether a line is something the agent said or something the app is
-/// reporting about it.
-///
-/// It also does the identity work. A transcript is mostly text, so type *is* the
-/// design here; there is no room for ornament and no reason for it.
-///
-/// Geist and Geist Mono are a designed pair, which keeps the two voices related
-/// rather than merely adjacent, and Geist Mono's figures are unusually good —
-/// which matters when half the interface is numbers.
+/// Type *is* most of the design here: a transcript is mostly text, so there is
+/// no room for ornament and no reason for it.
 library;
 
 import 'package:flutter/widgets.dart';
@@ -102,28 +91,26 @@ final class IrisTypography {
     return IrisTypography._(
       // Reserved for empty states and onboarding — the only places with room.
       // Negative tracking because Geist opens up at large sizes.
-      displayLarge: sans(34, FontWeight.w600, 1.12, tracking: -0.8),
-      display: sans(27, FontWeight.w600, 1.18, tracking: -0.5),
+      displayLarge: sans(34, FontWeight.w500, 1.12, tracking: -0.8),
+      display: sans(27, FontWeight.w500, 1.18, tracking: -0.5),
 
       // Screen titles and sheet headers.
-      title: sans(21, FontWeight.w600, 1.25, tracking: -0.3),
+      title: sans(21, FontWeight.w500, 1.25, tracking: -0.3),
 
       // Section headings inside a screen; also session row titles.
       heading: sans(16, FontWeight.w500, 1.35, tracking: -0.1),
 
-      // The transcript's default. 15.5 rather than a round 16 because at 16 a
-      // 390pt-wide phone fits about 42 characters per line and at 15.5 it fits
-      // 45 — closer to the 45–75 that long-form reading wants.
-      body: sans(15.5, FontWeight.w400, 1.55),
+      // The transcript's default. 15 fits about 46 characters per line on a
+      // 390pt-wide phone, inside the 45-75 that long-form reading wants.
+      body: sans(15, FontWeight.w400, 1.55),
       bodyLarge: sans(17, FontWeight.w400, 1.5),
 
       // Timestamps, secondary metadata. Sans because it sits under prose.
       caption: sans(13, FontWeight.w400, 1.4),
 
-      // The interface's own voice. Uppercase is applied by the widget, not
-      // baked in, so the string stays readable to a screen reader.
-      label: mono(11.5, FontWeight.w500, 1.2, tracking: 0.9),
-      labelSmall: mono(10, FontWeight.w500, 1.2, tracking: 1.1),
+      // Section labels, status words, field names. Sentence case, untracked.
+      label: sans(13, FontWeight.w500, 1.2),
+      labelSmall: sans(12, FontWeight.w500, 1.2),
 
       // Tool output, diffs, file contents. Tight leading so a block of output
       // reads as one object rather than a list of lines.
@@ -163,8 +150,7 @@ final class IrisTypography {
   final TextStyle bodyLarge;
   final TextStyle caption;
 
-  /// Small, tracked mono for interface labels. Render through `IrisLabel`,
-  /// which applies the uppercasing.
+  /// Interface labels, rendered through `IrisLabel`.
   final TextStyle label;
   final TextStyle labelSmall;
 

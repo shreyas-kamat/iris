@@ -64,7 +64,7 @@ void main() {
     tester,
   ) async {
     await pump(tester, options(reasoning: true, fast: true));
-    expect(find.text('REASONING EFFORT'), findsOneWidget);
+    expect(find.text('Reasoning effort'), findsOneWidget);
     for (final label in ['None', 'Low', 'Medium', 'High', 'Max']) {
       expect(find.text(label), findsOneWidget);
     }
@@ -94,7 +94,7 @@ void main() {
         ],
       ),
     );
-    final effort = tester.getTopLeft(find.text('REASONING EFFORT')).dy;
+    final effort = tester.getTopLeft(find.text('Reasoning effort')).dy;
     final filter = tester.getTopLeft(find.text('Filter models')).dy;
     expect(effort, lessThan(filter));
     expect(tester.getTopLeft(find.text('Fast mode')).dy, lessThan(filter));
@@ -102,12 +102,12 @@ void main() {
 
   testWidgets('unsupported controls are removed, not disabled', (tester) async {
     await pump(tester, options(reasoning: true, fast: false));
-    expect(find.text('REASONING EFFORT'), findsOneWidget);
+    expect(find.text('Reasoning effort'), findsOneWidget);
     expect(find.text('Fast mode'), findsNothing);
     // A fresh sheet: the first one keeps the options it loaded.
     await tester.pumpWidget(const SizedBox());
     await pump(tester, options(reasoning: false, fast: false));
-    expect(find.text('REASONING EFFORT'), findsNothing);
+    expect(find.text('Reasoning effort'), findsNothing);
     expect(find.text('Fast mode'), findsNothing);
   });
 
@@ -124,7 +124,7 @@ void main() {
         effort: ReasoningEffort.medium,
       ),
     );
-    expect(find.text('REASONING EFFORT'), findsOneWidget);
+    expect(find.text('Reasoning effort'), findsOneWidget);
     expect(find.text('Fast mode'), findsNothing);
   });
 

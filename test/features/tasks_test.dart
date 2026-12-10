@@ -8,6 +8,7 @@ import 'package:iris/core/result.dart';
 import 'package:iris/data/automation/kanban_models.dart';
 import 'package:iris/design/components/controls.dart';
 import 'package:iris/design/components/offline_line.dart';
+import 'package:iris/design/components/primitives.dart';
 import 'package:iris/design/components/sheet.dart';
 import 'package:iris/features/tasks/task_detail_screen.dart';
 import 'package:iris/features/tasks/tasks_tab.dart';
@@ -162,8 +163,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Blocked').first);
     await tester.pumpAndSettle();
-    expect(find.text('NEEDS INPUT'), findsOneWidget);
-    expect(find.text('DEPENDENCY'), findsOneWidget);
+    expect(find.text('needs input'), findsOneWidget);
+    expect(find.text('dependency'), findsOneWidget);
   });
 
   testWidgets('a system-set empty column says Hermes moves tasks there', (
@@ -323,8 +324,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('blocked by a parent'), findsOneWidget);
       // Rolled back: the header chip still names the column it was in.
-      expect(find.text('REVIEW'), findsOneWidget);
-      expect(find.text('DONE'), findsNothing);
+      expect(find.text('Review'), findsOneWidget);
+      expect(find.widgetWithText(IrisLabel, 'Done'), findsNothing);
     });
 
     testWidgets('a detail that fails to load says so and keeps the title', (

@@ -132,7 +132,7 @@ void main() {
 
       expect(find.text('Sign in with Nous Portal'), findsOneWidget);
       expect(find.text('Sign in with Okta SSO'), findsOneWidget);
-      expect(find.text('USERNAME'), findsNothing);
+      expect(find.text('Username'), findsNothing);
     });
 
     testWidgets('password plus browser shows the form and the button', (
@@ -142,8 +142,8 @@ void main() {
       await tester.pumpWidget(harness());
       await submitAddress(tester, 'https://h.example');
 
-      expect(find.text('USERNAME'), findsOneWidget);
-      expect(find.text('PASSWORD'), findsOneWidget);
+      expect(find.text('Username'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
       expect(find.text('Sign in with Nous Portal'), findsOneWidget);
     });
 
@@ -254,7 +254,7 @@ void main() {
 
   testWidgets('each mode shows its own example and help', (tester) async {
     await tester.pumpWidget(harness(mode: ConnectionMode.lan));
-    expect(find.text('SAME WI-FI'), findsOneWidget);
+    expect(find.text('Same Wi-Fi'), findsOneWidget);
     expect(find.text('http://192.168.1.20:9119'), findsOneWidget);
     expect(find.textContaining('ip addr'), findsOneWidget);
 
@@ -337,8 +337,8 @@ void main() {
     http.on('GET', '/api/auth/providers', (_) => FakeReply.cloudflareLogin());
     await tester.pumpWidget(harness());
     await submitAddress(tester, 'https://h.example');
-    expect(find.text('CLIENT ID'), findsOneWidget);
-    expect(find.text('CLIENT SECRET'), findsOneWidget);
+    expect(find.text('Client ID'), findsOneWidget);
+    expect(find.text('Client secret'), findsOneWidget);
     expect(find.textContaining('did not accept'), findsNothing);
   });
 
@@ -375,8 +375,8 @@ void main() {
       ..on('GET', '/api/status', (_) => FakeReply.json({'version': '0.9.1'}));
     await tester.pumpWidget(harness());
     await submitAddress(tester, 'https://h.example');
-    expect(find.text('USERNAME'), findsOneWidget);
-    expect(find.text('PASSWORD'), findsOneWidget);
+    expect(find.text('Username'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
     expect(find.textContaining('0.9.1'), findsOneWidget);
   });
 
@@ -385,6 +385,6 @@ void main() {
     await tester.pumpWidget(harness());
     await submitAddress(tester, 'https://h.example');
     // IrisLabel renders titles in capitals.
-    expect(find.text('NOT A HERMES DASHBOARD'), findsOneWidget);
+    expect(find.text('Not a Hermes dashboard'), findsOneWidget);
   });
 }

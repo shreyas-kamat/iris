@@ -293,7 +293,7 @@ void main() {
       200,
       scrollable: page(),
     );
-    expect(find.text('USAGE ALERTS'), findsOneWidget);
+    expect(find.text('Usage alerts'), findsOneWidget);
     expect(find.text('When a provider is about to run out'), findsOneWidget);
     expect(find.text('OpenAI Codex'), findsOneWidget);
     expect(find.text('OpenRouter'), findsNothing);

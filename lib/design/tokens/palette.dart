@@ -361,6 +361,26 @@ final class IrisPalette {
     hueFor(state),
   ).toColor();
 
+  /// The text of a state chip, on [quietFor].
+  ///
+  /// [colorFor] is tuned against the page and is too light, or in the dark too
+  /// dim, for 12 px text on a tint of itself. This leans it towards [ink] just
+  /// far enough to read, and leaves the states that already do alone.
+  Color chipInk(AgentState state) {
+    final base = colorFor(state);
+    final ground = quietFor(state);
+    for (var step = 0; step < 10; step++) {
+      final text = Color.lerp(base, ink, step / 10)!;
+      if (_contrast(text, ground) >= 4.5) return text;
+    }
+    return ink;
+  }
+
+  static double _contrast(Color a, Color b) {
+    final x = a.computeLuminance(), y = b.computeLuminance();
+    return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05);
+  }
+
   /// Builds a palette from a skin's three parameters.
   ///
   /// Deriving every role from `accentHue`, `neutralHue` and `chroma` is what

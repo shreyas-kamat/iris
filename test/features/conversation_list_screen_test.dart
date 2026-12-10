@@ -761,15 +761,15 @@ void main() {
   ) async {
     await tester.pumpWidget(home(twoChats));
     await settle(tester);
-    expect(find.text('PINNED'), findsNothing);
+    expect(find.text('Pinned'), findsNothing);
     await tester.longPress(find.text('Runbook'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pin'));
     await tester.pumpAndSettle();
-    expect(find.text('PINNED'), findsOneWidget);
+    expect(find.text('Pinned'), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('PINNED')).dy,
-      lessThan(tester.getTopLeft(find.text('RECENT')).dy),
+      tester.getTopLeft(find.text('Pinned')).dy,
+      lessThan(tester.getTopLeft(find.text('Recent')).dy),
     );
     expect(
       find.text('Runbook'),
@@ -790,13 +790,13 @@ void main() {
         ),
       );
       await settle(tester);
-      expect(find.text('PINNED'), findsOneWidget);
+      expect(find.text('Pinned'), findsOneWidget);
       await tester.longPress(find.text('Runbook'));
       await tester.pumpAndSettle();
       expect(find.text('Pin'), findsNothing);
       await tester.tap(find.text('Unpin'));
       await tester.pumpAndSettle();
-      expect(find.text('PINNED'), findsNothing);
+      expect(find.text('Pinned'), findsNothing);
     },
   );
 
@@ -819,8 +819,8 @@ void main() {
     );
     await settle(tester);
     await settle(tester);
-    expect(find.text('LIVE'), findsOneWidget);
-    expect(find.text('REPLYING'), findsOneWidget);
+    expect(find.text('Live'), findsOneWidget);
+    expect(find.text('Replying'), findsOneWidget);
   });
 
   testWidgets(
@@ -841,7 +841,7 @@ void main() {
       await settle(tester);
       expect(backend.conversationReads, ['old-1']);
       expect(find.text('Old notes'), findsOneWidget);
-      expect(find.text('PINNED'), findsOneWidget);
+      expect(find.text('Pinned'), findsOneWidget);
     },
   );
 
@@ -859,7 +859,7 @@ void main() {
     await settle(tester);
     await settle(tester);
     expect(backend.conversationReads, ['gone-1']);
-    expect(find.text('PINNED'), findsNothing);
+    expect(find.text('Pinned'), findsNothing);
   });
 
   testWidgets(
@@ -945,7 +945,7 @@ void main() {
         await tester.pumpWidget(home(threeChats));
         await settle(tester);
         await type(tester, 'backup');
-        expect(find.text('3 CHATS · 7 MATCHES'), findsOneWidget);
+        expect(find.text('3 chats · 7 matches'), findsOneWidget);
         expect(find.textContaining('4 matches'), findsOneWidget);
         expect(find.textContaining('1 match'), findsOneWidget);
       },
@@ -958,7 +958,7 @@ void main() {
       await tester.pumpWidget(home(threeChats));
       await settle(tester);
       await type(tester, 'backup');
-      expect(find.text('3 CHATS · 7 MATCHES'), findsOneWidget);
+      expect(find.text('3 chats · 7 matches'), findsOneWidget);
 
       await tester.tap(find.text('Hermes server runbook').last);
       await tester.pump(const Duration(milliseconds: 600));
@@ -969,7 +969,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await settle(tester);
 
-      expect(find.text('2 CHATS · 6 MATCHES'), findsOneWidget);
+      expect(find.text('2 chats · 6 matches'), findsOneWidget);
     });
 
     testWidgets('matched words are highlighted in the snippet', (tester) async {
@@ -1005,7 +1005,7 @@ void main() {
       await settle(tester);
       await tester.tap(find.byType(EditableText));
       await tester.pumpAndSettle();
-      expect(find.text('RECENT SEARCHES'), findsOneWidget);
+      expect(find.text('Recent searches'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('heartbeat')).dx,
         lessThan(tester.getTopLeft(find.text('passkey')).dx),
@@ -1032,7 +1032,7 @@ void main() {
         ),
       );
       await settle(tester);
-      expect(find.text('RECENT SEARCHES'), findsNothing);
+      expect(find.text('Recent searches'), findsNothing);
       expect(find.text(threeChats.first.title), findsOneWidget);
     });
 
