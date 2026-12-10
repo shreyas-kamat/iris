@@ -15,7 +15,7 @@ then the progress log, then the current subphase's plan.
 
 | Phase | Command | What | Why it exists |
 |---|---|---|---|
-| 10 | `/phase10` | **Fluid Iris**: thinking bubble, bubble shadows, then motion for chat, screens and voice | The user wants a more fluid UI with custom animation and a minimal thinking indicator |
+| 10 | `/phase10` | **Iris redesign**: glass, rounded cards, space and Calm motion across the whole app, area by area | The user finds the app cluttered and too colourful and wants it simple, beautiful and smooth (widened 2026-12-11) |
 | 11 | `/phase11` | **Server setup from Iris**: system facts through the plugin, voice advisor, optimisation proposals, server settings | The user wants to configure Hermes from the app, with consent |
 | 12 | `/phase12` | **Agent control**: goals, loops and heartbeats, checkpoints and rollback, delegated agents view | Hermes features Iris does not surface |
 | 13 | `/phase13` | **Server admin**: skills and hub, MCP manager, memory and SOUL editor, logs, gateway and updates, channels | Dashboard features worth having on a phone |
@@ -30,73 +30,41 @@ Phase 15 is numbered last but does not depend on 11 to 14; its fixes subphase (1
 A subphase with no spec starts with **Spec** and **Plan** stages, not code. "Scope" below is the starting point for
 that brainstorm, not a decision.
 
-### Phase 10: Fluid Iris
+### Phase 10: Iris redesign (was "Fluid Iris")
+
+On 2026-12-11 the user widened Phase 10 from chat motion to a redesign of the whole app: simple but beautiful, glass
+surfaces, rounded cards, space, and Calm motion everywhere. The design is
+`specs/2026-12-11-iris-redesign-design.md` (one spec for the whole phase; read it before any 10.x work). Mockups are in
+`.superpowers/brainstorm/186-1796934171/content/` (local only). The standards come from the `mobile-app-ui-design` skill
+(`~/.claude/skills/mobile-app-ui-design`, installed 2026-12-11); load it in every 10.x Mock and Plan stage.
 
 | # | Subphase | Spec / plan | Branch |
 |---|---|---|---|
-| 10.1 | **Thinking bubble** | `specs/2026-11-17-thinking-bubble-design.md`, `plans/2026-11-17-thinking-bubble.md` | `feat/thinking-bubble` |
-| 10.2 | **Bubble depth**: a soft shadow around the chat bubbles (detail below) | none yet | `feat/bubble-depth` |
-| 10.3 | **Chat motion**: message send (bubble rises from the composer), transcript entries arriving, send/stop morph, composer growth, tool cards opening | none yet | `feat/motion-chat` |
-| 10.4 | **Screen changes**: conversation row opening into its chat, tab switches, list first-load, sheets and menus, back gesture | none yet | `feat/motion-screens` |
-| 10.5 | **Voice motion**: mic button expanding into the call screen, orb mode changes, call end, captions | none yet | `feat/motion-voice` |
+| 10.1 | **Thinking bubble**: built (B1). Its goldens, device pass and review fold into 10.4 | `specs/2026-11-17-thinking-bubble-design.md`, `plans/2026-11-17-thinking-bubble.md` | `feat/thinking-bubble` |
+| 10.2 | **Foundation**: glass, radii, spacing, type, Calm motion tokens; shared components; light mode; gallery; design language rewritten | redesign spec; plan to write | `feat/redesign-foundation` |
+| 10.3 | **Home and the chat list**: cards, lit edge, launch sequence, card-to-chat open, Step back | redesign spec | `feat/redesign-home` |
+| 10.4 | **Chat**: header, bubbles, composer, send and arrive motion, tool cards; the rest of 10.1 | redesign spec | `feat/redesign-chat` |
+| 10.5 | **Settings as pages**: section list, one page per section, slide-in | redesign spec | `feat/redesign-settings` |
+| 10.6 | **Other screens**: profiles, servers, scheduled, tasks, displays, study, archive, search | redesign spec | `feat/redesign-screens` |
+| 10.7 | **Voice**: call screen in the new look and its motion | redesign spec | `feat/redesign-voice` |
+| 10.8 | **Onboarding**: welcome, connect, plugin install, demo | redesign spec | `feat/redesign-onboarding` |
 
-Carry into 10.3 to 10.5: the user said the current look is "too colourful" and wants "custom animations and beautiful
-screens". `docs/design-language.md` says springs never bounce and (after 10.1) only the orb and the bubble move
-continuously; whether to relax "never bounce" is the first question of the 10.3 Spec stage. Mock each subphase's motion
-in the browser before writing its spec, as 10.1 did.
+Each subphase branches from the one before (stacked), starting with `feat/redesign-foundation` from
+`feat/thinking-bubble`. Order matters: 10.2 first; 10.3 to 10.8 in order.
 
-#### 10.2 Bubble depth (scope for its Spec stage)
+The old 10.2 "Bubble depth" is dropped (glass answers it) and the old 10.3 to 10.5 motion subphases are absorbed into
+10.3, 10.4 and 10.7. Themes (the ten skins on top of glass) are a later phase the user will design separately.
 
-The user's words (2026-11-17): "I want a little shadow around the chat bubbles as well." It runs after 10.1, so the
-thinking bubble exists, and before 10.3, so the send animation moves a bubble that already has its final look.
+**Stages of each 10.x subphase** (the model is the minimum):
 
-**What exists today**
-
-- The person's message bubble (`_UserBubble` in `lib/features/chat/transcript_view.dart`) is a flat `accentQuiet` fill
-  with asymmetric corners (20, 20, 6, 20; a steer is 18, 6, 18, 18 with a dashed accent outline). No shadow, no border.
-- Assistant replies have no bubble; they are text on the page.
-- The app has depth tokens: `IrisDepth.of(IrisPlane, palette)` in `lib/design/tokens/metrics.dart`. `raised` gives, in
-  light themes, two shadows (alpha .06 blur 10 offset 0,2 and alpha .04 blur 2 offset 0,1); in dark themes one shadow
-  (alpha .25 blur 12 offset 0,3) plus a `line` border. Shadow colour is tinted to the palette's neutral hue, not black.
-- Two written rules bear on this. `metrics.dart`: "Depth is used to say what can be dismissed, not to decorate", and
-  "a shadow on near-black is invisible", which is why dark themes lift planes with a light top edge. The default skin's
-  dark canvas is `#0B0B10`.
-
-**Questions the Spec stage must settle with the user, with browser mockups on the real dark and light grounds**
-
-1. *Which bubbles.* My starting proposal: the person's message bubble, the thinking bubble's pill, and attachment
-   chips above a message. Not tool cards, needs-you cards or failed cards (they are cards, and already have borders).
-   Ask whether assistant replies should gain a bubble at all; today they deliberately have none.
-2. *What "a little shadow" looks like in the dark.* A plain drop shadow will not show on `#0B0B10`. Mock at least
-   these three and let the user pick: (a) a tinted drop shadow in the bubble's own hue at low alpha, so the bubble
-   seems to cast coloured light; (b) a darker, tighter contact shadow plus a 1 px lighter top edge, the app's existing
-   dark-theme answer; (c) a soft outer glow all the way round, no offset. Light themes: a small two-layer shadow close
-   to `IrisPlane.raised`.
-3. *All the way round, or falling downward.* "Around" suggests even on all sides; a slight downward offset reads as
-   more physical. Show both.
-4. *Strength.* "A little": start near blur 10 to 14, offset 0 to 3, and alpha low enough that a long thread of
-   bubbles does not look heavy. Show a thread of eight messages, not one bubble.
-
-**Design constraints to carry into the spec**
-
-- Add a named token, not ad-hoc `BoxShadow`s: a new `IrisPlane.bubble` (or an `IrisDepth.bubble(palette, fill)`
-  factory when the shadow is tinted by the bubble's fill). Every bubble reads it.
-- Amend the depth rule in `metrics.dart` and add a line to `docs/design-language.md`: bubbles are the one place depth
-  is used for softness rather than to mean "dismissable".
-- The shadow follows the bubble's asymmetric corner radius, and must not be clipped by the transcript list. The list
-  has 18 px side padding and 22 px between entries; the blur plus offset must fit inside those, or the padding grows.
-- The steer bubble keeps its dashed outline; decide whether it also gets the shadow (my proposal: yes, same token).
-- All ten skins, both brightnesses. `contrast` (near-achromatic) and `mono` must still show the shadow. Add a test
-  that the token returns at least one shadow for every skin and brightness.
-- Performance: a blurred shadow per visible bubble in a scrolling list. Use `BoxShadow` on a `DecoratedBox` (cached by
-  the raster cache), not `BackdropFilter` or a per-frame `MaskFilter` path. Check scrolling a long thread on the
-  Moto G45 in the device pass.
-- Reduced motion is unaffected (the shadow is static). In 10.3, the shadow travels with the bubble as it rises.
-- Goldens with a transcript change; regenerate the explained ones, add none.
-
-**Expected size:** small. One token, one test file, edits to `_UserBubble`, `IrisThinkingBubble` and the attachment
-chip, two doc edits, goldens, a device pass. Stages: Spec (Opus, with mockups), Plan (Opus), Build (Sonnet), goldens
-and docs (Haiku), device pass (Sonnet), final review (Opus).
+| Stage | Model | What |
+|---|---|---|
+| Mock | **Opus** | 10.3 to 10.8 only (10.2 mocks light mode and the component sheet inside its Plan stage). Browser mockups of the area in the new look, from the spec; the user approves them. Write the approved values into the spec's area section. No product code |
+| Plan | **Opus** | `superpowers:writing-plans`, ending in a segment table. Replace the subphase's `plan` row in the log with its segments |
+| Build | **Sonnet** | Per the plan. **Opus** for route transitions and shared-element motion (10.3's card-to-chat open, 10.5's slide-in route) and anything the plan marks delicate |
+| Mechanical | **Haiku** | Goldens, gallery entries, doc edits |
+| Device | **Sonnet** | With the user, on the Moto G45: scrolling at 60 fps, launch, open and back, reduced motion, light and dark |
+| Review | **Opus** | Whole branch against the spec, then the PR only when the user says so |
 
 ### Phase 11: Server setup from Iris
 
@@ -226,20 +194,22 @@ implementation. If the server has no usable route for it, record that in the log
 
 ## Segments and models
 
-### 10.1 Thinking bubble (plan written)
+### 10.1 Thinking bubble
 
 | Segment | Plan tasks | Model | Why |
 |---|---|---|---|
-| B1 | 1 to 4 | **Sonnet** | Test-first widget and state work; every value is pinned in the plan |
-| B2 | 5 | **Haiku** | A doc sentence and golden regeneration |
-| B3 | 6 | **Sonnet** | Device pass with the user |
-| B4 | 7 | **Opus** | Whole-branch review, then the PR |
+| B1 | 1 to 4 | **Sonnet** | Done 2026-12-11 |
+| B2 to B4 | 5 to 7 | n/a | Folded into 10.4 (Chat) by the redesign spec |
+
+### 10.x Iris redesign
+
+See the stage table under Phase 10 above.
 
 ### Every other subphase (default stages; its plan may refine them)
 
 | Stage | Model | What |
 |---|---|---|
-| Spec | **Opus** | `superpowers:brainstorming` with the user, then the written design. For 10.x, browser mockups first |
+| Spec | **Opus** | `superpowers:brainstorming` with the user, then the written design. 10.x uses the Phase 10 stage table instead |
 | Plan | **Opus** | `superpowers:writing-plans`, ending in a segment table like 10.1's |
 | Probe | **Opus** | Phases 11 to 14 only: a live check of the routes the plan relies on, before any build task |
 | Build | **Sonnet** | Per the plan's segments |
@@ -290,8 +260,10 @@ The command names the phase. Do these in order, and say what you found before yo
 5. For the row found: `todo` starts at its first task; `doing` reads its `Next:` line, checks `git status` and
    `git diff`, and carries on, stopping to ask if the tree holds work it cannot account for; `blocked` re-asks the
    user unless they answered in this chat.
-6. If the row is a Spec stage, invoke `superpowers:brainstorming`. If it is a Plan stage, invoke
-   `superpowers:writing-plans`. Write no product code in either.
+6. If the row is a Spec stage, invoke `superpowers:brainstorming`. If it is a Mock stage (10.x), invoke
+   `superpowers:brainstorming` for the area, show browser mockups built from the redesign spec, and record what the user
+   approves in the spec. If it is a Plan stage, invoke `superpowers:writing-plans`. Write no product code in any of
+   them.
 7. Check the model. If the row needs a higher model than you are running as, stop and ask the user to switch, without
    touching code.
 8. Set the row to `doing` in the log before editing code.

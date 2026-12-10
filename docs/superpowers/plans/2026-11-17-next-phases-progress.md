@@ -7,33 +7,40 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 
 | ID | Subphase / segment | Model | Status | Last commit |
 |---|---|---|---|---|
-| **10** | **Fluid Iris** (`/phase10`) | | | |
+| **10** | **Iris redesign** (`/phase10`; spec `2026-12-11-iris-redesign-design.md`) | | | |
 | 10.1 | Thinking bubble (`feat/thinking-bubble`; plan `2026-11-17-thinking-bubble.md`) | | | |
-| B-spec | Brainstorm and design | Opus | done | uncommitted, see journal |
-| B-plan | Implementation plan | Opus | done | uncommitted, see journal |
+| B-spec | Brainstorm and design | Opus | done | 33c00c2 |
+| B-plan | Implementation plan | Opus | done | 33c00c2 |
 | B1 | Tasks 1 to 4: component, pending rule, transcript, chat screen | Opus | done | f8a5eaf |
-| B2 | Task 5: design note, goldens, whole suite | Haiku | todo | |
-| B3 | Task 6: device pass | Sonnet | todo | |
-| B4 | Task 7: final review, PR | Opus | todo | |
-| 10.2 | Bubble depth: shadow around chat bubbles (`feat/bubble-depth`; scope in the run book) | | | |
-| BD-spec | Brainstorm with browser mockups (dark and light, a thread of eight), design | Opus | todo | |
-| BD-plan | Implementation plan with segment table | Opus | todo | |
-| BD-build | Token, bubbles, tests | Sonnet | todo | |
-| BD-mech | Docs and goldens | Haiku | todo | |
-| BD-device | Device pass, including scrolling a long thread | Sonnet | todo | |
-| BD-review | Final review, PR | Opus | todo | |
-| 10.3 | Chat motion (`feat/motion-chat`) | | | |
-| MC-spec | Brainstorm with browser mockups, design | Opus | todo | |
-| MC-plan | Implementation plan with segment table | Opus | todo | |
-| MC-build | Per the plan | per plan | todo | |
-| 10.4 | Screen changes (`feat/motion-screens`) | | | |
-| MS-spec | Brainstorm with browser mockups, design | Opus | todo | |
-| MS-plan | Implementation plan with segment table | Opus | todo | |
-| MS-build | Per the plan | per plan | todo | |
-| 10.5 | Voice motion (`feat/motion-voice`) | | | |
-| MV-spec | Brainstorm with browser mockups, design | Opus | todo | |
-| MV-plan | Implementation plan with segment table | Opus | todo | |
-| MV-build | Per the plan | per plan | todo | |
+| B2-B4 | Goldens, device pass, review: folded into 10.4 by the redesign spec | | done | n/a |
+| R-spec | Redesign brainstorm with browser mockups, written design | Opus | doing | |
+| 10.2 | Foundation (`feat/redesign-foundation`) | | | |
+| FD-plan | Light-mode and component-sheet mockups for approval, then the implementation plan with segment table | Opus | todo | |
+| FD-build | Per the plan | per plan | todo | |
+| 10.3 | Home and the chat list (`feat/redesign-home`) | | | |
+| HM-mock | Browser mockups of home in the new look, approved by the user | Opus | todo | |
+| HM-plan | Implementation plan with segment table | Opus | todo | |
+| HM-build | Per the plan (Opus for the card-to-chat route) | per plan | todo | |
+| 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
+| CH-mock | Browser mockups, approved | Opus | todo | |
+| CH-plan | Implementation plan with segment table | Opus | todo | |
+| CH-build | Per the plan | per plan | todo | |
+| 10.5 | Settings as pages (`feat/redesign-settings`) | | | |
+| ST-mock | Browser mockups of every section page, approved | Opus | todo | |
+| ST-plan | Implementation plan with segment table | Opus | todo | |
+| ST-build | Per the plan (Opus for the slide-in route) | per plan | todo | |
+| 10.6 | Other screens (`feat/redesign-screens`) | | | |
+| OS-mock | Browser mockups, approved | Opus | todo | |
+| OS-plan | Implementation plan with segment table | Opus | todo | |
+| OS-build | Per the plan | per plan | todo | |
+| 10.7 | Voice (`feat/redesign-voice`) | | | |
+| VO-mock | Browser mockups and motion, approved | Opus | todo | |
+| VO-plan | Implementation plan with segment table | Opus | todo | |
+| VO-build | Per the plan | per plan | todo | |
+| 10.8 | Onboarding (`feat/redesign-onboarding`) | | | |
+| OB-mock | Browser mockups, approved | Opus | todo | |
+| OB-plan | Implementation plan with segment table | Opus | todo | |
+| OB-build | Per the plan | per plan | todo | |
 | **11** | **Server setup from Iris** (`/phase11`; after Phase 9.2 PS7 is merged) | | | |
 | 11.1 | System facts (`feat/server-facts`) | | | |
 | SF-spec | Brainstorm and design | Opus | todo | |
@@ -135,3 +142,18 @@ subphase ends with a final review and PR row (Opus); add it when the plan is wri
 ### segment B1 complete
 
 - Next segment: B2 on **Haiku**, Task 5 of `2026-11-17-thinking-bubble.md`.
+
+### R-spec - Phase 10 widened to a full redesign - doing - 2026-12-11 - Opus
+
+- The user asked to change Phase 10 from chat motion to a revamp of the whole app's UI, using the
+  `mobile-app-ui-design` skill (github.com/ceorkm/mobile-app-ui-design, commit 0ad61f0; three markdown files, read in
+  full, no scripts) installed to `~/.claude/skills/mobile-app-ui-design`.
+- Brainstorm with browser mockups. The user chose: Glass; Graphite in the dark (themes later); Calm motion; Step back
+  from a chat; Lit edge for running chats ("Working is enough", no server work); serif for one title line and Geist for
+  the rest; settings as pages that slide in; foundation first, then area by area. The orb and its connecting loader stay
+  exactly as today.
+- Design written: `specs/2026-12-11-iris-redesign-design.md`. Awaiting the user's approval.
+- Run book Phase 10 rewritten (subphases 10.2 to 10.8, Mock/Plan/Build/Mechanical/Device/Review stages with models);
+  this table rewritten to match. 10.1's B2 to B4 fold into 10.4. Old 10.2 Bubble depth dropped.
+- `.impeccable/config.json` was created by the design-check hook (font and orb-glow exceptions); untracked.
+- Next: the user approves the spec, then FD-plan (Opus) on `feat/redesign-foundation` from `feat/thinking-bubble`.
