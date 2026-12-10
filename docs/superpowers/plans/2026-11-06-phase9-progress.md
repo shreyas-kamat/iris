@@ -58,9 +58,9 @@ newest last. Models are the minimum; a higher one is fine.
 | WB4 | Task 10: live install and device pass (Moto G45) | Sonnet | deferred by the user (Step 1 done; Steps 2-4 not run) | `96538d0` |
 | WB5 | Task 11: final review, PR | Opus | done (PR #49 merged into `feat/push` as `e7aa956`) | `2d00bd1` |
 | 9.6 | **Localisation** (`feat/l10n`) | | | |
-| L-spec | Brainstorm and design | Opus | todo | |
-| L-plan | Implementation plan with segment table | Opus | todo | |
-| L-build | Per the plan (mostly Haiku/Sonnet) | per plan | todo | |
+| L-spec | Brainstorm and design | Opus | deferred by the user (see journal) | |
+| L-plan | Implementation plan with segment table | Opus | deferred by the user | |
+| L-build | Per the plan (mostly Haiku/Sonnet) | per plan | deferred by the user | |
 | 9.7 | **Voice extras** (`feat/voice-extras`): needs Phase 8 merged | | | |
 | V-spec | Brainstorm and design | Opus | todo | |
 | V-plan | Implementation plan with segment table | Opus | todo | |
@@ -1385,3 +1385,13 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Not done (no answer from the user): plugin 0.5.2 release. The server and the app's pin stay on 0.5.1, which still sends the old collapse tag with the account id, until it is released.
 - Still open from WB4: the device pass on the Moto G45; Swift compile (ios-deferred I6).
 - segment WB5 complete; subphase 9.5 done. Next: **9.6 Localisation**, L-spec (Opus, `superpowers:brainstorming`), branch `feat/l10n`.
+
+### 9.6 L-spec — deferred — 2026-12-10 — Opus 5.5
+- Git matched the log (WB5 `2d00bd1`, HEAD `a1bb7ce`). Recon only, no code: the app has no localisation setup (no
+  `flutter_localizations`, no ARB files); about 430 obvious UI literals in 239 Dart files, plus text in the Android
+  widget layouts, the iOS widget Swift, call and push notifications, iOS permission strings and plugin-written
+  notification text; dates, relative times and plurals are formatted by hand.
+- The user deferred localisation to later before any design was settled. `feat/l10n` was created and deleted unused;
+  no spec written. Resume it with L-spec when the user asks.
+- Next: **9.7 Voice extras**, V-spec (Opus, `superpowers:brainstorming`), branch `feat/voice-extras` (Phase 8 voice is
+  merged, `b0a64c3`).
