@@ -46,10 +46,12 @@ UsageRow _row(String slug, String name, double percent) => UsageRow(
 void main() {
   late _FakeSink sink;
   late List<WidgetRefreshConfig?> configs;
+  late DateTime now;
 
   setUp(() {
     sink = _FakeSink();
     configs = [];
+    now = _now;
   });
 
   ProviderContainer container({bool demo = false}) {
@@ -57,7 +59,7 @@ void main() {
       overrides: [
         preferencesStoreProvider.overrideWithValue(MemoryPreferencesStore()),
         demoModeProvider.overrideWithValue(demo),
-        clockProvider.overrideWithValue(() => _now),
+        clockProvider.overrideWithValue(() => now),
         providerUsageProvider.overrideWith((ref) => ref.watch(_rows)),
         usageReportProvider.overrideWith((ref) async => null),
         widgetSinkProvider.overrideWithValue(sink),
@@ -92,6 +94,21 @@ void main() {
     c.read(_rows.notifier).set(AsyncData([_row('openai-codex', 'Codex', 40)]));
     await settle();
     expect(sink.writes.length, count);
+  });
+
+  test('the same numbers later move the stamp on', () async {
+    final c = container();
+    c.read(activeServerIdProvider.notifier).select('s1');
+    c.read(_rows.notifier).set(AsyncData([_row('openai-codex', 'Codex', 40)]));
+    await settle();
+    final count = sink.writes.length;
+
+    // Confirmed again ten minutes later: the widget must not age towards its stale colour while Iris has fresh numbers.
+    now = _now.add(const Duration(minutes: 10));
+    c.read(_rows.notifier).set(AsyncData([_row('openai-codex', 'Codex', 40)]));
+    await settle();
+    expect(sink.writes.length, count + 1);
+    expect(sink.writes.last!.asOfMs, now.millisecondsSinceEpoch);
   });
 
   test(

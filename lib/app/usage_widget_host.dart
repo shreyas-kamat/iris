@@ -83,8 +83,15 @@ final class UsageWidgetHost {
   /// is gone.
   String? _scope;
 
+  /// Identical numbers are written again once the last write is this old, so the "as of" stamp follows what Iris has
+  /// confirmed and never turns stale while the app keeps reading the same numbers.
+  static const restamp = Duration(minutes: 5);
+
   /// What the widget shows apart from the stamp; null once cleared or before the first write.
   String? _shown;
+
+  /// When [_shown] was last written.
+  DateTime? _writtenAt;
   WidgetRefreshConfig? _config;
 
   /// Set when the server or profile changed: rows already on hand belong to the old one, so wait for new ones.
@@ -122,10 +129,14 @@ final class UsageWidgetHost {
       now: now,
       use24HourClock: use24HourClock,
     );
-    // The stamp moves every time; compare what the widget would show apart from it.
+    // The stamp moves every time; compare what the widget would show apart from it, and restamp now and then.
     final shown = jsonEncode([for (final e in snapshot.entries) e.toJson()]);
-    if (shown != _shown) {
+    final writtenAt = _writtenAt;
+    if (shown != _shown ||
+        writtenAt == null ||
+        now.difference(writtenAt) >= restamp) {
       _shown = shown;
+      _writtenAt = now;
       unawaited(sink.write(snapshot));
     }
     final config = WidgetRefreshConfig(
@@ -142,6 +153,7 @@ final class UsageWidgetHost {
   /// Always, even with nothing written in this run: the widget may still hold a snapshot from an earlier one.
   void _clear() {
     _shown = null;
+    _writtenAt = null;
     _config = null;
     unawaited(sink.write(null));
     unawaited(saveConfig(null));
