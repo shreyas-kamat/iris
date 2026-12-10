@@ -54,7 +54,7 @@ newest last. Models are the minimum; a higher one is fine.
 | W-plan | Implementation plan with segment table (`2026-12-10-usage-widgets.md`) | Opus | done (approved by the user) | see journal |
 | WB1 | Tasks 1–3: probe, forecast core, sampler/route/render | Opus | done | `69dbde0` |
 | WB2 | Tasks 4–6: app data, settings and tap, strip, snapshot | Sonnet | done (Opus 5.5) | `1a8d119` |
-| WB3 | Tasks 7–9: Android service refresh, Android widget, iOS widget | Opus | doing | |
+| WB3 | Tasks 7–9: Android service refresh, Android widget, iOS widget | Opus | done (Swift not compiled) | `24d1b86` |
 | WB4 | Task 10: live install and device pass (Moto G45) | Sonnet | todo | |
 | WB5 | Task 11: final review, PR | Opus | todo | |
 | 9.6 | **Localisation** (`feat/l10n`) | | | |
@@ -1340,3 +1340,8 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Verified: `flutter build apk --debug --target-platform android-arm64` -> built (Kotlin, layouts, provider info and manifest compile); `flutter analyze lib test` -> No issues found. No Dart tests (plan: no Kotlin seam); drawn on the device in Task 10.
 - Deviations: (1) Colours are the aperture skin's, read from the real palette (light derived, dark fixed): surface, line (bar track), ink, inkMuted, accent, and `colorFor(waiting)` / `colorFor(failed)` as warning and failure. (2) Ruling: the bar turns the warning hue from 85 % used, as the home strip's meter does; done by toggling two `ProgressBar`s with their own drawables (RemoteViews cannot tint a bar below API 31). The stale stamp is likewise a second `TextView` in the failure colour, so night mode resolves from XML. Cost if wrong: none beyond a few extra views. (3) Ruling: a v1 snapshot with no entries also shows "Open Iris to load usage" (nothing else to draw). (4) The medium widget with only Main leaves the second column empty (invisible), not stretched. (5) The run-out text may wrap to 2 lines; the others ellipsize at 1. (6) Receivers are not exported; labels "Iris usage" and "Iris usage, two providers". `targetCellWidth/Height` set (2x2, 4x2) alongside the old `minWidth/minHeight` (110 dp / 250x110 dp). (7) The build warns that `flutter_secure_storage` wants compileSdk 37 (unrelated to this task, left alone).
 - Next: Task 9 (iOS widget source).
+### WB3 Task 9 — iOS widget extension (source only) — done — 2026-12-10 — Opus 5.5
+- Commits: e3ca183 feat(usage): the push service refreshes the usage widget; 518a3a7 feat(usage): Android usage widgets; 24d1b86 feat(usage): iOS usage widget source (not compiled; see ios-deferred I6)
+- Verified: nothing to run on Windows. **Swift not compiled.** No Dart touched in Task 9 (Task 8's analyze and Task 7's full suite still stand).
+- Deviations: (1) The extension's deployment target is iOS 14.0 (WidgetKit's minimum; Runner stays 13.0), recorded in I6. (2) The palette is inlined in Swift with the same hex values as the Android colours. (3) Same rulings as Android: a bar in the warning hue from 85 %, a snapshot with no entries shows "Open Iris to load usage", medium with only Main leaves the second column empty. (4) The entitlements file holds the App Group for the extension only; `Runner.entitlements` is untouched until the Mac step (I6).
+- segment WB3 complete. Next: **WB4** (Sonnet), Task 10 (Step 0: plugin 0.5.0 bump, tag on the user's yes, pin; then live install and device pass on the Moto G45; needs the user, the server and the phone).
