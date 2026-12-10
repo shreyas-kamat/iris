@@ -16,7 +16,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | R-spec | Redesign brainstorm with browser mockups, written design | Opus | done | d58e9b5 |
 | 10.2 | Foundation (`feat/redesign-foundation`) | | | |
 | FD-plan | Light-mode and component-sheet mockups for approval, then the implementation plan with segment table | Opus | done | see journal |
-| FD1 | Tasks 1 to 4: calm springs, Graphite, glass tokens and type, glass box | Sonnet | todo | |
+| FD1 | Tasks 1 to 4: calm springs, Graphite, glass tokens and type, glass box | Sonnet | doing | |
 | FD2 | Tasks 5 to 10: cards and lit edge, settings rows, segmented, switch and buttons, sheets, page ground | Sonnet | todo | |
 | FD3 | Tasks 11 and 12: slide-in route with edge swipe, page scaffold | Opus | todo | |
 | FD4 | Task 13: gallery, design language, goldens | Haiku | todo | |

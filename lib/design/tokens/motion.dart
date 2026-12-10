@@ -6,7 +6,7 @@
 /// duration curve restarts and produces the small visual stutter that makes an
 /// interface feel like software instead of like an object.
 ///
-/// The scale is small on purpose. Four springs and three durations cover the
+/// The scale is small on purpose. Four springs (three calm speeds and the orb's) and three durations cover the
 /// whole app; a system with a dozen easing curves has no rhythm, only variety.
 library;
 
@@ -15,32 +15,42 @@ import 'package:flutter/widgets.dart';
 
 /// The named springs.
 ///
-/// Each is critically damped or just under, so nothing visibly oscillates —
+/// Calm: every one is critically damped, so nothing overshoots or oscillates -
 /// bounce reads as a toy, and this app tells people when a command is about to
-/// delete their files. The differences are in *settling speed*, which is what
-/// distinguishes a chip snapping into place from a sheet arriving.
+/// delete their files. The differences are in *settling speed*: [press] for
+/// touch feedback, [pop] for things appearing, [move] for screens, cards and
+/// lists. [ambient] is the orb's, and is slower still.
 abstract final class IrisSprings {
-  /// Immediate feedback: a chip toggling, a checkbox, a press state.
-  static const SpringDescription snappy = SpringDescription(
+  /// Touch feedback: a press, a chip toggling, a checkbox. About 0.25 s.
+  static const SpringDescription press = SpringDescription(
     mass: 1,
-    stiffness: 620,
-    damping: 42,
+    stiffness: 631.7,
+    damping: 50.27,
   );
 
-  /// The default. Cards appearing, list items settling, most state changes.
-  static const SpringDescription standard = SpringDescription(
+  /// Things appearing: cards, list items, most state changes. About 0.35 s.
+  static const SpringDescription pop = SpringDescription(
     mass: 1,
-    stiffness: 380,
-    damping: 34,
+    stiffness: 322.3,
+    damping: 35.9,
   );
 
-  /// Sheets, page transitions — anything large enough that speed reads as
-  /// violence.
-  static const SpringDescription gentle = SpringDescription(
+  /// Screens, sheets, lists - anything large enough that speed reads as
+  /// violence. About 0.55 s.
+  static const SpringDescription move = SpringDescription(
     mass: 1,
-    stiffness: 210,
-    damping: 28,
+    stiffness: 130.5,
+    damping: 22.85,
   );
+
+  /// Older name for [press].
+  static const SpringDescription snappy = press;
+
+  /// Older name for [pop]. The default.
+  static const SpringDescription standard = pop;
+
+  /// Older name for [move].
+  static const SpringDescription gentle = move;
 
   /// The aperture's dilation and the connection pulse. Slow and soft, because
   /// it is ambient: it should register peripherally and never pull the eye off
