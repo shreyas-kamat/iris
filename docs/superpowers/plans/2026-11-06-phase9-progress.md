@@ -62,9 +62,16 @@ newest last. Models are the minimum; a higher one is fine.
 | L-plan | Implementation plan with segment table | Opus | deferred by the user | |
 | L-build | Per the plan (mostly Haiku/Sonnet) | per plan | deferred by the user | |
 | 9.7 | **Voice extras** (`feat/voice-extras`): Gemini Live only (Live Activity split out, below) | | | |
-| V-spec | Brainstorm and design (`2026-12-11-gemini-live-design.md`) | Opus | doing (awaiting the user's review) | |
-| V-plan | Implementation plan with segment table | Opus | todo | |
-| V-build | Per the plan | per plan | todo | |
+| V-spec | Brainstorm and design (`2026-12-11-gemini-live-design.md`) | Opus | done (approved by the user) | `35063dc` |
+| V-plan | Implementation plan with segment table (`2026-12-11-gemini-live.md`) | Opus | done (awaiting the user's review) | see journal |
+| GB1 | Task 1: live probe of Gemini Live from the server (needs the user's key) | Opus | todo | |
+| GB2 | Tasks 2–3: plugin token minting and routes | Opus | todo | |
+| GB3 | Task 4: app engines, status, choice and fallback | Sonnet | todo | |
+| GB4 | Tasks 5–7: shared live turns, Gemini codec and link, engine | Opus | todo | |
+| GB5 | Task 8: Settings › Voice engine and voices | Sonnet | todo | |
+| GB6 | Task 9: release and privacy notes | Haiku | todo | |
+| GB7 | Task 10: plugin 0.6.0 release, live install, device pass (Moto G45) | Sonnet | todo | |
+| GB8 | Task 11: final review, PR | Opus | todo | |
 | 9.7b | **iOS Live Activity / Dynamic Island** (D2): split out by the user; needs a Mac session | Opus | deferred by the user | |
 
 Each subphase ends with its own final review and PR (the plan's last segment, Opus); add that row when the plan is
@@ -1408,3 +1415,10 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
   profile; the iOS Live Activity is split out until a Mac session (row 9.7b).
 - Spec written: `docs/superpowers/specs/2026-12-11-gemini-live-design.md`. No product code.
 - Next: the user reviews the spec; on approval, V-plan (`superpowers:writing-plans`).
+
+### 9.7 V-spec and V-plan — done — 2026-12-11 — Opus 5.5
+- The user approved the spec. Plan written: `docs/superpowers/plans/2026-12-11-gemini-live.md`, 11 tasks in segments
+  GB1-GB8. Rulings against the spec are listed in its Global Constraints: history goes into the locked system
+  instruction; no separate "still working" message (NON_BLOCKING tool); a result is one piece cut at 4,000 characters.
+- Next: the user reviews the plan; then **GB1** (Opus), Task 1, which needs a Gemini key in the server's `.env` and the
+  user's yes before the probe runs.
