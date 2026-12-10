@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme_controller.dart';
 import '../../design/components/controls.dart';
 import '../../design/components/iris_orb.dart';
+import '../../design/components/iris_thinking_bubble.dart';
 import '../../design/components/iris_voice_orb.dart';
 import '../../design/components/primitives.dart';
 import '../../design/platform/adaptive.dart';
@@ -31,6 +32,7 @@ class DesignGallery extends ConsumerWidget {
   /// lazily instead of constructing every showcase on first frame.
   static const List<(String, Widget)> _sections = [
     ('Iris orb', _OrbShowcase()),
+    ('Thinking bubble', _BubbleShowcase()),
     ('Voice orb', _VoiceOrbShowcase()),
     ('Type', _TypeShowcase()),
     ('Palette', _PaletteShowcase()),
@@ -62,9 +64,7 @@ class DesignGallery extends ConsumerWidget {
                 return _Section(title, child: child);
               },
             ),
-            const SliverToBoxAdapter(
-              child: SizedBox(height: IrisSpace.huge),
-            ),
+            const SliverToBoxAdapter(child: SizedBox(height: IrisSpace.huge)),
           ],
         ),
       ),
@@ -268,6 +268,43 @@ class _OrbShowcase extends StatelessWidget {
             ),
         ],
       ),
+    ],
+  );
+}
+
+/// The transcript's thinking bubble: both modes, with the pill and bare (as on
+/// a running tool card).
+class _BubbleShowcase extends StatelessWidget {
+  const _BubbleShowcase();
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: IrisSpace.xl,
+    runSpacing: IrisSpace.lg,
+    children: [
+      for (final mode in ThinkingBubbleMode.values)
+        for (final bare in [false, true])
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: 30,
+                child: Center(
+                  child: IrisThinkingBubble(
+                    mode: mode,
+                    bare: bare,
+                    animateIn: false,
+                  ),
+                ),
+              ),
+              const SizedBox(height: IrisSpace.sm),
+              IrisLabel(
+                '${mode == ThinkingBubbleMode.wave ? 'Thinking' : 'Tool'}'
+                '${bare ? ', bare' : ''}',
+                small: true,
+              ),
+            ],
+          ),
     ],
   );
 }
