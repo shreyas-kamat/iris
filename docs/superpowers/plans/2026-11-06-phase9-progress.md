@@ -64,14 +64,14 @@ newest last. Models are the minimum; a higher one is fine.
 | 9.7 | **Voice extras** (`feat/voice-extras`): Gemini Live only (Live Activity split out, below) | | | |
 | V-spec | Brainstorm and design (`2026-12-11-gemini-live-design.md`) | Opus | done (approved by the user) | `35063dc` |
 | V-plan | Implementation plan with segment table (`2026-12-11-gemini-live.md`) | Opus | done (approved by the user) | see journal |
-| GB1 | Task 1: live probe of Gemini Live from the server (needs the user's key) | Opus | todo | |
-| GB2 | Tasks 2–3: plugin token minting and routes | Opus | todo | |
-| GB3 | Task 4: app engines, status, choice and fallback | Sonnet | todo | |
-| GB4 | Tasks 5–7: shared live turns, Gemini codec and link, engine | Opus | todo | |
-| GB5 | Task 8: Settings › Voice engine and voices | Sonnet | todo | |
-| GB6 | Task 9: release and privacy notes | Haiku | todo | |
-| GB7 | Task 10: plugin 0.6.0 release, live install, device pass (Moto G45) | Sonnet | todo | |
-| GB8 | Task 11: final review, PR | Opus | todo | |
+| GB1 | Task 1: live probe of Gemini Live from the server (needs the user's key) | Opus | deferred by the user | |
+| GB2 | Tasks 2–3: plugin token minting and routes | Opus | deferred by the user | |
+| GB3 | Task 4: app engines, status, choice and fallback | Sonnet | deferred by the user | |
+| GB4 | Tasks 5–7: shared live turns, Gemini codec and link, engine | Opus | deferred by the user | |
+| GB5 | Task 8: Settings › Voice engine and voices | Sonnet | deferred by the user | |
+| GB6 | Task 9: release and privacy notes | Haiku | deferred by the user | |
+| GB7 | Task 10: plugin 0.6.0 release, live install, device pass (Moto G45) | Sonnet | deferred by the user | |
+| GB8 | Task 11: final review, PR | Opus | deferred by the user | |
 | 9.7b | **iOS Live Activity / Dynamic Island** (D2): split out by the user; needs a Mac session | Opus | deferred by the user | |
 
 Each subphase ends with its own final review and PR (the plan's last segment, Opus); add that row when the plan is
@@ -1430,3 +1430,9 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - For GB6 (privacy notes): free-tier content is used to improve Google's products and may be read by human reviewers,
   and the terms require paid services for API clients offered to users in the EEA, Switzerland and the UK.
 - Next: **GB1** (Opus), once the user has put a free key in the server's `.env` and said yes to the probe.
+
+### 9.7 deferred — 2026-12-11 — Sonnet 5.5
+- The user deferred Gemini Live (GB1-GB8) for later. Spec and plan stay approved; no product code and nothing run on
+  the server.
+- To resume: a free AI Studio key as `GEMINI_API_KEY` in the server's `.env`, then **GB1** (Opus). Task 1 must first
+  confirm a free key can mint ephemeral tokens.
