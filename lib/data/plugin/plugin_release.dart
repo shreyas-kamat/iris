@@ -13,12 +13,12 @@ final class PluginRelease {
     required this.subdir,
   });
 
-  /// What this build installs: the commit behind the annotated tag `hermes-iris-v0.5.0`
-  /// (`git rev-parse hermes-iris-v0.5.0^{commit}`).
+  /// What this build installs: the commit behind the annotated tag `hermes-iris-v0.5.1`
+  /// (`git rev-parse hermes-iris-v0.5.1^{commit}`).
   static const current = PluginRelease(
-    version: '0.5.0',
-    tag: 'hermes-iris-v0.5.0',
-    sha: '5f5b98776139c883fddb2e9ba25fd0da68ab4ad9',
+    version: '0.5.1',
+    tag: 'hermes-iris-v0.5.1',
+    sha: '7c84f15dac6207ca90590688a90790149f650fc8',
     repo: 'shreyas-kamat/iris',
     subdir: 'server/hermes-iris',
   );
