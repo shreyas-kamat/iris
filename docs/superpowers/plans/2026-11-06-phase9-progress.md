@@ -48,11 +48,15 @@ newest last. Models are the minimum; a higher one is fine.
 | NB2 | Tasks 6–9: probe providers, repository, screens, lapse notifications | Sonnet | done | `2998e25` |
 | NB3 | Task 10: native browser channel (Android, iOS) | Opus | done (Swift not compiled) | `3953052` |
 | NB4 | Task 11: device pass (Moto G45, iPhone) | Sonnet | deferred by the user (not run; see journal) | |
-| NB5 | Task 12: final review, PR | Opus | done (PR #46) | `d753379` |
+| NB5 | Task 12: final review, PR | Opus | done (PR #46 merged into `feat/push` as `63776e7`) | `d753379` |
 | 9.5 | **Usage alerts and widgets** (`feat/usage-widgets`) | | | |
-| W-spec | Brainstorm and design | Opus | todo | |
-| W-plan | Implementation plan with segment table | Opus | todo | |
-| W-build | Per the plan (Opus for widget extensions) | per plan | todo | |
+| W-spec | Brainstorm and design | Opus | done | `75a6208` |
+| W-plan | Implementation plan with segment table (`2026-12-10-usage-widgets.md`) | Opus | done (approved by the user) | see journal |
+| WB1 | Tasks 1–3: probe, forecast core, sampler/route/render | Opus | done | `69dbde0` |
+| WB2 | Tasks 4–6: app data, settings and tap, strip, snapshot | Sonnet | done (Opus 5.5) | `1a8d119` |
+| WB3 | Tasks 7–9: Android service refresh, Android widget, iOS widget | Opus | done (Swift not compiled) | `24d1b86` |
+| WB4 | Task 10: live install and device pass (Moto G45) | Sonnet | deferred by the user (Step 1 done; Steps 2-4 not run) | `96538d0` |
+| WB5 | Task 11: final review, PR | Opus | doing (Steps 1-2 done; PR waits for the user's yes) | `83190f5` |
 | 9.6 | **Localisation** (`feat/l10n`) | | | |
 | L-spec | Brainstorm and design | Opus | todo | |
 | L-plan | Implementation plan with segment table | Opus | todo | |
@@ -1237,3 +1241,141 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - With the user's yes: pushed `feat/native-oauth` (at `d753379`) and opened PR #46 into `feat/push`.
 - 9.4 is done apart from the deferred NB4 device pass and the iOS items I4, I5.
 - Next: 9.5 W-spec (Opus, brainstorming).
+- 2026-12-10: CI green (Analyze, Gitleaks, Test, Android release build); the user had PR #46 merged into `feat/push` (`63776e7`, merge commit). Auto-fix was not turned on.
+
+### W-spec — doing — 2026-12-10 — Opus 5.5
+- Running as Opus 5.5. Git matches the log (NB5 `d753379`, logged up to `b79f16f`).
+- Branch `feat/usage-widgets` cut from `b79f16f` (`feat/native-oauth` tip = `feat/push` at `63776e7` + the PR #46 log), not `main`: `main` lacks 9.1-9.4. This also carries the unpushed log commit `b79f16f`.
+- Found: usage is `model.options` over the live WebSocket (Phase 4 usage strip, `lib/app/usage.dart`), so today nothing reads it while the app is closed. Android already has a foreground push service; iOS has APNs from the `hermes-iris` plugin (9.2).
+- Next: brainstorm with the user.
+
+### W-spec — doing — 2026-12-10 — Opus 5.5
+- Why (user): hit a provider limit mid-task without warning; usage was climbing steadily.
+- User's answers: alerts first, widgets second; forecast alert plus a 95% backstop; a plain heads-up (no actions);
+  widget freshness approach A (snapshot the app keeps current, "as of" stamp); server sampler in `hermes-iris` with a
+  `GET usage` route; `home_widget` for the hand-off; small and medium widgets following the home strip's Main/Secondary.
+- Design written: `docs/superpowers/specs/2026-12-10-usage-widgets-design.md`. Waiting for the user's approval.
+- Next: user approves or corrects the design; then W-plan (`superpowers:writing-plans`) in this chat.
+
+### W-spec, W-plan — done — 2026-12-10 — Opus 5.5
+- User approved the design (`docs/superpowers/specs/2026-12-10-usage-widgets-design.md`, `75a6208`).
+- Plan: `docs/superpowers/plans/2026-12-10-usage-widgets.md`, 11 tasks in segments WB1 (Opus) to WB5 (Opus).
+- Deviations from the spec (rulings in the plan's Global Constraints): Android shows the server's relative-time body like iOS (no clock times in notifications; widget and strip use clock times); the 6 h pace window applies when the reset is more than 24 h away (Hermes reports no window length). The widget snapshot carries display-ready text formatted in Dart, so native code only lays it out and checks staleness and past run-out times.
+- Decisions for later tasks: usage notices have an empty `session_id` (Dart must accept it for `kind: usage`); per-provider mutes live in the device settings as `usage.muted`; App Group `group.com.iflotech.iris` is added to `Runner.entitlements` only on the Mac (ios-deferred I6).
+- Next: the user reviews the plan; then WB1 (Opus), Task 1 (read-only probe of Hermes' usage source; needs the user's yes).
+- 2026-12-10: the user approved the plan. segment W-plan complete. Next segment: **WB1** (Opus), Task 1 (read-only probe; ask the user before touching the server).
+
+### WB1 — doing — 2026-12-10 — Opus 5.5
+- Running as Opus 5.5. Git matches the log (W-plan approval `a923209`, HEAD on `feat/usage-widgets`); only regenerated `windows/flutter/*` and unrelated untracked drafts outside this subphase.
+- Next: Task 1 Step 1 (read-only SSH probe of Hermes' usage source); waiting for the user's yes.
+
+### WB1 — blocked — 2026-12-10 — Opus 5.5
+- Asked for the user's yes to Task 1's read-only SSH probe of `root@hermes`; the user said "Not now". Nothing touched on the server; no code changed.
+- Next: a later `/phase9` asks again for the yes, then Task 1 Step 1. Task 2 waits too (plan order); it starts earlier only if the user reorders.
+
+### WB1 Task 1 — read-only usage probe — done — 2026-12-10 — Opus 5.5
+- The user said yes to the probe in this chat. Read-only SSH (`root@hermes`); three throwaway scripts ran in `/tmp` with `/usr/local/lib/hermes-agent/.venv/bin/python` and were deleted. Nothing installed, changed or restarted.
+- Hermes checkout `0e427d788d` (`/api/status`: release 2026.9.24, version "unknown").
+- Source: `model.options` (`tui_gateway/methods_complete.py`, `@_profile_scoped`) -> `hermes_cli.inventory.build_model_options_payload(ctx)` -> `_apply_limits`, `_apply_usage(rows)`. `_apply_usage` reads the **in-memory** cache `agent.account_usage_cache` (`cached_account_usage(slug[, identity_id])`) and calls `refresh_account_usage_async(slugs)` / `refresh_account_usage_entries_async(...)`. Wire shape per provider row: `usage.windows[] {label, used_percent, resets_at (ISO), scope}` for one account, or `usage.accounts[]` for a pool of 2+, the same shape `UsageParser.providerUsage` reads.
+- Cache: keyed `(hermes_home_key(), provider, identity_id, base_url)`. Refresh at most every **120 s** per slot (`REFRESH_AFTER_S`; failures count as tries); a snapshot older than **15 min** (`SNAPSHOT_STALE_AFTER_S`) is left out of the row. A refresh is a daemon thread doing one GET to the provider's usage endpoint (Codex `usage_api` 1.9 s, Anthropic `/api/oauth/usage` 0.4 s); it spends no model tokens. Each turn's `session.usage` fetch also lands in the cache.
+- Process: the dashboard process hosts the WebSocket gateway (`hermes_cli/web_server.py` imports `tui_gateway.server`), so a plugin thread there shares the same cache, and imports and locks are plain `threading` (no event loop). Profile: the cache key follows `hermes_constants.get_hermes_home()` (contextvar override -> `HERMES_HOME`); `model.options` binds `tui_gateway.model_switch._session_profile_runtime_scope({"profile_home": <home>})` (home + secrets), and the plugin must do the same per profile (a private API: guard the import, fall back to `set_hermes_home_override` / `reset_hermes_home_override`).
+- Shape seen (default profile): openai-codex `Session` 1% and `Weekly` 24% (scope account, resets set); anthropic `Current session` 43% -> 52% a minute later and `Current week` 80-81%; openrouter credits only (no windows, so never cached: skip); gemini `accounts` (pool of 2) with no windows. Supported usage fetchers: openai-codex, anthropic, openrouter, plus plugin provider hooks.
+- Stop rule hit (keeping the cache fresh means a provider call each cycle). Asked the user; **ruling: 300 s, picker-style**: each cycle behaves like a picker open (cache read plus Hermes's throttled background refresh), about one usage GET per provider per 5 min.
+- Exact call for Task 3's `source.py`, per profile inside the profile scope: `rows = build_model_options_payload(load_picker_context())["providers"]`, then each row's `usage` -> `Reading`s (`windows` -> one per window with `account_id None`; `accounts` -> one per account window, with its id/label/state). Measured 0.31 s warm (4.7 s cold, first call in a process). A sample reads what the previous cycle's refresh fetched (at most 300 s old, under the 15 min bound). A row with no `usage`, or a raised exception, is "no reading" (`None` when nothing at all came back).
+- Commits: this log and the plan's ticked Task 1.
+- Deviations: none from the plan. The fallbacks (600 s, active profiles only) were offered and not chosen.
+- Next: Task 2 (forecast and alert rules, pure).
+
+### WB1 Task 2 — forecast and alert rules — done — 2026-12-10 — Opus 5.5
+- Commits: d64757e feat(plugin): usage forecast and alert rules
+- Verified: `pytest tests/test_usage_forecast.py` red first (18 errors, `hermes_iris.usage` missing), then 18 pass; full plugin suite `python -m pytest` -> 540 pass, 3 skipped.
+- Deviations: tests beyond the plan's list (key format, unknown reset, flat usage, starting at 95 %, a usage drop alone starts a period, 30 s reset jitter stays one period, 6 h sample retention). `step` copies the track it is given rather than mutating it.
+- Decisions for later tasks: `step(None, reading, now)` starts a track; `Track.to_json()` stores samples as `[t, used]` pairs; `from_json` drops malformed pairs. The limit check runs before the forecast, so a reading that crosses 95 % raises only `limit`. Re-arm uses `>= 1800 s`.
+- Next: Task 3 (sampler, history, outbox, render, settings, route).
+
+### WB1 Task 3 — sampler, history, outbox, render, settings, route — done — 2026-12-10 — Opus 5.5
+- Commits: 69dbde0 feat(plugin): usage sampler, alerts and usage route (0.5.0)
+- Verified: the new and changed tests red first (18 failed, 1 error: modules, `usage` kind, route and `_relative` missing), then `pytest tests/test_usage_sampler.py tests/test_usage_route.py tests/test_push_render.py tests/test_push_devices.py tests/test_auth.py` -> 49 pass (`test_auth` covers `/usage` automatically: it walks every router route); full suite -> 559 pass, 3 skipped; `tools/build_skill_refs.py --check` -> clean. No Dart touched, so no Flutter run.
+- Deviations: (1) **Route times are ISO-8601 UTC strings** (`...Z`) for `resets_at` and `runs_out_at` as well as `sampled_at`, matching Hermes's `model.options`; outbox events keep epoch seconds. Task 4's `UsageReport` must parse ISO. (2) The outbox event also carries `collapse` (`usage-<alert>-<key>`) and, for pooled accounts, `account_state`, which the limited-account copy needs. (3) **Text mode hashes the collapse tag** (`usage-<16 hex>`), because the key names the provider and window; content mode keeps the readable key. (4) Relative times in the copy are measured from the event's `ts` (when the sampler raised it), since `render.notice` has no clock. A limit body with no known reset drops its second sentence, like the forecast body. (5) An account with no numeric windows (for example only a live cooldown) gives no reading, so no alert; only windows count. (6) Tracks for windows no longer reported are kept until their newest sample is 6 h old. (7) The sampler starts under the same `HERMES_IRIS_PUSH_WORKER` switch as the APNs worker, and holds no cross-process lock (the dashboard is one process). (8) Version 0.5.0 is in `__init__.py`, `plugin.yaml`, `dashboard/manifest.json` and the README example. `lib/data/plugin/plugin_release.dart` still pins 0.4.1: the tag and pin are release steps (Task 10).
+- Decisions for later tasks: route body as in the plan; `runs_out_at` is present only while `forecast_active`, which also requires the run-out to be in the future at request time. Usage notices: `kind: usage`, `session_id: ""`, `category: null`. Settings: `usage: {on, text, mode, muted}`, `muted` = up to 50 slugs matching `[A-Za-z0-9._:-]{1,100}` (deduped, order kept); PATCH merges `muted` like the other keys. `source.readings_from_rows` is the tested row-to-reading mapping; `source.read_usage` itself only runs on the server (Task 10).
+- segment WB1 complete. Next: **WB2** (Sonnet), Task 4 (app data, push kind, settings, tap).
+
+### WB2 — doing — 2026-12-10 — Opus 5.5
+- Running as Opus 5.5 (the segment needs Sonnet; higher is allowed). Git matches the log (`f5f93a2`, HEAD on `feat/usage-widgets`); only regenerated `windows/flutter/*` and unrelated untracked drafts.
+- Next: Task 4 Step 1.
+
+### WB2 Task 4 — app data, push kind, settings, tap — done — 2026-12-10 — Opus 5.5
+- Commits: 24112f8 feat(usage): usage report, alert settings and the usage notification kind
+- Verified: the four test files red first (compile errors: `muted`, `PushEvent.usage`, `usage_api.dart` missing), then 39 pass; `flutter analyze lib test` -> No issues found; `flutter test --exclude-tags live` -> 2238 pass, 4 skipped; plugin `python -m pytest` -> 559 pass, 3 skipped.
+- Deviations: (1) **Plugin version back to 0.4.1** (user's ruling in this chat): WB1's 0.5.0 bump failed `PluginRelease is never behind the plugin in this repository` while the pin waits for Task 10. Task 10 gains Step 0 (bump, tag `hermes-iris-v0.5.0` on the user's yes, pin, as 0.4.0/0.4.1 were). The WB1 entry's "Version 0.5.0 is in ..." no longer holds until then. (2) `push_api_test` "PATCH of the whole object" now expects the `usage` key. (3) Extra tests: default profile sends no query, malformed body, windows missing label/percent dropped, other kinds still need a session, damaged `muted`, `forecastFor` lookup. (4) `UsageApi` keeps one member under `// ignore: one_member_abstracts` (as `chat_backend.dart` does). (5) Times parse to local `DateTime` (the codebase's `Json.dateTimeOrNull`); tests compare in UTC.
+- Decisions for later tasks: `forecastFor` and `usageReportProvider`/`usageApiProvider` live in `lib/app/usage.dart`; `usageReportProvider` awaits `usageOptionsProvider.future` (so it refreshes with it), then `genUiPluginProvider.future`, and is null without `usage`. Settings: event title "A provider running out", group "Usage alerts"; the group is hidden while the plugin probe loads; provider rows only while the usage event is on. A `usage` tap (`PushTap.usage`) pops to home in `PushRouter`. `PushChannel.usage` is default importance.
+- Next: Task 5 (forecast line on the home strip).
+
+### WB2 Task 5 — forecast line on the home strip — done — 2026-12-10 — Opus 5.5
+- Commits: 1073f6b feat(usage): show the run-out forecast on the home strip
+- Verified: `flutter test test/features/usage_strip_test.dart` red first (the active-forecast test failed; the two "no line" tests passed trivially), then 10 pass; `flutter analyze lib test` -> No issues found; `flutter test --exclude-tags live` -> 2241 pass, 4 skipped. Goldens `screen_home_usage_search_{light,dark}` regenerated and looked at: "Runs out ~2:50 AM at this pace" under Anthropic's meter in the needs-you hue, nothing clipped.
+- Deviations: (1) The clock is the phone's own format (`MaterialLocalizations.formatTimeOfDay`, 24-hour when chosen, as the transcript's offline marker does), so in en_US it reads "~2:50 PM", not the plan's bare "~2:50"; `relative_time.dart` has no clock formatter. (2) The test lives at `test/features/usage_strip_test.dart` (the plan said `test/features/home/`). (3) There are no strip-only or expanded goldens; the forecast was added to the home golden that shows the strip (`home_usage_search`, collapsed), light and dark. (4) One line per provider row, under its meter: the soonest active run-out across the row's windows and accounts that is still ahead of the clock.
+- Decisions for later tasks: `_clock(context, time)` in `usage_strip.dart` is the clock format; Task 6's widget texts format in Dart without a `BuildContext`, so use `intl`-free `TimeOfDay`-style formatting there or pass the 24-hour flag in.
+- Next: Task 6 (widget snapshot and the app writing it).
+
+### WB2 Task 6 — widget snapshot and the app writing it — done — 2026-12-10 — Opus 5.5
+- Commits: 1a8d119 feat(usage): widget snapshot written by the app
+- Verified: `flutter pub add home_widget:0.10.0`; `flutter build apk --debug --target-platform android-arm64` -> built (258 s, no workaround needed). The two new test files red first (missing `widget_snapshot.dart`), then 13 pass; `flutter analyze lib test` -> No issues found; `flutter test --exclude-tags live` -> 2254 pass, 4 skipped.
+- Packages: home_widget 0.10.0 (newest; needs Flutter >= 3.38.1, Dart >= 3.10), pinned exactly.
+- Deviations: (1) Clock texts are formatted without `intl` (not a dependency): `widgetClock` gives "2:50 PM", or "14:50" when the phone uses 24-hour time (`PlatformDispatcher.alwaysUse24HourFormat`); weekdays are English short names ("resets Sat"), as the app is English until 9.6. (2) A pooled window is named `<account> · <window>`. (3) A forecast is shown only for the row's tightest window and only while it is ahead of `now`; otherwise `runs_out_at` and `runs_out_text` are null. (4) Leaving a known server or profile always clears the widget and the refresh config (even with nothing written this run: an earlier run's snapshot may be on the home screen); the first server of a launch does not clear, because `activeServerIdProvider` starts null on every launch. After a change, rows already on hand are ignored until a fresh, non-loading answer. Identical entries are not rewritten (the stamp alone does not count). (5) The refresh config is a JSON string under `PushTaskKeys.widget` = `iris.usage.widget`, saved only on Android, through `widgetConfigSaverProvider` (overridable). (6) Extra tests: a pooled account's forecast, a 24-hour phone, the config round-trip, no rewrite of identical numbers, a loading refresh writes nothing.
+- Decisions for later tasks: `HomeWidgetSink` sets App Group `group.com.iflotech.iris`, stores key `iris.usage.snapshot`, and updates `com.iflotech.iris.UsageWidgetSmall` / `UsageWidgetMedium` by qualified name (Task 8 must use exactly these classes) and iOS kind `IrisUsageWidget`; until Task 8 the Android update fails once and is logged by type. Task 7 reads `WidgetRefreshConfig.decode(FlutterForegroundTask.getData(PushTaskKeys.widget))` and can reuse `buildSnapshot` (rows from the report only: `resolveUsageRows` needs `ModelOptions`, which the service does not have). `usageWidgetHostProvider` is watched in `IrisApp`; container tests must `listen` to it, not `read`.
+- segment WB2 complete. Next: **WB3** (Opus), Task 7 (Android service refreshes the snapshot).
+
+### WB3 — doing — 2026-12-10 — Opus 5.5
+- Running as Opus 5.5 (segment needs Opus). Git matches the log (`61f51a3`, HEAD on `feat/usage-widgets`); only regenerated `windows/flutter/*` and unrelated untracked drafts.
+
+### WB3 Task 7 — Android service refreshes the snapshot — done — 2026-12-10 — Opus 5.5
+- Commits: see `feat(usage): the push service refreshes the usage widget` (this log rides in it).
+- Verified: `flutter test test/data/usage_refresh_test.dart` red first (`UsageRefresher` undefined), then 4 pass; `flutter analyze lib test` -> No issues found; `flutter test --exclude-tags live` -> 2258 pass, 4 skipped; `flutter build apk --debug --target-platform android-arm64` -> built.
+- Deviations: (1) `UsageRefresher` takes an optional `use24HourClock` (the service passes `PlatformDispatcher.alwaysUse24HourFormat`), matching the app's host. (2) Rows come from a new `rowsFromReport(report, slugs)`: windows with no account are the provider's own, the rest become `UsageAccount`s grouped by label (state `unknown`: the route carries none). (3) Ruling: besides a failed read, the refresher also writes nothing when `sampled_at` is null (sampler not yet run) or none of the chosen providers came back, so a blip never blanks a good snapshot; cost if wrong: a provider the person stopped using stays on the widget until the app writes again. (4) Extra test: a pooled provider reads its accounts. (5) Ruling: `onRepeatEvent` skips while a refresh is in flight and logs failures by type only.
+- Decisions for later tasks: the repeat runs every 300 s while the service runs for any owner; it only acts with a push connection and a stored `iris.usage.widget` config for the same server. The service keeps one `HomeWidgetSink`, so Task 8's receivers are updated from the service isolate too.
+- Next: Task 8 (Android widgets).
+### WB3 Task 8 — Android widgets — done — 2026-12-10 — Opus 5.5
+- Commits: see `feat(usage): Android usage widgets` (this log rides in it).
+- Verified: `flutter build apk --debug --target-platform android-arm64` -> built (Kotlin, layouts, provider info and manifest compile); `flutter analyze lib test` -> No issues found. No Dart tests (plan: no Kotlin seam); drawn on the device in Task 10.
+- Deviations: (1) Colours are the aperture skin's, read from the real palette (light derived, dark fixed): surface, line (bar track), ink, inkMuted, accent, and `colorFor(waiting)` / `colorFor(failed)` as warning and failure. (2) Ruling: the bar turns the warning hue from 85 % used, as the home strip's meter does; done by toggling two `ProgressBar`s with their own drawables (RemoteViews cannot tint a bar below API 31). The stale stamp is likewise a second `TextView` in the failure colour, so night mode resolves from XML. Cost if wrong: none beyond a few extra views. (3) Ruling: a v1 snapshot with no entries also shows "Open Iris to load usage" (nothing else to draw). (4) The medium widget with only Main leaves the second column empty (invisible), not stretched. (5) The run-out text may wrap to 2 lines; the others ellipsize at 1. (6) Receivers are not exported; labels "Iris usage" and "Iris usage, two providers". `targetCellWidth/Height` set (2x2, 4x2) alongside the old `minWidth/minHeight` (110 dp / 250x110 dp). (7) The build warns that `flutter_secure_storage` wants compileSdk 37 (unrelated to this task, left alone).
+- Next: Task 9 (iOS widget source).
+### WB3 Task 9 — iOS widget extension (source only) — done — 2026-12-10 — Opus 5.5
+- Commits: e3ca183 feat(usage): the push service refreshes the usage widget; 518a3a7 feat(usage): Android usage widgets; 24d1b86 feat(usage): iOS usage widget source (not compiled; see ios-deferred I6)
+- Verified: nothing to run on Windows. **Swift not compiled.** No Dart touched in Task 9 (Task 8's analyze and Task 7's full suite still stand).
+- Deviations: (1) The extension's deployment target is iOS 14.0 (WidgetKit's minimum; Runner stays 13.0), recorded in I6. (2) The palette is inlined in Swift with the same hex values as the Android colours. (3) Same rulings as Android: a bar in the warning hue from 85 %, a snapshot with no entries shows "Open Iris to load usage", medium with only Main leaves the second column empty. (4) The entitlements file holds the App Group for the extension only; `Runner.entitlements` is untouched until the Mac step (I6).
+- segment WB3 complete. Next: **WB4** (Sonnet), Task 10 (Step 0: plugin 0.5.0 bump, tag on the user's yes, pin; then live install and device pass on the Moto G45; needs the user, the server and the phone).
+
+### WB4 — doing — 2026-12-10 — Sonnet 5.5
+- Git matches the log (WB3 `24d1b86`, HEAD `9b368bb`); only regenerated `windows/flutter/*` and unrelated untracked drafts.
+- Next: Task 10 Step 0 (version bump 0.5.0; tag and pin need the user's yes).
+
+### WB4 — doing — 2026-12-10 — Sonnet 5.5 (checkpoint after Step 1 install)
+- Step 0 done: `5f5b987` bump, annotated tag `hermes-iris-v0.5.0` on it, `43afdcc` pins it. `flutter analyze lib test` clean, `flutter test --exclude-tags live` 2258 pass / 4 skipped, plugin pytest 559 pass / 3 skipped. Branch and tag pushed on the user's yes (no PR).
+- Step 1: 0.5.0 installed with `hermes plugins install ... --force --ref <tag sha>`, dashboard restarted. `GET usage` 401 without login, 200 with; capabilities list `usage`. Still to confirm: `sampled_at` set and matching the strip.
+- Server finding (older than today, not changed): a user-level `hermes-dashboard.service` is enabled next to the system one on port 9119 and has restarted tens of thousands of times; during our restart it briefly took the port (502 for about 3 minutes).
+- Next: Step 1 `sampled_at`; Steps 2-3 need the Moto G45 (not connected; release APK built, arm64).
+
+### WB4 — blocked — 2026-12-10 — Sonnet 5.5 (Step 1 done; Steps 2-4 need the phone)
+- Live finding: 0.5.0 never sampled (`usage read failed (NameError)`): `source.py` imported `_session_profile_runtime_scope` from `tui_gateway.model_switch`, whose copy is unbound (Hermes rebinds it onto `tui_gateway.server`). Fixed in `8c7a2e2` (test red with the same NameError, then green).
+- Released 0.5.1 on the user's yes: `7c84f15` (tag `hermes-iris-v0.5.1`), pinned in `96538d0`; plugin pytest 560 pass / 3 skipped, `flutter analyze lib test` clean, `flutter test --exclude-tags live` 2258 pass / 4 skipped; branch and tags pushed, no PR.
+- Step 1 verified on the server: 401 without login, 200 with; capabilities 0.5.1 with `usage`; `sampled_at` 2026-12-10T14:52:18Z with Anthropic (session 48%, week 92%) and Codex (13%, 40%); no plugin errors after the restart. Still to do: compare with the home strip on the phone.
+- Next: Step 2 (connect the Moto G45; `flutter build apk --release --split-per-abi --target-platform android-arm64`, then install; forced alert), Step 3 (widgets), Step 4 (RESULTS.md).
+
+### WB4 — deferred — 2026-12-10 — Sonnet 5.5
+- The user deferred the device pass. Not run: forced alert and tap, muting, both widgets on the home screen, background refresh, stale stamp, server switch and sign-out clearing, strip comparison. No RESULTS.md. Nothing Android-widget or notification related has been seen on a phone.
+- Next: **WB5** (Opus), Task 11 (final review; PR only on the user's yes). Run the WB4 Steps 2-4 whenever the phone is available.
+
+### WB5 Task 11 Steps 1-2 — final review and checks — done — 2026-12-10 — Opus 5.5
+- Running as Opus 5.5. Git matched the log (WB4 `96538d0`; HEAD `0244146`); only regenerated `windows/flutter/*` and unrelated untracked drafts.
+- Commits: bf23291 fix(usage): restamp the widget when the same numbers are confirmed again; d8a76fa fix(usage): always send the muted list so the last provider can be unmuted; 83190f5 fix(plugin): keep Hermes account ids out of the usage collapse tag
+- Review findings, each fixed with a test that failed first:
+  1. The app rewrote the snapshot only when the numbers changed, so identical numbers confirmed again left the "as of" stamp old and the widget turned stale-red after an hour although Iris had fresh numbers (the only writer on iOS). It now restamps identical numbers once the last write is 5 min old.
+  2. `PushEventSettings.toJson` left `muted` out when empty, and the server merges a PATCH key by key, so turning the last muted provider back on never reached the server. `usage` now always sends `muted`.
+  3. The outbox event's `collapse` held the Hermes account id (`usage-<alert>-<provider>/<account id>/<window>`), which reaches the phone in content mode; the Global Constraints allow names, labels, percentages and times only. It is now `usage-<alert>-<16 hex of sha256(key)>`.
+- Checked and clean: every route behind auth (`test_auth.py` walks all routes, `/usage` included); plugin and app logs carry failure types only; snapshot and route carry names, labels, percentages and times; Review Focus 1-5 each pinned by their tests; Android and iOS widgets hide a passed run-out time and redraw every 30 min (so a passed run-out can show up to 30 min late if nothing writes; accepted).
+- Not fixed (nits): `lib/data/usage/widget_snapshot.dart` imports `lib/app/usage.dart` (data -> app layer, pulled into the service isolate); Android `ForegroundTaskEventAction.repeat(300000)` also ticks for a call-only service (returns at once).
+- Verified: `flutter analyze lib test` -> No issues found!; `flutter test --exclude-tags live` -> 2259 pass, 4 skipped; plugin `python -m pytest` -> 560 pass, 3 skipped; `tools/build_skill_refs.py --check` clean; `flutter build apk --release --split-per-abi --target-platform android-arm64` -> built app-arm64-v8a-release.apk (45.0 MB).
+- Release note: fix 3 changes the plugin after the `hermes-iris-v0.5.1` tag; the server and the app's pin still run 0.5.1 (the old collapse tag) until a 0.5.2 release on the user's yes.
+- Deviations: none. WB4 Steps 2-4 (device pass) remain deferred: no usage notification or Android widget has been seen on a phone; Swift not compiled (ios-deferred I6).
+- Next: Step 3, push and PR (base `feat/push`) only with the user's yes; ask whether to release plugin 0.5.2 first.

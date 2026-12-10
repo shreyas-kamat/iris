@@ -43,6 +43,24 @@ Minimum model: **Sonnet** for the build and device steps; **Opus** for any Swift
 - Log results in the Phase 9 progress log; screenshots (no private content) to
   `docs/superpowers/plans/2026-12-08-native-oauth-device/`.
 
+### I6 — Usage widget extension (from 9.5 WB3 Task 9) — todo
+- Branch: `feat/usage-widgets` (or wherever 9.5 has merged). Files never compiled: `ios/IrisUsageWidget/`
+  (`IrisUsageWidget.swift`, `IrisUsageWidgetBundle.swift`, `Info.plist`, `IrisUsageWidget.entitlements`).
+- In Xcode: File -> New -> Target -> Widget Extension, product name `IrisUsageWidget`, no Live Activity, no
+  configuration intent, embedded in Runner. Delete the files Xcode generates and add the four above to the target
+  instead (Info.plist and entitlements as the target's `INFOPLIST_FILE` and `CODE_SIGN_ENTITLEMENTS`). Bundle id
+  `com.iflotech.iris.IrisUsageWidget`; deployment target **iOS 14.0** (WidgetKit's minimum; Runner stays at 13.0).
+- App Group `group.com.iflotech.iris`: enable it on **both** Runner and the extension (Signing & Capabilities), adding
+  `com.apple.security.application-groups` to `ios/Runner/Runner.entitlements` only now, not before, so a Mac build
+  without the profile keeps working. Register the group in the developer account and regenerate both provisioning
+  profiles.
+- Run `flutter build ios --no-codesign`, then a signed build on the iPhone. Fix any Swift error; commit each fix.
+- Check: add the small and medium widgets; with no snapshot they say "Open Iris to load usage"; open Iris, go home, and
+  they draw Main (small) and Main + Secondary (medium) with "as of" times matching the app's numbers; a tap opens the
+  app; switching server in the app rewrites them, removing it clears them. Note that iOS has no background refresh:
+  they update only when the app runs, and the stamp turns red an hour later.
+- Log results in the Phase 9 progress log.
+
 ## Order
 
-I1, then I2, then I4, then I5. Items added later go after these.
+I1, then I2, then I4, then I5, then I6. Items added later go after these.

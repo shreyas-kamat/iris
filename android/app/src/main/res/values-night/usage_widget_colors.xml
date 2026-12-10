@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The usage widgets' colours: the Iris palette (aperture skin), as drawn on the home strip. -->
+<resources>
+    <color name="usage_widget_surface">#FF13131A</color>
+    <color name="usage_widget_track">#FF242430</color>
+    <color name="usage_widget_ink">#FFECEBF2</color>
+    <color name="usage_widget_ink_muted">#FFA9A7B8</color>
+    <color name="usage_widget_accent">#FFC9C3FF</color>
+    <color name="usage_widget_warning">#FFFF8A5C</color>
+    <color name="usage_widget_failure">#FFFF6B6B</color>
+</resources>

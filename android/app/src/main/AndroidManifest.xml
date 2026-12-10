@@ -75,6 +75,31 @@
             android:foregroundServiceType="microphone|remoteMessaging"
             android:stopWithTask="false"
             android:exported="false" />
+        <!-- Home-screen usage widgets (UsageWidget.kt). They draw the snapshot
+             the app and the push service write; the names are what
+             HomeWidgetSink updates, so they must not change. -->
+        <receiver
+            android:name=".UsageWidgetSmall"
+            android:label="Iris usage"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/usage_widget_small_info" />
+        </receiver>
+        <receiver
+            android:name=".UsageWidgetMedium"
+            android:label="Iris usage, two providers"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/usage_widget_medium_info" />
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

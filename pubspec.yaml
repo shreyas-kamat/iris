@@ -67,6 +67,8 @@ dependencies:
   # Android only (Iris posts push notices itself; iOS gets them from APNs). No Google services: its Android side
   # needs androidx core/media and gson only. Pinned like the service plugin it works beside.
   flutter_local_notifications: 22.3.3
+  # Hands the usage snapshot to the Android and iOS home-screen widgets (shared prefs / App Group). Pinned.
+  home_widget: 0.10.0
 
 dev_dependencies:
   flutter_test:

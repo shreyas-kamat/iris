@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 
-__version__ = "0.4.1"
+__version__ = "0.5.1"
 
 #: The OpenUI Lang version this plugin validates against.
 OPENUI_VERSION = "1.0"

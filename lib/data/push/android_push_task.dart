@@ -11,6 +11,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart'
@@ -22,6 +23,8 @@ import '../../core/logging.dart';
 import '../net/credentials.dart';
 import '../net/server_config.dart';
 import '../net/server_connection.dart';
+import '../usage/usage_api.dart';
+import '../usage/widget_snapshot.dart';
 import 'foreground_arbiter.dart';
 import 'push_intents.dart';
 import 'push_models.dart';
@@ -31,6 +34,9 @@ import 'push_stream_client.dart';
 abstract final class PushTaskKeys {
   /// The [PushTaskConfig] while push is on; absent while it is off.
   static const config = 'iris.push.config';
+
+  /// The usage widget's `WidgetRefreshConfig` while a server is active; absent otherwise.
+  static const widget = 'iris.usage.widget';
 }
 
 /// Messages between the app and the service isolate.
@@ -176,6 +182,13 @@ enum PushChannel {
   ),
   job('iris_job', 'Scheduled jobs', 'A scheduled job finished.'),
 
+  /// A provider's usage is about to run out. Default importance: a heads-up, not an interruption.
+  usage(
+    'iris_usage',
+    'Usage alerts',
+    "A provider's usage is about to run out.",
+  ),
+
   /// A sign-in that has ended and needs the person, from the service or from the app.
   signIn(
     'iris_sign_in',
@@ -203,6 +216,7 @@ enum PushChannel {
     'reply' || 'test' => reply,
     'approval' => approval,
     'job' => job,
+    'usage' => usage,
     _ => null,
   };
 }
@@ -454,8 +468,36 @@ final class IrisServiceTask extends TaskHandler {
     FlutterForegroundTask.sendDataToMain({PushTaskMessages.hello: true});
   }
 
+  /// Every 5 minutes: refresh the usage widget from the push server, so it stays current with Iris closed.
   @override
-  void onRepeatEvent(DateTime timestamp) {}
+  void onRepeatEvent(DateTime timestamp) => unawaited(_refreshWidget());
+
+  final _widgetSink = HomeWidgetSink();
+  bool _refreshing = false;
+
+  Future<void> _refreshWidget() async {
+    final connection = _connection;
+    final config = _config;
+    if (connection == null || config == null || _refreshing) return;
+    _refreshing = true;
+    try {
+      final widget = WidgetRefreshConfig.decode(
+        await FlutterForegroundTask.getData<String>(key: PushTaskKeys.widget),
+      );
+      if (widget == null) return;
+      await UsageRefresher(
+        api: () =>
+            DashboardUsageApi(connection.client, profile: widget.profile),
+        sink: _widgetSink,
+        clock: DateTime.now,
+        use24HourClock: PlatformDispatcher.instance.alwaysUse24HourFormat,
+      ).refresh(widget, pushServerId: config.serverConfig.id);
+    } on Object catch (error) {
+      _log.warn('usage widget refresh failed', data: error.runtimeType);
+    } finally {
+      _refreshing = false;
+    }
+  }
 
   @override
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {

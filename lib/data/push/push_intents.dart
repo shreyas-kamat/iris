@@ -3,7 +3,7 @@
 /// Android carries the payload as a JSON string on a local notification; iOS delivers the APNs `userInfo`, where the
 /// plugin's own fields sit under `iris`. Either way the fields are the notice's: `kind`, `session_id` (the stored id),
 /// `event_id`. A `sign_in` tap carries a `server_id` instead of a session: it asks Iris to sign in to that server
-/// again.
+/// again. A `usage` tap carries no session: it opens home, where the usage strip is.
 library;
 
 import 'dart:convert';
@@ -18,10 +18,11 @@ final class PushTap {
     this.serverId,
   });
 
-  /// `reply`, `approval`, `job`, `sign_in` (or `test`, which opens nothing).
+  /// `reply`, `approval`, `job`, `usage`, `sign_in` (or `test`, which opens nothing).
   final String kind;
 
-  /// The stored id of the chat, or the `cron_<job id>_<date>_<time>` id of a job's run. Empty for `sign_in`.
+  /// The stored id of the chat, or the `cron_<job id>_<date>_<time>` id of a job's run. Empty for `sign_in` and
+  /// `usage`.
   final String sessionId;
 
   /// The server a `sign_in` tap is about; null for every other kind.
@@ -38,6 +39,9 @@ final class PushTap {
   /// The kind of the notification that asks for a new sign-in.
   static const signIn = 'sign_in';
 
+  /// The kind of a usage alert: about no chat, so a tap opens home.
+  static const usage = 'usage';
+
   /// The actions a notification offers. Anything else is dropped: session and always stay in the app.
   static const actions = {'once', 'deny'};
 
@@ -52,7 +56,8 @@ final class PushTap {
     return trimmed.isEmpty ? null : trimmed;
   }
 
-  /// Null when there is nothing to open (no kind, or no session, or for a `sign_in` no server).
+  /// Null when there is nothing to open (no kind, or no session, or for a `sign_in` no server). A `usage` tap needs
+  /// no session.
   static PushTap? fromPayload(Map<String, Object?> payload) {
     final nested = payload['iris'];
     final source = nested is Map ? nested.cast<String, Object?>() : payload;
@@ -62,6 +67,13 @@ final class PushTap {
       return server == null
           ? null
           : PushTap(kind: signIn, sessionId: '', serverId: server);
+    }
+    if (kind == usage) {
+      return PushTap(
+        kind: usage,
+        sessionId: '',
+        eventId: _text(source['event_id']),
+      );
     }
     final session = _text(source['session_id']);
     if (kind == null || session == null) return null;

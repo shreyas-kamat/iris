@@ -4,11 +4,15 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:iris/app/genui_providers.dart';
 import 'package:iris/app/preferences.dart';
 import 'package:iris/app/providers.dart';
 import 'package:iris/app/push_providers.dart';
+import 'package:iris/app/usage.dart';
 import 'package:iris/core/failure.dart';
 import 'package:iris/core/result.dart';
+import 'package:iris/data/chat/chat_models.dart';
+import 'package:iris/data/genui/genui_models.dart';
 import 'package:iris/data/prefs/preferences_store.dart';
 import 'package:iris/data/push/push_api.dart';
 import 'package:iris/data/push/push_models.dart';
@@ -72,14 +76,26 @@ void main() {
     store = MemoryPreferencesStore();
   });
 
-  Widget screen() => ProviderScope(
-    overrides: [
-      preferencesStoreProvider.overrideWithValue(store),
-      activeServerIdProvider.overrideWith(() => _FixedServer('s')),
-      pushApiProvider.overrideWith((ref) async => api),
-    ],
-    child: themed(const NotificationsSettingsScreen()),
-  );
+  Widget screen({Set<String>? pluginFeatures, ModelOptions? options}) =>
+      ProviderScope(
+        overrides: [
+          preferencesStoreProvider.overrideWithValue(store),
+          activeServerIdProvider.overrideWith(() => _FixedServer('s')),
+          pushApiProvider.overrideWith((ref) async => api),
+          if (pluginFeatures != null)
+            genUiPluginProvider.overrideWith(
+              (ref) async => GenUiCapabilities(
+                version: '0.5.0',
+                openui: null,
+                libraryIds: const [],
+                features: pluginFeatures,
+              ),
+            ),
+          if (options != null)
+            usageOptionsProvider.overrideWith((ref) async => options),
+        ],
+        child: themed(const NotificationsSettingsScreen()),
+      );
 
   Future<void> settle(WidgetTester tester) async {
     await tester.pump();
@@ -90,6 +106,14 @@ void main() {
       ProviderScope.containerOf(
         tester.element(find.byType(NotificationsSettingsScreen)),
       );
+
+  /// The screen's own scroll view (each text field has one too).
+  Finder page() => find
+      .descendant(
+        of: find.byType(SingleChildScrollView),
+        matching: find.byType(Scrollable),
+      )
+      .first;
 
   Finder masterSwitch() => find.byWidgetPredicate(
     (w) => w is IrisSwitch && w.semanticLabel == 'Notify me',
@@ -232,6 +256,96 @@ void main() {
     container.read(activeProfileProvider.notifier).select('default');
     expect(container.read(pushSettingsProvider).of(PushEvent.job).text, 'Done');
   });
+
+  testWidgets('usage group lists providers that report usage and saves muted', (
+    tester,
+  ) async {
+    const window = UsageWindow(label: 'Session', usedPercent: 40);
+    await tester.pumpWidget(
+      screen(
+        pluginFeatures: {'push', 'usage'},
+        options: const ModelOptions(
+          providers: [
+            ModelProvider(
+              slug: 'openai-codex',
+              name: 'OpenAI Codex',
+              models: [],
+              usage: ProviderUsage(windows: [window]),
+            ),
+            ModelProvider(slug: 'openrouter', name: 'OpenRouter', models: []),
+            ModelProvider(
+              slug: 'anthropic',
+              name: 'Anthropic',
+              models: [],
+              usage: ProviderUsage(windows: [window]),
+            ),
+          ],
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(masterSwitch());
+    await settle(tester);
+    api.calls.clear();
+
+    await tester.scrollUntilVisible(
+      find.text('Anthropic'),
+      200,
+      scrollable: page(),
+    );
+    expect(find.text('USAGE ALERTS'), findsOneWidget);
+    expect(find.text('When a provider is about to run out'), findsOneWidget);
+    expect(find.text('OpenAI Codex'), findsOneWidget);
+    expect(find.text('OpenRouter'), findsNothing);
+
+    Finder providerSwitch(String name) => find.byWidgetPredicate(
+      (w) => w is IrisSwitch && w.semanticLabel == name,
+    );
+    expect(
+      tester.widget<IrisSwitch>(providerSwitch('Anthropic')).value,
+      isTrue,
+    );
+    await tester.tap(providerSwitch('Anthropic'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+
+    expect(
+      containerOf(tester).read(pushSettingsProvider).of(PushEvent.usage).muted,
+      ['anthropic'],
+    );
+    expect(api.calls, ['updateSettings']);
+    expect(api.lastSettings!.of(PushEvent.usage).muted, ['anthropic']);
+    expect(
+      tester.widget<IrisSwitch>(providerSwitch('Anthropic')).value,
+      isFalse,
+    );
+
+    await tester.tap(providerSwitch('Anthropic'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(
+      containerOf(tester).read(pushSettingsProvider).of(PushEvent.usage).muted,
+      isEmpty,
+    );
+  });
+
+  testWidgets(
+    'usage group shows the plugin-too-old line without the usage feature',
+    (tester) async {
+      await tester.pumpWidget(screen(pluginFeatures: {'push'}));
+      await settle(tester);
+      await tester.tap(masterSwitch());
+      await settle(tester);
+
+      await tester.scrollUntilVisible(
+        find.text('Usage alerts need a newer Iris plugin.'),
+        200,
+        scrollable: page(),
+      );
+      expect(find.text('When a provider is about to run out'), findsNothing);
+      expect(find.byType(EditableText), findsNWidgets(3));
+    },
+  );
 
   test('the device id is made once and kept', () {
     final container = ProviderContainer(
