@@ -177,3 +177,40 @@ def test_read_usage_failure_is_none(plugin, monkeypatch):
 
     monkeypatch.setattr(source, "_model_options_rows", broken)
     assert source.read_usage("default") is None
+
+
+def test_profile_scope_uses_the_server_bound_helper(plugin, monkeypatch):
+    """Hermes rebinds ``model_switch`` bodies onto ``tui_gateway.server``'s globals; the originals left on
+    ``model_switch`` raise ``NameError`` (seen live: ``_TurnScopes``), so only the server's copy works."""
+    import contextlib
+    import sys
+    import types
+
+    from hermes_iris.usage import source
+
+    bound = []
+
+    @contextlib.contextmanager
+    def server_scope(session):
+        bound.append(session)
+        yield
+
+    def unbound_scope(session):
+        raise NameError("name '_TurnScopes' is not defined")
+
+    package = types.ModuleType("tui_gateway")
+    server = types.ModuleType("tui_gateway.server")
+    server._session_profile_runtime_scope = server_scope
+    server._profile_home = lambda name: f"/profiles/{name}"
+    model_switch = types.ModuleType("tui_gateway.model_switch")
+    model_switch._session_profile_runtime_scope = unbound_scope
+    package.server, package.model_switch = server, model_switch
+    for name, module in (("tui_gateway", package), ("tui_gateway.server", server),
+                         ("tui_gateway.model_switch", model_switch)):
+        monkeypatch.setitem(sys.modules, name, module)
+
+    with source._profile_scope("default"):
+        pass
+    with source._profile_scope("sully"):
+        pass
+    assert bound == [{"profile_home": None}, {"profile_home": "/profiles/sully"}]

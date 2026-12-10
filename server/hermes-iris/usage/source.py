@@ -77,14 +77,18 @@ def readings_from_rows(rows: list[dict]) -> list[Reading]:
 
 @contextlib.contextmanager
 def _profile_scope(profile: str) -> Iterator[None]:
-    """Binds ``profile`` the way ``model.options?profile=`` does. ``default`` is the dashboard's own profile."""
+    """Binds ``profile`` the way ``model.options?profile=`` does. ``default`` is the dashboard's own profile.
+
+    The helper must come from ``tui_gateway.server``: Hermes rebinds it onto that module's globals, and the copy
+    left on ``tui_gateway.model_switch`` raises ``NameError`` when called.
+    """
     home = None
     if profile != "default":
         from tui_gateway.server import _profile_home  # raises when the profile does not exist
 
         home = _profile_home(profile)
     try:
-        from tui_gateway.model_switch import _session_profile_runtime_scope
+        from tui_gateway.server import _session_profile_runtime_scope
     except ImportError:
         _session_profile_runtime_scope = None
     if _session_profile_runtime_scope is not None:
