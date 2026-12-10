@@ -30,6 +30,7 @@ import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/plugin/plugin_installer.dart';
 import 'package:iris/data/plugin/plugin_release.dart';
 import 'package:iris/data/rpc/dashboard_session.dart';
+import 'package:iris/data/usage/usage_models.dart';
 import 'package:iris/design/theme/iris_theme.dart';
 import 'package:iris/design/tokens/palette.dart';
 import 'package:iris/features/chat/archived_screen.dart';
@@ -220,6 +221,26 @@ final _exchange = <TranscriptItem>[
         '```',
   ),
 ];
+
+/// The sampler's forecast for Anthropic's week, for the run-out line.
+final _usageReport = UsageReport(
+  sampledAt: _now,
+  providers: [
+    ReportedProvider(
+      slug: 'anthropic',
+      name: 'Anthropic',
+      windows: [
+        ReportedWindow(
+          label: 'Current week',
+          usedPercent: 87,
+          forecastActive: true,
+          resetsAt: _now.add(const Duration(days: 2, hours: 21)),
+          runsOutAt: _now.add(const Duration(hours: 6, minutes: 10)),
+        ),
+      ],
+    ),
+  ],
+);
 
 final _usageRows = [
   UsageRow(
@@ -470,6 +491,7 @@ void main() {
         overrides: [
           ..._sharedOverrides(backend),
           providerUsageProvider.overrideWithValue(AsyncData(_usageRows)),
+          usageReportProvider.overrideWith((ref) async => _usageReport),
           conversationsProvider.overrideWith(
             (ref) async => ConversationPage(items: _conversations, total: 7),
           ),

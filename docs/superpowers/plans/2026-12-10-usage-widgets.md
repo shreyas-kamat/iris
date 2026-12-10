@@ -307,17 +307,17 @@ Copy and README edits ride along in their tasks; there is no separate Haiku segm
 
 **Interfaces:** Consumes `usageReportProvider` and `forecastFor` (Task 4).
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `a window with an active forecast shows the run-out line`: the expected text is "Runs out ~2:50 at this pace", in
     the warning hue.
   - `no report means no line`.
   - `a run-out time already past is not shown`.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement. Use the clock format the strip already uses (`relative_time.dart` / `clockProvider`).
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement. Use the clock format the strip already uses (`relative_time.dart` / `clockProvider`).
   Demo mode shows no line, because the demo has no report.
-- [ ] **Step 4:** Tests and analyze PASS. Regenerate the strip goldens (expanded, light and dark), look at them, and
+- [x] **Step 4:** Tests and analyze PASS. Regenerate the strip goldens (expanded, light and dark), look at them, and
   commit them.
-- [ ] **Step 5:** Commit: `feat(usage): show the run-out forecast on the home strip`.
+- [x] **Step 5:** Commit: `feat(usage): show the run-out forecast on the home strip`.
 
 ### Task 6: Widget snapshot and the app writing it
 

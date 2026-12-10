@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:iris/app/providers.dart';
 import 'package:iris/app/usage.dart';
 import 'package:iris/data/chat/chat_models.dart';
+import 'package:iris/data/usage/usage_models.dart';
 import 'package:iris/design/theme/iris_theme.dart';
 import 'package:iris/design/tokens/palette.dart';
 import 'package:iris/features/home/usage_strip.dart';
@@ -16,15 +17,17 @@ import '../support/harness.dart';
 
 final _now = DateTime(2026, 10, 14, 9);
 
-Widget _strip(AsyncValue<List<UsageRow>> rows) => ProviderScope(
-  overrides: [
-    providerUsageProvider.overrideWithValue(rows),
-    clockProvider.overrideWithValue(() => _now),
-  ],
-  child: themed(
-    const Align(alignment: Alignment.topCenter, child: UsageStrip()),
-  ),
-);
+Widget _strip(AsyncValue<List<UsageRow>> rows, {UsageReport? report}) =>
+    ProviderScope(
+      overrides: [
+        providerUsageProvider.overrideWithValue(rows),
+        clockProvider.overrideWithValue(() => _now),
+        usageReportProvider.overrideWith((ref) async => report),
+      ],
+      child: themed(
+        const Align(alignment: Alignment.topCenter, child: UsageStrip()),
+      ),
+    );
 
 void main() {
   final codex = UsageRow(
@@ -173,27 +176,108 @@ void main() {
     );
   });
 
-  testWidgets('a long provider name keeps its width at 200% text on a 320 dp screen', (tester) async {
-    tester.view.physicalSize = const Size(320, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final long = UsageRow(slug: 'codex', name: 'ChatGPT or Codex Subscription', usage: codex.usage);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          providerUsageProvider.overrideWithValue(AsyncData([long])),
-          clockProvider.overrideWithValue(() => _now),
-        ],
-        child: themed(
-          const MediaQuery(
-            data: MediaQueryData(size: Size(320, 800), textScaler: TextScaler.linear(2), disableAnimations: true),
-            child: Align(alignment: Alignment.topCenter, child: UsageStrip()),
+  testWidgets(
+    'a long provider name keeps its width at 200% text on a 320 dp screen',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final long = UsageRow(
+        slug: 'codex',
+        name: 'ChatGPT or Codex Subscription',
+        usage: codex.usage,
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            providerUsageProvider.overrideWithValue(AsyncData([long])),
+            clockProvider.overrideWithValue(() => _now),
+          ],
+          child: themed(
+            const MediaQuery(
+              data: MediaQueryData(
+                size: Size(320, 800),
+                textScaler: TextScaler.linear(2),
+                disableAnimations: true,
+              ),
+              child: Align(alignment: Alignment.topCenter, child: UsageStrip()),
+            ),
           ),
         ),
-      ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.text('ChatGPT or Codex Subscription')).width,
+        greaterThan(150),
+      );
+    },
+  );
+
+  group('the run-out forecast', () {
+    UsageReport report(DateTime runsOut, {bool active = true}) => UsageReport(
+      sampledAt: _now,
+      providers: [
+        ReportedProvider(
+          slug: 'openai-codex',
+          name: 'OpenAI Codex',
+          windows: [
+            ReportedWindow(
+              label: 'Session',
+              usedPercent: 73,
+              forecastActive: active,
+              runsOutAt: active ? runsOut : null,
+            ),
+          ],
+        ),
+      ],
     );
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(tester.getSize(find.text('ChatGPT or Codex Subscription')).width, greaterThan(150));
+
+    testWidgets('a window with an active forecast shows the run-out line', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _strip(
+          AsyncData([codex]),
+          report: report(DateTime(2026, 10, 14, 14, 50)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final line = find.text('Runs out ~2:50 PM at this pace');
+      expect(line, findsOneWidget);
+      final palette = IrisThemeData(
+        skin: IrisSkin.aperture,
+        isDark: true,
+      ).palette;
+      expect(
+        tester.widget<Text>(line).style?.color,
+        palette.colorFor(AgentState.waiting),
+      );
+    });
+
+    testWidgets('no report means no line', (tester) async {
+      await tester.pumpWidget(_strip(AsyncData([codex])));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Runs out'), findsNothing);
+      await tester.pumpWidget(
+        _strip(
+          AsyncData([codex]),
+          report: report(DateTime(2026, 10, 14, 14, 50), active: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Runs out'), findsNothing);
+    });
+
+    testWidgets('a run-out time already past is not shown', (tester) async {
+      await tester.pumpWidget(
+        _strip(
+          AsyncData([codex]),
+          report: report(_now.subtract(const Duration(minutes: 10))),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Runs out'), findsNothing);
+    });
   });
 }
