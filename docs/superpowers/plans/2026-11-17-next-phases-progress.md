@@ -11,7 +11,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | 10.1 | Thinking bubble (`feat/thinking-bubble`; plan `2026-11-17-thinking-bubble.md`) | | | |
 | B-spec | Brainstorm and design | Opus | done | uncommitted, see journal |
 | B-plan | Implementation plan | Opus | done | uncommitted, see journal |
-| B1 | Tasks 1 to 4: component, pending rule, transcript, chat screen | Sonnet | doing | |
+| B1 | Tasks 1 to 4: component, pending rule, transcript, chat screen | Opus | done | f8a5eaf |
 | B2 | Task 5: design note, goldens, whole suite | Haiku | todo | |
 | B3 | Task 6: device pass | Sonnet | todo | |
 | B4 | Task 7: final review, PR | Opus | todo | |
@@ -112,3 +112,26 @@ subphase ends with a final review and PR row (Opus); add it when the plan is wri
   leave them uncommitted and untouched.
 - B1 set to `doing` on Opus (above the Sonnet it needs).
 - Next: B1 Task 1.
+
+### B1 - Thinking bubble tasks 1 to 4 - done - 2026-12-11 01:45 - Opus
+
+- Commits: eaecbed feat(design): thinking bubble component; 8e6f166 feat(chat): say when the transcript needs a trailing
+  bubble; 5e92900 feat(chat): grey thinking bubble in the transcript, reasoning behind a tap; f8a5eaf feat(chat):
+  trailing bubble while the agent works and no reply exists
+- Verified: `flutter test test/design/iris_thinking_bubble_test.dart` 8 passed (seen failing first: class missing)
+- Verified: `flutter test test/features/chat_state_test.dart` 42 passed (seen failing first: `PendingMark` undefined)
+- Verified: `flutter test test/features/chat_widgets_test.dart failed_card_test.dart genui_transcript_test.dart` 76
+  passed (seen failing first: `PendingTurn` missing)
+- Verified: `flutter test test/features/chat_screen_test.dart` 38 passed (new tests 1 and 3 seen failing first)
+- Verified: `flutter test test/features --exclude-tags live` 1127 passed; `flutter analyze` No issues found
+- Packages: none
+- Deviations: the caret shows only while `live` is streaming and there is text (was: whenever the turn streamed), per
+  the spec's table. With the bubble showing, opened reasoning sits under the bubble; otherwise the "Thought process"
+  link and text sit above the reply where the old card was. One extra assertion (caret present while writing).
+- Decisions for later tasks: `test/design/gallery_golden_test.dart` and transcript goldens are expected to fail until
+  B2 regenerates them. The whole suite (with goldens) was not run in B1.
+- Next: B2 (Haiku), Task 5: design note, goldens, whole suite.
+
+### segment B1 complete
+
+- Next segment: B2 on **Haiku**, Task 5 of `2026-11-17-thinking-bubble.md`.
