@@ -392,17 +392,17 @@ Copy and README edits ride along in their tasks; there is no separate Haiku segm
     report, and `as_of` is the report's `sampledAt`.
   - It writes nothing when the read fails, so the old snapshot and its stamp stay.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `refreshes for the push server only`.
   - `a failed read leaves the snapshot alone`.
   - `as of is the server's sample time`.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement `UsageRefresher` in `lib/data/usage/widget_snapshot.dart`.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement `UsageRefresher` in `lib/data/usage/widget_snapshot.dart`.
   - In `foreground_driver.dart`, set `eventAction: ForegroundTaskEventAction.repeat(300000)`.
   - `IrisServiceTask.onRepeatEvent` reads the config with `FlutterForegroundTask.getData`. When a connection exists, it
     calls `refresh` with a `DashboardUsageApi(_connection!.client, profile: config.profile)`.
-- [ ] **Step 4:** Tests, analyze and the full suite PASS. `flutter build apk --debug` builds.
-- [ ] **Step 5:** Commit: `feat(usage): the push service refreshes the usage widget`.
+- [x] **Step 4:** Tests, analyze and the full suite PASS. `flutter build apk --debug` builds.
+- [x] **Step 5:** Commit: `feat(usage): the push service refreshes the usage widget`.
 
 ### Task 8: Android widgets
 

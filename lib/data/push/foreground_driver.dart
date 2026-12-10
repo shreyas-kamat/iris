@@ -39,15 +39,17 @@ final class PluginForegroundDriver implements ForegroundDriver {
   /// Never stops with the app's task: the plugin's stop-with-task mode stops the service whenever the app leaves the
   /// screen, and cannot be undone for the rest of the process. `MainActivity.onDestroy` tells the service isolate
   /// instead, which stops a call-only service itself.
-  static ForegroundTaskOptions _options({required bool persistent}) =>
-      ForegroundTaskOptions(
-        eventAction: ForegroundTaskEventAction.nothing(),
-        stopWithTask: false,
-        autoRunOnBoot: persistent,
-        autoRunOnMyPackageReplaced: persistent,
-        allowWifiLock: persistent,
-        allowAutoRestart: persistent,
-      );
+  static ForegroundTaskOptions _options({
+    required bool persistent,
+  }) => ForegroundTaskOptions(
+    // Every 5 minutes the push service refreshes the usage widget (`IrisServiceTask.onRepeatEvent`).
+    eventAction: ForegroundTaskEventAction.repeat(300000),
+    stopWithTask: false,
+    autoRunOnBoot: persistent,
+    autoRunOnMyPackageReplaced: persistent,
+    allowWifiLock: persistent,
+    allowAutoRestart: persistent,
+  );
 
   static AndroidNotificationOptions _channel(
     ServiceOwner owner,

@@ -13,6 +13,7 @@ import 'package:home_widget/home_widget.dart';
 import '../../app/usage.dart';
 import '../../core/logging.dart';
 import '../chat/chat_models.dart';
+import 'usage_api.dart';
 import 'usage_models.dart';
 
 @immutable
@@ -214,6 +215,101 @@ final class HomeWidgetSink implements WidgetSink {
       _warned = true;
       _log.warn('could not update the usage widget', data: error.runtimeType);
     }
+  }
+}
+
+/// The home strip's rows for [slugs] (in order) from [report] alone, for the Android service, which has no `ModelOptions`: windows
+/// without an account are the provider's own, the rest are grouped by account in the order they first appear.
+List<UsageRow> rowsFromReport(UsageReport report, List<String> slugs) {
+  final bySlug = {for (final p in report.providers) p.slug: p};
+  final rows = <UsageRow>[];
+  for (final slug in {...slugs}) {
+    final provider = bySlug[slug];
+    if (provider == null) continue;
+    final own = <UsageWindow>[];
+    final pooled = <String, List<UsageWindow>>{};
+    for (final reported in provider.windows) {
+      final window = UsageWindow(
+        label: reported.label,
+        usedPercent: reported.usedPercent,
+        resetsAt: reported.resetsAt,
+      );
+      final account = reported.accountLabel;
+      if (account == null) {
+        own.add(window);
+      } else {
+        (pooled[account] ??= []).add(window);
+      }
+    }
+    if (own.isEmpty && pooled.isEmpty) continue;
+    rows.add(
+      UsageRow(
+        slug: slug,
+        name: provider.name,
+        usage: ProviderUsage(
+          windows: own,
+          accounts: [
+            for (final MapEntry(:key, :value) in pooled.entries)
+              UsageAccount(
+                label: key,
+                // The route does not say; only the windows are shown.
+                state: UsageAccountState.unknown,
+                windows: value,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+  return rows;
+}
+
+/// The Android service's refresh of the snapshot, every 5 minutes with Iris closed. It reads the plugin's usage route
+/// and writes a snapshot stamped with the server's sample time. A failed read writes nothing, so the old snapshot and
+/// its stamp stay (and turn stale after an hour).
+final class UsageRefresher {
+  UsageRefresher({
+    required UsageApi Function() api,
+    required WidgetSink sink,
+    required DateTime Function() clock,
+    bool use24HourClock = false,
+  }) : _api = api,
+       _sink = sink,
+       _clock = clock,
+       _use24HourClock = use24HourClock;
+
+  static const _log = IrisLog('usage.refresh');
+
+  final UsageApi Function() _api;
+  final WidgetSink _sink;
+  final DateTime Function() _clock;
+  final bool _use24HourClock;
+
+  /// Refreshes for [config] when it names the server the service streams from ([pushServerId]): the service holds a
+  /// login for that server only.
+  Future<void> refresh(
+    WidgetRefreshConfig config, {
+    required String pushServerId,
+  }) async {
+    if (config.serverId != pushServerId) return;
+    final result = await _api().report();
+    final report = result.valueOrNull;
+    if (report == null) {
+      _log.debug('usage read failed', data: result.failureOrNull?.kind);
+      return;
+    }
+    final sampled = report.sampledAt;
+    if (sampled == null) return;
+    final snapshot = buildSnapshot(
+      rows: rowsFromReport(report, config.slugs),
+      report: report,
+      asOf: sampled,
+      now: _clock(),
+      use24HourClock: _use24HourClock,
+    );
+    // Nothing chosen came back: keep what the widget shows rather than blank it.
+    if (snapshot.entries.isEmpty) return;
+    await _sink.write(snapshot);
   }
 }
 
