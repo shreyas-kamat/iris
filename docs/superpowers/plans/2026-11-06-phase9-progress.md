@@ -1349,3 +1349,9 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 ### WB4 — doing — 2026-12-10 — Sonnet 5.5
 - Git matches the log (WB3 `24d1b86`, HEAD `9b368bb`); only regenerated `windows/flutter/*` and unrelated untracked drafts.
 - Next: Task 10 Step 0 (version bump 0.5.0; tag and pin need the user's yes).
+
+### WB4 — doing — 2026-12-10 — Sonnet 5.5 (checkpoint after Step 1 install)
+- Step 0 done: `5f5b987` bump, annotated tag `hermes-iris-v0.5.0` on it, `43afdcc` pins it. `flutter analyze lib test` clean, `flutter test --exclude-tags live` 2258 pass / 4 skipped, plugin pytest 559 pass / 3 skipped. Branch and tag pushed on the user's yes (no PR).
+- Step 1: 0.5.0 installed with `hermes plugins install ... --force --ref <tag sha>`, dashboard restarted. `GET usage` 401 without login, 200 with; capabilities list `usage`. Still to confirm: `sampled_at` set and matching the strip.
+- Server finding (older than today, not changed): a user-level `hermes-dashboard.service` is enabled next to the system one on port 9119 and has restarted tens of thousands of times; during our restart it briefly took the port (502 for about 3 minutes).
+- Next: Step 1 `sampled_at`; Steps 2-3 need the Moto G45 (not connected; release APK built, arm64).
