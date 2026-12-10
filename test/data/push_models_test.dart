@@ -15,10 +15,11 @@ void main() {
       'on': true,
       'text': 'Attention!',
       'mode': 'content',
+      'muted': <String>[],
     });
   });
 
-  test('muted round-trips and is omitted when empty', () {
+  test('muted round-trips, and usage always sends it', () {
     final settings = PushSettings.defaults.withEvent(
       PushEvent.usage,
       PushSettings.defaults
@@ -38,7 +39,9 @@ void main() {
       PushEvent.usage,
       settings.of(PushEvent.usage).copyWith(muted: const []),
     );
-    expect((cleared.toJson()['usage']! as Map).containsKey('muted'), isFalse);
+    // The server merges a PATCH key by key: an absent list would keep the old one, so the last provider turned back on
+    // would stay muted.
+    expect((cleared.toJson()['usage']! as Map)['muted'], isEmpty);
     expect(cleared, PushSettings.defaults);
   });
 

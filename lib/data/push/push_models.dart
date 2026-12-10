@@ -75,11 +75,13 @@ final class PushEventSettings {
     muted: muted ?? this.muted,
   );
 
-  Map<String, Object?> toJson() => {
+  /// [withMuted] sends [muted] even when it is empty ([PushEvent.usage]): the server merges a PATCH key by key, so an
+  /// absent list would keep the old one and the last provider turned back on would stay muted.
+  Map<String, Object?> toJson({bool withMuted = false}) => {
     'on': on,
     'text': text,
     'mode': mode.wire,
-    if (muted.isNotEmpty) 'muted': muted,
+    if (withMuted || muted.isNotEmpty) 'muted': muted,
   };
 
   /// [json] over [fallback]: a field that is missing or the wrong type keeps the fallback's value.
@@ -149,7 +151,8 @@ final class PushSettings {
       PushSettings({...events, event: settings});
 
   Map<String, Object?> toJson() => {
-    for (final event in PushEvent.values) event.name: of(event).toJson(),
+    for (final event in PushEvent.values)
+      event.name: of(event).toJson(withMuted: event == PushEvent.usage),
   };
 
   static PushSettings fromJson(Object? json) {
