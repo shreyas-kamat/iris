@@ -463,7 +463,7 @@ Copy and README edits ride along in their tasks; there is no separate Haiku segm
 
 Needs the user, the server and the Moto G45. Every server step needs a yes in the chat first.
 
-- [ ] **Step 0: Release 0.5.0** (user's ruling, WB2: bump and pin in one step, as 0.4.0 and 0.4.1 were). Bump
+- [x] **Step 0: Release 0.5.0** (user's ruling, WB2: bump and pin in one step, as 0.4.0 and 0.4.1 were). Bump
   `__init__.py`, `plugin.yaml`, `dashboard/manifest.json` and the README example from 0.4.1 to 0.5.0; commit; tag
   `hermes-iris-v0.5.0` (annotated) on the user's yes; pin it in `lib/data/plugin/plugin_release.dart` with the tag's
   commit; the plugin suite and `flutter test` (`PluginRelease is never behind`) pass.
