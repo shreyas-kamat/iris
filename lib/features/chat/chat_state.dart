@@ -29,6 +29,10 @@ enum ChatPhase {
 /// What the agent is doing in this conversation right now.
 enum TurnPhase { idle, thinking, streaming, working, waiting }
 
+/// Whether the transcript needs a trailing bubble after its newest entry,
+/// because the agent is working and no live reply or running tool card says so.
+enum PendingMark { none, thinking, working }
+
 @immutable
 final class ChatState {
   const ChatState({
@@ -121,6 +125,23 @@ final class ChatState {
   final bool offline;
 
   bool get running => turn != TurnPhase.idle;
+
+  /// What the trailing bubble should say, if one is needed. A live reply draws
+  /// its own bubble and a running tool card its own scan bar, so either one
+  /// makes the trailing row unnecessary.
+  PendingMark get pendingMark {
+    final last = items.isEmpty ? null : items.last;
+    if (last is AssistantTurn && last.streaming) return PendingMark.none;
+    return switch (turn) {
+      TurnPhase.thinking => PendingMark.thinking,
+      TurnPhase.working
+          when !items.any(
+            (i) => i is ToolCall && i.status == ToolStatus.running,
+          ) =>
+        PendingMark.working,
+      _ => PendingMark.none,
+    };
+  }
 
   ChatState copyWith({
     ChatPhase? phase,
