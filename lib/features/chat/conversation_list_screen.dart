@@ -10,6 +10,7 @@ library;
 
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -90,6 +91,11 @@ class _ConversationListScreenState
   /// How far the hero has scrolled under the bar: 0 in full view, 1 gone.
   final _collapse = ValueNotifier<double>(0);
   final _heroKey = GlobalKey();
+
+  /// The height of the floating bar (and the offline line), which the list
+  /// pads for. The first guess is a bar at normal text size; the scaffold
+  /// reports the real one after layout.
+  final _barExtent = ValueNotifier<double>(60);
 
   /// The hero's height when last laid out. Kept, because the list drops the
   /// hero once it is scrolled far enough away.
@@ -182,6 +188,7 @@ class _ConversationListScreenState
     _searchFocus.dispose();
     _scroll.dispose();
     _collapse.dispose();
+    _barExtent.dispose();
     super.dispose();
   }
 
@@ -604,69 +611,81 @@ class _ConversationListScreenState
 
     final sessions = NotificationListener<ScrollEndNotification>(
       onNotification: _snap,
-      child: _ConversationList(
-        pins: pinnedIds,
-        live: replying,
-        lifted: _lifted,
-        fetchedPins: _fetchedPins,
-        top: [
-          // Fades as it scrolls under the bar, where the compact link
-          // takes over. With tabs it sits above them instead.
-          if (!hasTabs)
-            ValueListenableBuilder<double>(
-              valueListenable: _collapse,
-              builder: (context, t, child) =>
-                  Opacity(opacity: (1 - t * 1.4).clamp(0.0, 1.0), child: child),
-              child: hero,
-            ),
-        ],
-        conversations: conversations,
-        more: _more,
-        loadingMore: _loadingMore,
-        scroll: _scroll,
-        search: _search,
-        searchFocus: _searchFocus,
-        serverHits: _serverQuery.isEmpty
-            ? null
-            : (across
-                  ? ref.watch(crossProfileSearchProvider(_serverQuery))
-                  : ref.watch(conversationSearchProvider(_serverQuery))),
-        scope: scope,
-        onScope: ref.read(searchScopeProvider.notifier).select,
-        profileNames: [for (final p in profiles) p.name],
-        currentProfile: profile,
-        recent: ref.watch(recentSearchesProvider),
-        onRecent: (query) => _search.text = query,
-        onClearRecent: ref.read(recentSearchesProvider.notifier).clear,
-        titles: _titles,
-        gone: _gone,
-        onActions: chat == null
-            ? null
-            : (conversation) => unawaited(_actions(chat, conversation)),
-        onArchived: chat == null ? null : () => unawaited(_openArchived(chat)),
-        onOpen: chat == null
-            ? null
-            : (conversation) =>
-                  unawaited(_open(chat, conversation: conversation)),
-        onOpenHit: chat == null
-            ? null
-            : (hit, conversation) =>
-                  unawaited(_openHit(chat, hit, conversation)),
-        onMore: chat == null
-            ? null
-            : (offset) => unawaited(_loadMore(chat, offset)),
-        onRetry: () => ref.invalidate(conversationsProvider),
-        onRefresh: () async {
-          ref
-            ..invalidate(conversationsProvider)
-            ..invalidate(usageOptionsProvider);
-          await ref.read(conversationsProvider.future);
-        },
-        now: now,
+      child: ValueListenableBuilder<double>(
+        valueListenable: _barExtent,
+        // With tabs the hero and the control sit above the list, which then
+        // has nothing to pass under.
+        builder: (context, extent, _) => _ConversationList(
+          topInset: hasTabs ? 0 : extent,
+          pins: pinnedIds,
+          live: replying,
+          lifted: _lifted,
+          fetchedPins: _fetchedPins,
+          top: [
+            // Fades as it scrolls under the bar, where the compact link
+            // takes over. With tabs it sits above them instead.
+            if (!hasTabs)
+              ValueListenableBuilder<double>(
+                valueListenable: _collapse,
+                builder: (context, t, child) => Opacity(
+                  opacity: (1 - t * 1.4).clamp(0.0, 1.0),
+                  child: child,
+                ),
+                child: hero,
+              ),
+          ],
+          conversations: conversations,
+          more: _more,
+          loadingMore: _loadingMore,
+          scroll: _scroll,
+          search: _search,
+          searchFocus: _searchFocus,
+          serverHits: _serverQuery.isEmpty
+              ? null
+              : (across
+                    ? ref.watch(crossProfileSearchProvider(_serverQuery))
+                    : ref.watch(conversationSearchProvider(_serverQuery))),
+          scope: scope,
+          onScope: ref.read(searchScopeProvider.notifier).select,
+          profileNames: [for (final p in profiles) p.name],
+          currentProfile: profile,
+          recent: ref.watch(recentSearchesProvider),
+          onRecent: (query) => _search.text = query,
+          onClearRecent: ref.read(recentSearchesProvider.notifier).clear,
+          titles: _titles,
+          gone: _gone,
+          onActions: chat == null
+              ? null
+              : (conversation) => unawaited(_actions(chat, conversation)),
+          onArchived: chat == null
+              ? null
+              : () => unawaited(_openArchived(chat)),
+          onOpen: chat == null
+              ? null
+              : (conversation) =>
+                    unawaited(_open(chat, conversation: conversation)),
+          onOpenHit: chat == null
+              ? null
+              : (hit, conversation) =>
+                    unawaited(_openHit(chat, hit, conversation)),
+          onMore: chat == null
+              ? null
+              : (offset) => unawaited(_loadMore(chat, offset)),
+          onRetry: () => ref.invalidate(conversationsProvider),
+          onRefresh: () async {
+            ref
+              ..invalidate(conversationsProvider)
+              ..invalidate(usageOptionsProvider);
+            await ref.read(conversationsProvider.future);
+          },
+          now: now,
+        ),
       ),
     );
 
     return IrisScaffold(
+      overlayHeader: true,
+      headerExtent: _barExtent,
       header: _HomeBar(
         demo: ref.watch(demoModeProvider),
         collapse: _collapse,
@@ -690,6 +709,12 @@ class _ConversationListScreenState
       ),
       body: Column(
         children: [
+          // The bar floats over the body, so with tabs the column starts below it.
+          if (hasTabs)
+            ValueListenableBuilder<double>(
+              valueListenable: _barExtent,
+              builder: (context, extent, _) => SizedBox(height: extent),
+            ),
           // The hero folds away as the Sessions rows scroll; the other tabs keep it
           // open.
           if (hasTabs)
@@ -822,12 +847,14 @@ class _HomeBar extends StatelessWidget {
         // The compact link arrives over the second half of the collapse, as
         // the hero's own fades out beneath it.
         final shown = ((t - .5) / .5).clamp(0.0, 1.0);
-        return DecoratedBox(
-          // A hairline appears under the bar once rows pass beneath it.
+        final glass = context.iris.glass;
+        Widget bar = DecoratedBox(
+          // Frosted once rows pass beneath it, with a hairline under it.
           decoration: BoxDecoration(
+            color: palette.canvas.withValues(alpha: .55 * t),
             border: Border(
               bottom: BorderSide(
-                color: palette.line.withValues(alpha: palette.line.a * t),
+                color: glass.border.withValues(alpha: glass.border.a * t),
                 width: IrisStroke.hairline,
               ),
             ),
@@ -835,7 +862,7 @@ class _HomeBar extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               gutter,
-              IrisSpace.sm,
+              IrisSpace.sm + context.window.safeArea.top,
               gutter,
               IrisSpace.sm,
             ),
@@ -895,6 +922,17 @@ class _HomeBar extends StatelessWidget {
             ),
           ),
         );
+        // No blur at rest: nothing is under the bar to blur.
+        if (t > 0) {
+          bar = ClipRect(
+            child: BackdropFilter(
+              key: const Key('home-bar-frost'),
+              filter: ImageFilter.blur(sigmaX: glass.blur, sigmaY: glass.blur),
+              child: bar,
+            ),
+          );
+        }
+        return bar;
       },
     );
   }
@@ -1203,6 +1241,7 @@ class _NewChatBar extends StatelessWidget {
 
 class _ConversationList extends StatelessWidget {
   const _ConversationList({
+    required this.topInset,
     required this.pins,
     required this.live,
     required this.lifted,
@@ -1233,6 +1272,9 @@ class _ConversationList extends StatelessWidget {
     required this.onRetry,
     required this.onRefresh,
   });
+
+  /// How far the list starts below the top of its box: the floating bar.
+  final double topInset;
 
   /// Pinned conversation ids, newest pin first.
   final List<String> pins;
@@ -1312,7 +1354,7 @@ class _ConversationList extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         // The bottom padding is the height of the floating bar plus its
         // fade, so the last row can be scrolled clear of it.
-        padding: const EdgeInsets.only(bottom: _barClearance),
+        padding: EdgeInsets.only(top: topInset, bottom: _barClearance),
         children: [
           ...top,
           if (page == null)

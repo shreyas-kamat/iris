@@ -23,4 +23,36 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('an overlay header floats over a body that fills the screen', (
+    tester,
+  ) async {
+    const key = Key('body');
+    await tester.pumpWidget(
+      themed(
+        const IrisScaffold(
+          overlayHeader: true,
+          header: SizedBox(height: 60),
+          body: ColoredBox(key: key, color: Color(0xFF000000)),
+        ),
+      ),
+    );
+    expect(tester.getTopLeft(find.byKey(key)).dy, 0);
+  });
+
+  testWidgets('the overlay reports its height', (tester) async {
+    final extent = ValueNotifier<double>(0);
+    await tester.pumpWidget(
+      themed(
+        IrisScaffold(
+          overlayHeader: true,
+          headerExtent: extent,
+          header: const SizedBox(height: 60),
+          body: const SizedBox(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(extent.value, 60);
+  });
 }

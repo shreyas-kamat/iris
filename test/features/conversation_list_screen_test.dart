@@ -435,6 +435,84 @@ void main() {
     });
   });
 
+  group('the list passes under the bar', () {
+    final rows = [
+      for (var i = 0; i < 20; i++)
+        ConversationSummary(id: '$i', title: 'Conversation $i'),
+    ];
+
+    testWidgets(
+      'the bar is clear at rest and frosted once the hero is under it',
+      (tester) async {
+        await tester.pumpWidget(home(rows));
+        await settle(tester);
+        expect(find.byKey(const Key('home-bar-frost')), findsNothing);
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('home-bar-frost')), findsOneWidget);
+      },
+    );
+
+    testWidgets('at 200% text the hero starts below the bar', (tester) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(390, 844),
+            disableAnimations: true,
+            textScaler: TextScaler.linear(2),
+          ),
+          child: home(rows),
+        ),
+      );
+      await settle(tester);
+      await tester.pump();
+      final bar = tester.getBottomLeft(find.byType(IrisCircleButton).first).dy;
+      expect(
+        tester.getTopLeft(find.byType(IrisOrb)).dy,
+        greaterThanOrEqualTo(bar),
+      );
+    });
+
+    testWidgets('offline, the line sits under the bar and the hero below it', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            activeServerProvider.overrideWithValue(
+              const ServerConfig(
+                id: 's',
+                baseUrl: 'https://h.example',
+                label: 'Home',
+              ),
+            ),
+            activeLinkProvider.overrideWith(
+              (ref) => Stream.value(const LinkState(LinkPhase.live)),
+            ),
+            activeChatProvider.overrideWith((ref) async => backend),
+            conversationsProvider.overrideWith(
+              (ref) async => ConversationPage(items: rows, total: rows.length),
+            ),
+            profilesProvider.overrideWith(
+              (ref) async => const <AgentProfile>[],
+            ),
+          ],
+          child: themed(const ConversationListScreen(), offline: true),
+        ),
+      );
+      await settle(tester);
+      await tester.pump();
+      final line = find.text('Offline · saved 2h ago');
+      expect(line, findsOneWidget);
+      final bar = tester.getBottomLeft(find.byType(IrisCircleButton).first).dy;
+      expect(tester.getTopLeft(line).dy, greaterThanOrEqualTo(bar));
+      expect(
+        tester.getTopLeft(find.byType(IrisOrb)).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(line).dy),
+      );
+    });
+  });
+
   group('managing conversations', () {
     final rows = [
       const ConversationSummary(id: 'a', title: 'Fix the build'),
