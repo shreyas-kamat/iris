@@ -20,7 +20,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | FD2 | Tasks 5 to 10: cards and lit edge, settings rows, segmented, switch and buttons, sheets, page ground | Sonnet | done | 0b29f9f |
 | FD3 | Tasks 11 and 12: slide-in route with edge swipe, page scaffold | Opus | done | dbcff62 |
 | FD4 | Task 13: gallery, design language, goldens | Haiku | done | ed07941 |
-| FD5 | Task 14: device pass | Sonnet | todo | |
+| FD5 | Task 14: device pass | Sonnet | doing | |
 | FD6 | Task 15: final review, PR | Opus | todo | |
 | 10.3 | Home and the chat list (`feat/redesign-home`) | | | |
 | HM-mock | Browser mockups of home in the new look, approved by the user | Opus | todo | |
@@ -288,3 +288,12 @@ subphase ends with a final review and PR row (Opus); add it when the plan is wri
 ### segment FD4 complete
 
 - Next segment: FD5 on **Sonnet**, Task 14 of `2026-12-11-redesign-foundation.md` (device pass, needs the user).
+
+### FD5 - doing - 2026-12-11 19:10 - Sonnet
+
+- Release APK built (125.2 MB) and installed on the Moto G45 (ZN4226ZPW5). The phone had a debug-signed build from
+  2026-12-08, so a copy of the APK was re-signed with the debug key (in the scratchpad) and installed with `-r`; app
+  data was kept. No uninstall.
+- Not checked yet: every item of Task 14 (the phone was locked). The release build has no Flutter performance overlay,
+  so frame times are to be read from `adb shell dumpsys SurfaceFlinger --latency` while the user scrolls.
+- Next: walk the Task 14 checklist with the user, record pass or fail here.
