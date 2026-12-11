@@ -20,7 +20,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | FD2 | Tasks 5 to 10: cards and lit edge, settings rows, segmented, switch and buttons, sheets, page ground | Sonnet | done | 0b29f9f |
 | FD3 | Tasks 11 and 12: slide-in route with edge swipe, page scaffold | Opus | done | dbcff62 |
 | FD4 | Task 13: gallery, design language, goldens | Haiku | done | ed07941 |
-| FD5 | Task 14: device pass | Sonnet | doing | |
+| FD5 | Task 14: device pass | Sonnet | done | see journal |
 | FD6 | Task 15: final review, PR | Opus | todo | |
 | 10.3 | Home and the chat list (`feat/redesign-home`) | | | |
 | HM-mock | Browser mockups of home in the new look, approved by the user | Opus | todo | |
@@ -313,3 +313,22 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
   accent (their screens belong to later subphases, or to FD6 to rule on).
 - Phone settings restored: night mode on, animation scales 1.0, stay-awake off.
 - Next: the user checks the edge swipe and the feel by hand, then FD5 is marked done.
+
+### FD5 - Foundation task 14 - done - 2026-12-11 - Opus
+
+- Commits: a59fe54 docs(phase10): log FD5 device checks (no code changed in this segment)
+- Verified: the adb checks in the 19:22 entry above (Graphite, light glass, scrolling with no frame over 17.5 ms,
+  slide-in over a dimmed page, frosted sheet, orb and loader unchanged, reduced motion cuts the route)
+- Verified by the user by hand: the feel of pages and sheets is fine.
+- Skipped at the user's word: the edge swipe on the phone (gesture navigation owns the edge; `page_route_test.dart`
+  covers it). No ink primary button was seen. The lit edge was not seen (no running card).
+- Deviations: the system bars (grey status-bar scrim, black navigation bar on Android 14) are not fixed here; the user
+  left them for a later subphase.
+- Decisions for later tasks: a later 10.x plan (10.3 Home is the first) takes the system bars: transparent status and
+  navigation bars, icons following light and dark, with a test.
+- Next: FD6 (Opus), Task 15: whole-branch review, then ask about the PR.
+
+### segment FD5 complete
+
+- Next segment: FD6 on **Opus**, Task 15 of `2026-12-11-redesign-foundation.md` (whole-branch review, then the PR
+  only when the user says so).
