@@ -297,3 +297,19 @@ subphase ends with a final review and PR row (Opus); add it when the plan is wri
 - Not checked yet: every item of Task 14 (the phone was locked). The release build has no Flutter performance overlay,
   so frame times are to be read from `adb shell dumpsys SurfaceFlinger --latency` while the user scrolls.
 - Next: walk the Task 14 checklist with the user, record pass or fail here.
+
+### FD5 - doing - 2026-12-11 19:22 - Sonnet
+
+Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger frame times; 120 Hz panel):
+
+- Pass: opens in Graphite; light mode shows light glass (home, settings, sheet); glass groups and ink switches in
+  settings; Profiles slides in over a dimmed Settings; the sheet is frosted; orb and connecting loader intact (orb files
+  unchanged against `feat/thinking-bubble`); home and settings scroll with no frame over 17.5 ms (125 frames each);
+  with all animation scales at 0 the route cuts instead of sliding and two orb frames 1.3 s apart are identical.
+- Not checked: the edge swipe (the phone uses gesture navigation, which owns the edge); an ink primary button (none on
+  the screens visited); a skin saved before the change (covered by Task 2's test only); the lit edge (no running card).
+- Seen, not fixed: on Android 14 the status bar has a grey scrim and the navigation bar stays black, in light mode most
+  visibly. `lib/app/iris_app.dart` is unchanged by this phase. Radio selection and the usage bar still use the violet
+  accent (their screens belong to later subphases, or to FD6 to rule on).
+- Phone settings restored: night mode on, animation scales 1.0, stay-awake off.
+- Next: the user checks the edge swipe and the feel by hand, then FD5 is marked done.
