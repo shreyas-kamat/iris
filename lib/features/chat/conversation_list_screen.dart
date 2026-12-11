@@ -31,7 +31,7 @@ import '../../design/components/controls.dart';
 import '../../design/components/iris_orb.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/segmented.dart';
-import '../../design/components/sheet.dart';
+import '../../design/components/settings_list.dart';
 import '../../design/components/toast.dart';
 import '../../design/platform/adaptive.dart';
 import '../../design/platform/iris_scaffold.dart';
@@ -41,7 +41,6 @@ import '../../design/tokens/metrics.dart';
 import '../../design/tokens/motion.dart';
 import '../../design/tokens/palette.dart';
 import '../home/link_status_screen.dart';
-import '../home/usage_strip.dart';
 import '../scheduled/scheduled_tab.dart';
 import '../settings/settings_screen.dart';
 import '../tasks/tasks_tab.dart';
@@ -623,7 +622,6 @@ class _ConversationListScreenState
                   Opacity(opacity: (1 - t * 1.4).clamp(0.0, 1.0), child: child),
               child: hero,
             ),
-          const UsageStrip(),
         ],
         conversations: conversations,
         more: _more,
@@ -1295,8 +1293,6 @@ class _ConversationList extends StatelessWidget {
     final parts = [
       if (conversation.startedAt case final at?) relativeTime(at, now),
       ?(conversation.source == 'desktop' ? null : conversation.source),
-      if (conversation.messageCount > 0)
-        '${conversation.messageCount} messages',
     ];
     return parts.isEmpty ? null : parts.join(' · ');
   }
@@ -1332,30 +1328,46 @@ class _ConversationList extends StatelessWidget {
     final gutter = context.window.gutter;
     if (conversations.error case final error?) {
       return [
-        IrisEmptyState(
-          title: 'Could not load conversations',
-          message: error is IrisFailure
-              ? error.message ?? error.kind.name
-              : '$error',
-          action: IrisButton(label: 'Try again', onPressed: onRetry),
+        Padding(
+          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, IrisSpace.md),
+          child: IrisCard(
+            child: IrisEmptyState(
+              title: 'Could not load conversations',
+              message: error is IrisFailure
+                  ? error.message ?? error.kind.name
+                  : '$error',
+              action: IrisButton(label: 'Try again', onPressed: onRetry),
+            ),
+          ),
         ),
       ];
     }
     return [
       Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: gutter,
-          vertical: IrisSpace.md,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: gutter),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < 6; i++) ...[
-              const IrisSkeleton(width: 220, height: 16),
-              const SizedBox(height: IrisSpace.xs),
-              const IrisSkeleton(width: 120, height: 12),
-              const SizedBox(height: IrisSpace.lg),
-            ],
+            for (var i = 0; i < 4; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: _cardGap),
+                child: const IrisCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FractionallySizedBox(
+                        widthFactor: 0.6,
+                        child: IrisSkeleton(height: 16),
+                      ),
+                      SizedBox(height: 8),
+                      FractionallySizedBox(
+                        widthFactor: 0.35,
+                        child: IrisSkeleton(height: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -1367,12 +1379,17 @@ class _ConversationList extends StatelessWidget {
     final gutter = context.window.gutter;
     final list = [...page.items, ...more];
     if (list.isEmpty) {
-      return const [
-        IrisEmptyState(
-          title: 'No conversations yet',
-          message:
-              'Start one below. It will show here and in every other '
-              'client of this agent.',
+      return [
+        Padding(
+          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, IrisSpace.md),
+          child: const IrisCard(
+            child: IrisEmptyState(
+              title: 'No conversations yet',
+              message:
+                  'Start one below. It will show here and in every other '
+                  'client of this agent.',
+            ),
+          ),
         ),
       ];
     }
@@ -1386,13 +1403,10 @@ class _ConversationList extends StatelessWidget {
       for (final id in pins)
         if (byId[id] != null) byId[id]!,
     ];
-    final liveRows = [
-      for (final c in list)
-        if (live.containsKey(c.id) && !pins.contains(c.id)) c,
-    ];
+    // A running chat keeps its place; its card is lit instead.
     final recentRows = [
       for (final c in list)
-        if (!pins.contains(c.id) && !live.containsKey(c.id)) c,
+        if (!pins.contains(c.id)) c,
     ];
 
     return [
@@ -1430,7 +1444,6 @@ class _ConversationList extends StatelessWidget {
           open,
           pinned: true,
         ),
-        ..._section(context, gutter, 'Live', liveRows, now, open),
         ..._section(context, gutter, 'Recent', recentRows, now, open),
         if (hasMore)
           Padding(
@@ -1451,20 +1464,15 @@ class _ConversationList extends StatelessWidget {
             ),
           ),
         Padding(
-          padding: EdgeInsets.fromLTRB(gutter, IrisSpace.sm, gutter, 0),
-          child: IrisListRow(
-            title: 'Archived',
-            leading: Icon(
-              Icons.archive_outlined,
-              size: IrisSize.icon,
-              color: context.palette.inkMuted,
-            ),
-            trailing: Icon(
-              Icons.chevron_right,
-              size: 16,
-              color: context.palette.lineStrong,
-            ),
-            onTap: onArchived,
+          padding: EdgeInsets.fromLTRB(gutter, 24, gutter, 0),
+          child: IrisSettingsGroup(
+            children: [
+              IrisSettingsRow(
+                label: 'Archived',
+                icon: Icons.archive_outlined,
+                onTap: onArchived,
+              ),
+            ],
           ),
         ),
       ],
@@ -1485,20 +1493,15 @@ class _ConversationList extends StatelessWidget {
     if (rows.isEmpty) return const [];
     return [
       Padding(
-        padding: EdgeInsets.fromLTRB(
-          gutter,
-          IrisSpace.sm,
-          gutter,
-          IrisSpace.sm,
-        ),
-        child: IrisLabel(label, color: context.palette.inkFaint),
+        padding: EdgeInsets.fromLTRB(gutter, 24, gutter, 10),
+        child: IrisLabel(label, color: context.palette.inkMuted),
       ),
       for (final conversation in rows)
         Leaving(
           key: ValueKey(conversation.id),
           gone: gone.contains(conversation.id),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(gutter, 0, gutter, IrisSpace.xs),
+            padding: EdgeInsets.fromLTRB(gutter, 0, gutter, _cardGap),
             child: ConversationRow(
               title: titles[conversation.id] ?? conversation.title,
               subtitle: _subtitle(conversation, now),
@@ -1555,7 +1558,7 @@ class _ConversationList extends StatelessWidget {
             for (final conversation in local)
               Padding(
                 key: ValueKey('local-${conversation.id}'),
-                padding: EdgeInsets.fromLTRB(gutter, 0, gutter, IrisSpace.xs),
+                padding: EdgeInsets.fromLTRB(gutter, 0, gutter, _cardGap),
                 child: ConversationRow(
                   title: conversation.title,
                   subtitle: _subtitle(conversation, now),
@@ -1732,4 +1735,7 @@ class _ConversationList extends StatelessWidget {
 
   /// Floating bar height plus the fade above it, so the last row clears it.
   static const double _barClearance = 130;
+
+  /// The space between two cards.
+  static const double _cardGap = 12;
 }

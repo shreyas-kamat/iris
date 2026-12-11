@@ -15,6 +15,8 @@ import 'package:iris/core/result.dart';
 import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/rpc/dashboard_session.dart';
+import 'package:iris/design/components/primitives.dart';
+import 'package:iris/design/components/settings_list.dart';
 import 'package:iris/design/theme/iris_theme.dart';
 import 'package:iris/design/tokens/palette.dart';
 import 'package:iris/features/chat/chat_screen.dart';
@@ -36,6 +38,7 @@ void main() {
     int? total,
     List<AgentProfile> profiles = const [],
     List<Override> overrides = const [],
+    bool loading = false,
   }) => ProviderScope(
     overrides: [
       activeServerProvider.overrideWithValue(
@@ -50,10 +53,12 @@ void main() {
       ),
       activeChatProvider.overrideWith((ref) async => backend),
       conversationsProvider.overrideWith(
-        (ref) async => ConversationPage(
-          items: conversations,
-          total: total ?? conversations.length,
-        ),
+        (ref) async => loading
+            ? Completer<ConversationPage?>().future
+            : ConversationPage(
+                items: conversations,
+                total: total ?? conversations.length,
+              ),
       ),
       profilesProvider.overrideWith((ref) async => profiles),
       ...overrides,
@@ -154,7 +159,7 @@ void main() {
     );
     await settle(tester);
     expect(find.text('Fix the build'), findsOneWidget);
-    expect(find.text('3h ago · telegram · 12 messages'), findsOneWidget);
+    expect(find.text('3h ago · telegram'), findsOneWidget);
   });
 
   testWidgets('an empty profile invites a first conversation', (tester) async {
@@ -235,7 +240,7 @@ void main() {
     expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
   });
 
-  testWidgets('the usage strip sits under the hero when a provider reports', (
+  testWidgets('home shows no usage rows even when a provider reports', (
     tester,
   ) async {
     backend.modelOptionsResult = const Ok(
@@ -256,7 +261,7 @@ void main() {
     );
     await tester.pumpWidget(home(const []));
     await tester.pumpAndSettle();
-    expect(find.text('OpenAI Codex'), findsOneWidget);
+    expect(find.text('OpenAI Codex'), findsNothing);
   });
 
   group('the bar folds in the hero', () {
@@ -800,27 +805,80 @@ void main() {
     },
   );
 
-  testWidgets('replying chats show in Live with a state chip', (tester) async {
-    await tester.pumpWidget(
-      home(
-        twoChats,
-        overrides: [
-          liveChatsProvider.overrideWith(
-            (ref) => Stream.value({
-              'stored-1': const LiveStatus(
-                runtimeId: 'r1',
-                storedId: 'stored-1',
-                status: 'working',
-              ),
-            }),
-          ),
-        ],
-      ),
+  testWidgets(
+    'a running chat stays in its section, lit, with no Live section',
+    (tester) async {
+      await tester.pumpWidget(
+        home(
+          twoChats,
+          overrides: [
+            liveChatsProvider.overrideWith(
+              (ref) => Stream.value({
+                'stored-1': const LiveStatus(
+                  runtimeId: 'r1',
+                  storedId: 'stored-1',
+                  status: 'working',
+                ),
+              }),
+            ),
+          ],
+        ),
+      );
+      await settle(tester);
+      await settle(tester);
+      expect(find.text('Live'), findsNothing);
+      expect(find.text('Recent'), findsOneWidget);
+      expect(find.text('Working'), findsOneWidget);
+      expect(find.text('Weekly planning'), findsOneWidget);
+    },
+  );
+
+  testWidgets('sections are 24 below what is above and cards 12 apart', (
+    tester,
+  ) async {
+    await tester.pumpWidget(home(twoChats));
+    await settle(tester);
+    final cards = find.byType(IrisCard);
+    expect(
+      tester.getTopLeft(cards.at(1)).dy - tester.getBottomLeft(cards.at(0)).dy,
+      12,
     );
+    expect(
+      tester.getTopLeft(cards.first).dy -
+          tester.getBottomLeft(find.text('Recent')).dy,
+      closeTo(10, 4), // the label's line box sits inside its 10 px gap
+    );
+  });
+
+  testWidgets('Archived is a glass row with an icon tile', (tester) async {
+    await tester.pumpWidget(home(twoChats));
     await settle(tester);
+    expect(find.widgetWithText(IrisSettingsRow, 'Archived'), findsOneWidget);
+  });
+
+  testWidgets('loading shows glass cards with grey bars', (tester) async {
+    await tester.pumpWidget(home(const [], loading: true));
     await settle(tester);
-    expect(find.text('Live'), findsOneWidget);
-    expect(find.text('Replying'), findsOneWidget);
+    expect(find.byType(IrisCard), findsNWidgets(4));
+    expect(
+      find.descendant(
+        of: find.byType(IrisCard).first,
+        matching: find.byType(IrisSkeleton),
+      ),
+      findsNWidgets(2),
+    );
+  });
+
+  testWidgets('an empty list is a glass card', (tester) async {
+    await tester.pumpWidget(home(const []));
+    await settle(tester);
+    expect(
+      find.descendant(
+        of: find.byType(IrisCard),
+        matching: find.text('No conversations yet'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets(

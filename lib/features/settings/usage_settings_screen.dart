@@ -18,6 +18,7 @@ import '../../design/platform/iris_scaffold.dart';
 import '../../design/platform/platform_feel.dart';
 import '../../design/theme/iris_theme.dart';
 import '../../design/tokens/metrics.dart';
+import '../home/usage_strip.dart';
 
 const _profileLabel = "Profile's provider";
 
@@ -144,11 +145,12 @@ class UsageSettingsScreen extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: IrisSpace.xs),
               child: Text(
-                'Usage on home',
+                'Usage',
                 style: theme.typography.serif.copyWith(fontSize: 34, height: 1),
               ),
             ),
             const SizedBox(height: 22),
+            const UsageStrip(),
             IrisSettingsGroup(
               title: 'Shown on home',
               children: [

@@ -196,10 +196,10 @@ class SettingsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 22),
             IrisSettingsGroup(
-              title: 'Home',
+              title: 'Usage',
               children: [
                 IrisSettingsRow(
-                  label: 'Usage on home',
+                  label: 'Usage',
                   sub: 'What is left',
                   value: usageSummary(
                     ref.watch(usageSelectionProvider),
