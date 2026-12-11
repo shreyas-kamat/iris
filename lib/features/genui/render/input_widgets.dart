@@ -460,6 +460,7 @@ class IrisStepperRow extends StatelessWidget {
         ),
         const SizedBox(width: IrisSpace.md),
         IrisCircleButton(
+          frosted: false,
           icon: Icons.remove,
           semanticLabel: 'Decrease $label',
           onPressed: canDown ? () => onChanged(current - step) : null,
@@ -473,6 +474,7 @@ class IrisStepperRow extends StatelessWidget {
           ),
         ),
         IrisCircleButton(
+          frosted: false,
           icon: Icons.add,
           semanticLabel: 'Increase $label',
           onPressed: canUp ? () => onChanged(current + step) : null,
