@@ -64,7 +64,7 @@ class IrisGlassBox extends StatelessWidget {
 
     return CustomPaint(
       painter: _OuterShadow(borderRadius, glass.shadow),
-      foregroundPainter: _TopLight(borderRadius, glass.highlight),
+      foregroundPainter: IrisTopLight(borderRadius, glass.highlight),
       child: surface,
     );
   }
@@ -108,8 +108,8 @@ class _OuterShadow extends CustomPainter {
 }
 
 /// One pixel of light along the inside of the top edge, following the corners.
-class _TopLight extends CustomPainter {
-  const _TopLight(this.radius, this.color);
+class IrisTopLight extends CustomPainter {
+  const IrisTopLight(this.radius, this.color);
 
   final BorderRadius radius;
   final Color color;
@@ -128,6 +128,6 @@ class _TopLight extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TopLight old) =>
+  bool shouldRepaint(IrisTopLight old) =>
       old.radius != radius || old.color != color;
 }
