@@ -24,8 +24,13 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | FD6 | Task 15: final review, PR | Opus | done | 9c3df3f |
 | 10.3 | Home and the chat list (`feat/redesign-home`) | | | |
 | HM-mock | Browser mockups of home in the new look, approved by the user | Opus | done | see journal |
-| HM-plan | Implementation plan with segment table | Opus | todo | |
-| HM-build | Per the plan (Opus for the card-to-chat route) | per plan | todo | |
+| HM-plan | Implementation plan with segment table (`2026-12-12-redesign-home.md`) | Opus | done | see journal |
+| HM1 | Tasks 1 to 4: system bars, chat card, list sections, hero and top bar | Sonnet | todo | |
+| HM2 | Tasks 5 to 7: list under a frosted bar, search in the bar, composer | Sonnet | todo | |
+| HM3 | Tasks 8 and 9: launch sequence, card-to-chat open and Step back | Opus | todo | |
+| HM4 | Task 10: goldens, gallery, design language | Haiku | todo | |
+| HM5 | Task 11: device pass | Sonnet | todo | |
+| HM6 | Task 12: final review, PR | Opus | todo | |
 | 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
 | CH-mock | Browser mockups, approved | Opus | todo | |
 | CH-plan | Implementation plan with segment table | Opus | todo | |
@@ -388,3 +393,23 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 
 - Next segment: HM-plan on **Opus**: `superpowers:writing-plans` for 10.3 from the spec's Home section, ending in a
   segment table that replaces the HM-build row.
+
+### HM-plan - Home implementation plan - done - 2026-12-12 - Opus
+
+- Plan: `docs/superpowers/plans/2026-12-12-redesign-home.md`, 12 tasks in six segments (HM1 to HM6), from the spec's
+  Home section ("Approved in mockups") and the motion values in `home-v3.html`.
+- Verified: read the current home (`conversation_list_screen.dart`, `conversation_row.dart`, `conversation_search.dart`),
+  the 10.2 pieces (`IrisCard` lit edge, `IrisGlassBox`, `IrisPageRoute`, `IrisPage`, `IrisScaffold`) and the home
+  tests; every file and name the plan cites exists. No product code changed.
+- Deviations: none from the spec. Calls made in the plan (the user can overrule): the usage rows leave home and sit
+  at the top of today's usage settings screen until 10.5 (its row renamed "Usage"); "Starting" is drawn only if
+  `liveChatsProvider` passes it (it keeps only replying chats, and also guards delete), so in practice cards say
+  Working or Needs you; the card-to-chat open is an `origin` on `IrisPageRoute` so the edge swipe and reduced motion
+  carry over; home's blur behind an opening chat is to be dropped if the G45 drops frames (Task 11).
+- Decisions for later tasks: `windows/flutter/` generated files are modified in the tree from a Windows build and are
+  never committed. Archived rows become cards here because they share `ConversationRow`.
+- Next: HM1 (Sonnet), Task 1 of `2026-12-12-redesign-home.md`.
+
+### segment HM-plan complete
+
+- Next segment: HM1 on **Sonnet**, Task 1 of `2026-12-12-redesign-home.md` (system bars edge to edge).
