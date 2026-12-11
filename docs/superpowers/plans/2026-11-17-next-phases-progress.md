@@ -18,7 +18,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | FD-plan | Light-mode and component-sheet mockups for approval, then the implementation plan with segment table | Opus | done | see journal |
 | FD1 | Tasks 1 to 4: calm springs, Graphite, glass tokens and type, glass box | Sonnet | done | 77394c5 |
 | FD2 | Tasks 5 to 10: cards and lit edge, settings rows, segmented, switch and buttons, sheets, page ground | Sonnet | done | 0b29f9f |
-| FD3 | Tasks 11 and 12: slide-in route with edge swipe, page scaffold | Opus | todo | |
+| FD3 | Tasks 11 and 12: slide-in route with edge swipe, page scaffold | Opus | done | dbcff62 |
 | FD4 | Task 13: gallery, design language, goldens | Haiku | todo | |
 | FD5 | Task 14: device pass | Sonnet | todo | |
 | FD6 | Task 15: final review, PR | Opus | todo | |
@@ -235,3 +235,32 @@ subphase ends with a final review and PR row (Opus); add it when the plan is wri
 ### segment FD2 complete
 
 - Next segment: FD3 on **Opus**, Tasks 11 and 12 of `2026-12-11-redesign-foundation.md`, starting at Task 11.
+
+### FD3 - Foundation tasks 11 and 12 - done - 2026-12-11 - Opus
+
+- Commits: b3b14db feat(design): slide-in route with a dimmed page beneath and edge swipe back; dbcff62 feat(design):
+  page scaffold with a serif title and rising sections
+- Verified: `page_route_test.dart` 9 passed (dim, short drag springs back while following the finger, long drag and
+  fling go back, a drag off the edge does nothing, reduced-motion swipe, spring curve), new ones seen failing first
+- Verified: `iris_page_test.dart` 5 passed (serif 40 title and grey lede, spacing 18/6/24, back pops or calls
+  onBack, edge swipe on a page, no ticker under reduced motion, sections rise in turn), seen failing first (file missing)
+- Verified: `flutter test test/design test/features --exclude-tags live` 1303 passed, 92 failed: 91 in golden files
+  (expected until Task 13) and `connect_screen_test` "a rejected token says so", which waits 100 ms of real time and
+  fails only under load (passed alone and in a features-only run); `flutter analyze` No issues found
+- Packages: none
+- Deviations: the route's reverse is 550 ms on the flipped curve (both directions decelerate). The dim is drawn by the
+  incoming route, so a page pushed over any route dims it. On release the page settles on a real spring
+  (`IrisSprings.move`) from the finger's position and speed, staying linear until it settles, as Cupertino does. A
+  fling left keeps the page. `IrisPage`'s back button is the existing 40 pt `IrisCircleButton` pinned in the
+  scaffold header (the plan said 44). `IrisPage` passes `onBack` to the scaffold only when given, so a plain page
+  keeps the edge swipe and system back.
+- Decisions for later tasks: `IrisPageRoute.calmCurve` is the move spring as a curve; reuse it for staged entries.
+  `IrisPageRoute.dimKey` is `@visibleForTesting`. Tests that drag must use the real test surface width (800), not
+  the harness's 390 `MediaQuery` size. The connect-screen timing flake may show in Task 13's full run; it is not a
+  golden.
+- Next: FD4 (Haiku), Task 13: gallery, design language, goldens.
+
+### segment FD3 complete
+
+- Next segment: FD4 on **Haiku**, Task 13 of `2026-12-11-redesign-foundation.md` (gallery, design language,
+  goldens).
