@@ -175,7 +175,7 @@ class _ToastState extends State<_Toast> {
                       ),
                       child: Text(
                         label,
-                        style: type.label.copyWith(color: palette.accent),
+                        style: type.label.copyWith(color: palette.ink),
                       ),
                     ),
                   ),

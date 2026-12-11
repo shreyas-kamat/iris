@@ -272,7 +272,7 @@ class _IrisFieldState extends State<IrisField> {
     final borderColor = hasError
         ? palette.colorFor(AgentState.failed)
         : _focused
-        ? palette.accent
+        ? palette.ink
         : palette.line;
     final textStyle =
         (widget.mono ? theme.typography.code : theme.typography.body).copyWith(
@@ -372,9 +372,9 @@ class _IrisFieldState extends State<IrisField> {
                         onSubmitted: widget.onSubmitted,
                         onChanged: widget.onChanged,
                         style: textStyle,
-                        cursorColor: palette.accent,
+                        cursorColor: palette.ink,
                         backgroundCursorColor: palette.inkFaint,
-                        selectionColor: palette.accent.withValues(alpha: 0.28),
+                        selectionColor: palette.ink.withValues(alpha: 0.2),
                         cursorWidth: 1.5,
                         cursorRadius: const Radius.circular(1),
                         // A password must never be learned, suggested or

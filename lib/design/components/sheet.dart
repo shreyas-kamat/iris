@@ -292,7 +292,7 @@ class IrisListRow extends StatelessWidget {
         vertical: IrisSpace.sm,
       ),
       decoration: BoxDecoration(
-        color: selected ? palette.accentQuiet : null,
+        color: selected ? palette.ink.withValues(alpha: 0.08) : null,
         borderRadius: const BorderRadius.all(IrisRadius.sm),
       ),
       child: Row(
