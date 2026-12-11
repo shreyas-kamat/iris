@@ -17,7 +17,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | 10.2 | Foundation (`feat/redesign-foundation`) | | | |
 | FD-plan | Light-mode and component-sheet mockups for approval, then the implementation plan with segment table | Opus | done | see journal |
 | FD1 | Tasks 1 to 4: calm springs, Graphite, glass tokens and type, glass box | Sonnet | done | 77394c5 |
-| FD2 | Tasks 5 to 10: cards and lit edge, settings rows, segmented, switch and buttons, sheets, page ground | Sonnet | todo | |
+| FD2 | Tasks 5 to 10: cards and lit edge, settings rows, segmented, switch and buttons, sheets, page ground | Sonnet | done | 0b29f9f |
 | FD3 | Tasks 11 and 12: slide-in route with edge swipe, page scaffold | Opus | todo | |
 | FD4 | Task 13: gallery, design language, goldens | Haiku | todo | |
 | FD5 | Task 14: device pass | Sonnet | todo | |
@@ -209,3 +209,29 @@ subphase ends with a final review and PR row (Opus); add it when the plan is wri
 
 - Next segment: FD2 on **Sonnet**, Tasks 5 to 10 of `2026-12-11-redesign-foundation.md`, starting at Task 5.
 
+### FD2 - Foundation tasks 5 to 10 - done - 2026-12-11 - Sonnet
+
+- Commits: 2314d72 feat(design): glass cards with a lit edge for running state; aaa93b3 feat(design): glass settings
+  groups and section rows; 4cbf980 feat(design): glass segmented control with a springing thumb; fd6867c feat(design):
+  ink switches and buttons, glass secondary; 4130af2 feat(design): frosted sheets; 0b29f9f feat(design): glass page ground
+- Verified: new tests seen failing first, then passing: `glass_card_test.dart` 5, `settings_list_test.dart` 5,
+  `segmented_test.dart` (with `glass_box_test.dart`) 14, `controls_glass_test.dart` 6, `sheet_glass_test.dart` 3,
+  `scaffold_ground_test.dart` 1
+- Verified: `flutter test --exclude-tags live` 2236 passed, 4 skipped, 91 failed, all 91 in golden test files
+  (expected until Task 13); `flutter analyze` No issues found
+- Packages: none
+- Deviations: Task 7's planned thumb test already passed (key and sliding thumb existed), so the glass track and spring
+  travel are tested instead. `IrisTopLight` is public so the dark thumb can carry the highlight; at large text the
+  segmented track uses radius 26, not full. Danger and ghost buttons took the full radius too (the plan said
+  unchanged; a square danger beside a pill Cancel looked wrong). `IrisCircleButton` gained `frosted` (default true),
+  off for the two generated-display stepper buttons inside a scrolling card. `iris_app.dart` needed no change.
+- Decisions for later tasks: `themed()` now uses Graphite and takes `motion: true` to switch reduced motion off for the
+  whole app, routes included (a `MediaQuery` round the home widget does not reach a pushed route; Task 11 needs this).
+  `showIrisSheet` enters on `IrisSprings.move` through `createSimulation`, the same hook the Task 11 route can use. An
+  `IrisCard` with `live` set changes widget type, so toggling it rebuilds the card's child state. `flutter analyze`
+  takes 1 to 3 minutes here.
+- Next: FD3 (Opus), Task 11: the slide-in page route.
+
+### segment FD2 complete
+
+- Next segment: FD3 on **Opus**, Tasks 11 and 12 of `2026-12-11-redesign-foundation.md`, starting at Task 11.
