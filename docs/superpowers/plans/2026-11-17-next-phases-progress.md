@@ -25,11 +25,12 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | 10.3 | Home and the chat list (`feat/redesign-home`) | | | |
 | HM-mock | Browser mockups of home in the new look, approved by the user | Opus | done | see journal |
 | HM-plan | Implementation plan with segment table (`2026-12-12-redesign-home.md`) | Opus | done | see journal |
-| HM1 | Tasks 1 to 4: system bars, chat card, list sections, hero and top bar | Sonnet | todo | |
+| HM1 | Tasks 1 to 4: system bars, chat card, list sections, hero and top bar | Sonnet | done | df8d21b |
 | HM2 | Tasks 5 to 7: list under a frosted bar, search in the bar, composer | Sonnet | todo | |
 | HM3 | Tasks 8 and 9: launch sequence, card-to-chat open and Step back | Opus | todo | |
 | HM4 | Task 10: goldens, gallery, design language | Haiku | todo | |
 | HM5 | Task 11: device pass | Sonnet | todo | |
+| HM6 | Task 12: review and PR | Opus | todo | |
 | HM6 | Task 12: final review, PR | Opus | todo | |
 | 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
 | CH-mock | Browser mockups, approved | Opus | todo | |
@@ -413,3 +414,20 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 ### segment HM-plan complete
 
 - Next segment: HM1 on **Sonnet**, Task 1 of `2026-12-12-redesign-home.md` (system bars edge to edge).
+
+### HM1 - Home tasks 1 to 4 - done - 2026-12-12 - Sonnet
+
+- Commits:
+  - df8d21b feat(home): glass top bar and a quiet hero
+  - f5f31c3 feat(home): Pinned and Recent cards; usage leaves home
+  - ce54fbd feat(home): chat cards in glass with the lit edge
+  - 763bfca fix(app): transparent system bars, edge to edge
+- Verified: `flutter test test/features test/design test/app --exclude-tags live` - only the 23 golden tests fail (screens, voice settings, welcome and demo goldens; HM4 regenerates them); `flutter analyze` - No issues found (after the last tearoff fix, `flutter analyze lib/features/chat` - No issues found).
+- Packages: none
+- Deviations: none from the plan. Test harness changes: `home(...)` in `conversation_list_screen_test.dart` gained `loading` and `phase`, because a provider cannot be overridden twice in one scope. `dart format` on a whole directory touched unrelated files; those were reverted, only files this segment changed are committed. Removed the now-unused `sheet.dart` import from the list screen (`IrisListRow` left with the old Archived row).
+- Decisions for later tasks: the bar's search button is wired to `_searchFocus.requestFocus` as a stand-in; Task 6 moves search into the bar. The old `SearchField` is still in the list until then. `_HomeBar` takes `onSearch` (null off the Sessions tab). `homeLinkLine` and `liveWordOf` are top-level for tests. The hero no longer shows the replying count; `headlineText` was removed.
+- Next: HM2 (Sonnet), Task 5: the list under a frosted bar (`IrisScaffold.overlayHeader`).
+
+### segment HM1 complete
+
+- Next segment: HM2 on **Sonnet**, Tasks 5 to 7 of `2026-12-12-redesign-home.md`, starting at Task 5.
