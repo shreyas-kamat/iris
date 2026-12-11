@@ -11,6 +11,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../tokens/glass.dart';
 import '../tokens/metrics.dart';
 import '../tokens/motion.dart';
 import '../tokens/palette.dart';
@@ -27,6 +28,9 @@ final class IrisThemeData {
   final bool isDark;
   final IrisPalette palette;
   final IrisTypography typography;
+
+  /// The glass surfaces and page ground under this palette.
+  IrisGlass get glass => IrisGlass.of(palette);
 
   /// Depth treatment for [plane] under this palette.
   IrisDepth depth(IrisPlane plane) => IrisDepth.of(plane, palette);

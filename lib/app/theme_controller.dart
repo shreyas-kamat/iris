@@ -57,8 +57,11 @@ final class ThemePreference {
   );
 
   /// Resolves against the platform brightness.
+  ///
+  /// Always Graphite for now: [skin] is still saved and followed, and gets its
+  /// meaning back with the themes phase.
   IrisThemeData resolve(Brightness platform) => IrisThemeData(
-    skin: skin,
+    skin: IrisSkin.graphite,
     isDark: switch (mode) {
       BrightnessMode.system => platform == Brightness.dark,
       BrightnessMode.light => false,

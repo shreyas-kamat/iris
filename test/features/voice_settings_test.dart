@@ -17,6 +17,7 @@ import 'package:iris/data/rpc/dashboard_session.dart';
 import 'package:iris/data/voice/voice_capabilities.dart';
 import 'package:iris/data/voice/voice_catalog.dart';
 import 'package:iris/design/components/controls.dart';
+import 'package:iris/design/components/settings_list.dart';
 import 'package:iris/features/settings/settings_screen.dart';
 import 'package:iris/features/settings/voice_settings_section.dart';
 
@@ -97,7 +98,7 @@ void main() {
       await tall(tester);
       await tester.pumpWidget(settings(VoiceCapabilities.none));
       await settle(tester);
-      expect(find.text('VOICE'), findsNothing);
+      expect(find.widgetWithText(IrisSettingsRow, 'Voice'), findsNothing);
       expect(find.text('Conversation'), findsNothing);
     });
 
@@ -115,7 +116,7 @@ void main() {
         ),
       );
       await settle(tester);
-      expect(find.text('VOICE'), findsOneWidget);
+      expect(find.text('Voice'), findsOneWidget);
       expect(
         find.text('GPT-Live needs an OpenAI API key on this server.'),
         findsOneWidget,
@@ -130,7 +131,7 @@ void main() {
       await tall(tester);
       await tester.pumpWidget(settings());
       await settle(tester);
-      expect(find.text('VOICE'), findsOneWidget);
+      expect(find.widgetWithText(IrisSettingsRow, 'Voice'), findsOneWidget);
       expect(find.text('Conversation'), findsOneWidget);
       expect(find.text('Default for new calls'), findsOneWidget);
       expect(find.text('Hands-free'), findsOneWidget);
@@ -192,10 +193,10 @@ void main() {
       await tall(tester);
       await tester.pumpWidget(settings());
       await settle(tester);
-      expect(find.text('Voice'), findsOneWidget);
+      expect(find.widgetWithText(IrisSettingsRow, 'Voice'), findsOneWidget);
       expect(find.text('Aria'), findsOneWidget);
 
-      await tester.tap(find.text('Voice'));
+      await tester.tap(find.widgetWithText(IrisSettingsRow, 'Voice'));
       await settle(tester);
       for (final name in ['Aria', 'Jenny', 'Andrew', 'Brian', 'Sonia']) {
         expect(find.text(name), findsWidgets, reason: name);
@@ -223,7 +224,7 @@ void main() {
       // The row shows it verbatim.
       expect(find.text('en-AU-NatashaNeural'), findsOneWidget);
 
-      await tester.tap(find.text('Voice'));
+      await tester.tap(find.widgetWithText(IrisSettingsRow, 'Voice'));
       await settle(tester);
       expect(find.text('en-AU-NatashaNeural'), findsWidgets);
       expect(find.byIcon(Icons.check), findsOneWidget);
@@ -242,7 +243,7 @@ void main() {
       await settle(tester);
       final reads = voice.calls.where((c) => c == 'capabilities').length;
 
-      await tester.tap(find.text('Voice'));
+      await tester.tap(find.widgetWithText(IrisSettingsRow, 'Voice'));
       await settle(tester);
       await tester.tap(find.text('Jenny'));
       await settle(tester);
@@ -263,7 +264,7 @@ void main() {
       voice.setVoiceResult = const Err(IrisFailure.offline());
       await tester.pumpWidget(settings());
       await settle(tester);
-      await tester.tap(find.text('Voice'));
+      await tester.tap(find.widgetWithText(IrisSettingsRow, 'Voice'));
       await settle(tester);
       await tester.tap(find.text('Jenny'));
       await settle(tester);
@@ -296,7 +297,7 @@ void main() {
       );
       await settle(tester);
       expect(find.text('Wren'), findsOneWidget);
-      await tester.tap(find.text('Voice'));
+      await tester.tap(find.widgetWithText(IrisSettingsRow, 'Voice'));
       await settle(tester);
       expect(find.text('Rowan'), findsOneWidget);
       await tester.tap(find.text('Rowan'));
@@ -319,7 +320,7 @@ void main() {
       );
       await settle(tester);
       expect(find.text('Marin'), findsOneWidget);
-      await tester.tap(find.text('Voice'));
+      await tester.tap(find.widgetWithText(IrisSettingsRow, 'Voice'));
       await settle(tester);
       await tester.tap(find.text('Cedar'));
       await settle(tester);
@@ -343,7 +344,7 @@ void main() {
         ),
       );
       await settle(tester);
-      expect(find.text('Voice'), findsNothing);
+      expect(find.widgetWithText(IrisSettingsRow, 'Voice'), findsNothing);
       expect(
         find.text('Calls use whichever voice your server speaks with.'),
         findsOneWidget,

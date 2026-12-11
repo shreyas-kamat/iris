@@ -78,7 +78,8 @@ void main() {
     expect(find.text('opus-4.5'), findsOneWidget);
     expect(find.text('Aperture'), findsOneWidget);
     expect(find.text('System'), findsOneWidget);
-    expect(find.text('Home'), findsOneWidget);
+    // The server's name, and the Home group's own title.
+    expect(find.text('Home'), findsWidgets);
   });
 
   testWidgets('About names the licence and opens the open source licences', (
@@ -87,7 +88,7 @@ void main() {
     await tester.pumpWidget(settings());
     await settle(tester);
     await tester.ensureVisible(find.text('Open source licences'));
-    expect(find.text('About'.toUpperCase()), findsOneWidget);
+    expect(find.text('About'), findsOneWidget);
     expect(find.textContaining('Apache-2.0'), findsOneWidget);
     expect(find.text('Source code'), findsOneWidget);
 
@@ -224,7 +225,9 @@ void main() {
     expect(find.text('New profile'), findsOneWidget);
   });
 
-  testWidgets('no Profiles row when the server has no profiles', (tester) async {
+  testWidgets('no Profiles row when the server has no profiles', (
+    tester,
+  ) async {
     await tester.pumpWidget(settings());
     await settle(tester);
     expect(find.text('Profiles'), findsNothing);

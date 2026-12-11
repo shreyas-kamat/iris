@@ -52,7 +52,7 @@ void main() {
     (tester) async {
       final handle = await enterDemo(tester);
       expect(find.byType(ConversationListScreen), findsOneWidget);
-      expect(find.text('DEMO'), findsWidgets);
+      expect(find.text('Demo'), findsWidgets);
       expect(find.text('Nightly backup to B2'), findsOneWidget);
       handle.dispose();
     },
@@ -213,19 +213,19 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Blocked').first);
     await settle(tester);
-    expect(find.text('NEEDS INPUT'), findsOneWidget);
+    expect(find.text('needs input'), findsOneWidget);
     // The hero takes room above the tabs, so the detail starts below the fold.
     await tester.scrollUntilVisible(
-      find.text('CAPABILITY'),
+      find.text('capability'),
       100,
       scrollable: find
           .ancestor(
-            of: find.text('NEEDS INPUT'),
+            of: find.text('needs input'),
             matching: find.byType(Scrollable),
           )
           .first,
     );
-    expect(find.text('CAPABILITY'), findsOneWidget);
+    expect(find.text('capability'), findsOneWidget);
     handle.dispose();
   });
 

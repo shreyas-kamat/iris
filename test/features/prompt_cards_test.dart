@@ -48,7 +48,7 @@ void main() {
         request(InputKind.vaultUnlock, displayName: '1Password'),
       );
       expect(find.text('1Password is locked'), findsOneWidget);
-      expect(find.text('NEEDS YOU · UNLOCK'), findsOneWidget);
+      expect(find.text('Needs you · unlock'), findsOneWidget);
       final field = tester.widget<EditableText>(find.byType(EditableText));
       expect(field.obscureText, isTrue);
       expect(field.autocorrect, isFalse);
@@ -141,7 +141,7 @@ void main() {
         tester,
         request(InputKind.sudo, command: 'systemctl restart hermes-worker'),
       );
-      expect(find.text('NEEDS YOU · SUDO'), findsOneWidget);
+      expect(find.text('Needs you · sudo'), findsOneWidget);
       expect(find.text('Run this as root?'), findsOneWidget);
       expect(find.text('systemctl restart hermes-worker'), findsOneWidget);
       expect(find.text('Deny'), findsOneWidget);
@@ -163,7 +163,7 @@ void main() {
             prompt: 'Add a secret',
           ),
         );
-        expect(find.text('NEEDS YOU · SECRET'), findsOneWidget);
+        expect(find.text('Needs you · secret'), findsOneWidget);
         expect(find.text('OPENAI_API_KEY'), findsWidgets);
         expect(
           find.text('Stored on your server. Iris never shows it again.'),

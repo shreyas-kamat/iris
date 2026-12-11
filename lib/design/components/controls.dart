@@ -12,6 +12,7 @@ import '../theme/iris_theme.dart';
 import '../tokens/metrics.dart';
 import '../tokens/motion.dart';
 import '../tokens/palette.dart';
+import 'glass.dart';
 import 'iris_orb.dart';
 import 'primitives.dart';
 
@@ -63,16 +64,22 @@ class IrisButton extends StatelessWidget {
     final palette = context.palette;
     final enabled = onPressed != null && !busy;
 
-    final (background, foreground, border) = switch (tone) {
-      IrisButtonTone.primary => (palette.accent, palette.accentInk, null),
-      IrisButtonTone.secondary => (
-        palette.surface,
-        palette.ink,
-        palette.lineStrong,
-      ),
-      IrisButtonTone.ghost => (const Color(0x00000000), palette.inkMuted, null),
-      IrisButtonTone.danger => (palette.danger, palette.onDanger, null),
+    // Secondary is glass, so it has no fill of its own.
+    final (background, foreground) = switch (tone) {
+      IrisButtonTone.primary => (palette.ink, palette.inkInverse),
+      IrisButtonTone.secondary => (null, palette.ink),
+      IrisButtonTone.ghost => (const Color(0x00000000), palette.inkMuted),
+      IrisButtonTone.danger => (palette.danger, palette.onDanger),
     };
+    const pill = BorderRadius.all(IrisRadius.full);
+    // A minimum, not a fixed height. At 200% text scale a fixed 44pt button
+    // clips its own label, and someone who has turned text up is exactly the
+    // person who cannot then read it.
+    const least = BoxConstraints(minHeight: IrisSize.control);
+    const inset = EdgeInsets.symmetric(
+      horizontal: IrisSpace.lg,
+      vertical: IrisSpace.sm,
+    );
 
     final content = Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
@@ -129,25 +136,30 @@ class IrisButton extends StatelessWidget {
         // The button already guarantees the minimum height itself, so the
         // pressable must not pad it a second time.
         ensureTapTarget: false,
-        child: AnimatedContainer(
-          duration: context.reduceMotion ? Duration.zero : IrisDurations.quick,
-          curve: IrisCurves.standard,
-          // A minimum, not a fixed height. At 200% text scale a fixed 44pt
-          // button clips its own label, and someone who has turned text up is
-          // exactly the person who cannot then read it.
-          constraints: const BoxConstraints(minHeight: IrisSize.control),
-          width: expand ? double.infinity : null,
-          padding: const EdgeInsets.symmetric(
-            horizontal: IrisSpace.lg,
-            vertical: IrisSpace.sm,
-          ),
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: const BorderRadius.all(IrisRadius.sm),
-            border: border == null ? null : Border.all(color: border),
-          ),
-          child: Center(child: content),
-        ),
+        child: background == null
+            ? IrisGlassBox(
+                borderRadius: pill,
+                child: Container(
+                  constraints: least,
+                  width: expand ? double.infinity : null,
+                  padding: inset,
+                  child: Center(child: content),
+                ),
+              )
+            : AnimatedContainer(
+                duration: context.reduceMotion
+                    ? Duration.zero
+                    : IrisDurations.quick,
+                curve: IrisCurves.standard,
+                constraints: least,
+                width: expand ? double.infinity : null,
+                padding: inset,
+                decoration: BoxDecoration(
+                  color: background,
+                  borderRadius: pill,
+                ),
+                child: Center(child: content),
+              ),
       ),
     );
   }
@@ -260,7 +272,7 @@ class _IrisFieldState extends State<IrisField> {
     final borderColor = hasError
         ? palette.colorFor(AgentState.failed)
         : _focused
-        ? palette.accent
+        ? palette.ink
         : palette.line;
     final textStyle =
         (widget.mono ? theme.typography.code : theme.typography.body).copyWith(
@@ -360,9 +372,9 @@ class _IrisFieldState extends State<IrisField> {
                         onSubmitted: widget.onSubmitted,
                         onChanged: widget.onChanged,
                         style: textStyle,
-                        cursorColor: palette.accent,
+                        cursorColor: palette.ink,
                         backgroundCursorColor: palette.inkFaint,
-                        selectionColor: palette.accent.withValues(alpha: 0.28),
+                        selectionColor: palette.ink.withValues(alpha: 0.2),
                         cursorWidth: 1.5,
                         cursorRadius: const Radius.circular(1),
                         // A password must never be learned, suggested or
@@ -572,12 +584,8 @@ class _RingPainter extends CustomPainter {
       old.fill != fill || old.track != track || old.tint != tint;
 }
 
-/// The design's on/off toggle: a pill track with a white knob that springs
-/// across.
-///
-/// The track takes the thinking hue when on, so a switch that is on reads as
-/// the agent being engaged rather than as a generic blue control. Off, it is the
-/// quiet structural line, so an off switch never competes for attention.
+/// The design's on/off toggle: a pill track with a knob that springs across,
+/// stretching as it goes. On, it is ink; never the accent, which is the orb's.
 class IrisSwitch extends StatelessWidget {
   const IrisSwitch({
     required this.value,
@@ -595,18 +603,20 @@ class IrisSwitch extends StatelessWidget {
   /// what it controls and not only that it is on.
   final String? semanticLabel;
 
-  static const double _width = 50;
-  static const double _height = 30;
+  static const double _width = 52;
+  static const double _height = 32;
   static const double _padding = 3;
-  static const double _knob = 24;
+  static const double _knob = 26;
+
+  /// How much wider the knob is at its widest, 30% of the way across.
+  static const double _stretch = 0.25;
+  static const double _peak = 0.3;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final reduced = context.reduceMotion;
-    final track = value
-        ? palette.colorFor(AgentState.thinking)
-        : palette.lineStrong;
+    const white = Color(0xFFFFFFFF);
+    const pill = BorderRadius.all(IrisRadius.full);
     return Semantics(
       toggled: value,
       enabled: onChanged != null,
@@ -614,58 +624,67 @@ class IrisSwitch extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onChanged == null ? null : () => onChanged!(!value),
-        child: AnimatedContainer(
-          duration: reduced ? Duration.zero : IrisDurations.normal,
-          curve: IrisCurves.standard,
-          width: _width,
-          height: _height,
-          padding: const EdgeInsets.all(_padding),
-          decoration: BoxDecoration(
-            color: track,
-            borderRadius: BorderRadius.all(IrisRadius.full),
-          ),
-          child: AnimatedAlign(
-            // The overshoot in this curve is the point: the knob lands with a
-            // small bounce, which is what makes the switch feel physical.
-            duration: reduced
-                ? Duration.zero
-                : const Duration(milliseconds: 350),
-            curve: const Cubic(0.34, 1.56, 0.64, 1),
-            alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-            child: Container(
-              width: _knob,
-              height: _knob,
+        child: SpringBuilder(
+          value: value ? 1 : 0,
+          spring: IrisSprings.move,
+          builder: (context, position, _) {
+            // 0 is off, 1 is on; travelled is measured from where it left.
+            final at = position.clamp(0.0, 1.0);
+            final travelled = value ? at : 1 - at;
+            final squash = travelled < _peak
+                ? travelled / _peak
+                : (1 - travelled) / (1 - _peak);
+            return Container(
+              width: _width,
+              height: _height,
+              padding: const EdgeInsets.all(_padding),
               decoration: BoxDecoration(
-                // Always white, in every skin and both brightnesses: the knob
-                // is a physical object on the track, not a text colour.
-                color: const Color(0xFFFFFFFF),
-                shape: BoxShape.circle,
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x59000000),
-                    blurRadius: 6,
-                    offset: Offset(0, 2),
-                  ),
-                ],
+                color: Color.lerp(
+                  palette.ink.withValues(alpha: 0.14),
+                  palette.ink,
+                  at,
+                ),
+                borderRadius: pill,
               ),
-            ),
-          ),
+              child: Align(
+                alignment: Alignment(2 * at - 1, 0),
+                child: SizedBox(
+                  width: _knob * (1 + _stretch * squash),
+                  height: _knob,
+                  child: DecoratedBox(
+                    key: const Key('switch-knob'),
+                    decoration: BoxDecoration(
+                      color: Color.lerp(white, palette.inkInverse, at),
+                      borderRadius: pill,
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x40000000),
+                          blurRadius: 6,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
   }
 }
 
-/// A round, bordered icon button for the header actions: back, settings.
+/// A round glass icon button for the header actions: back, settings.
 ///
-/// It is 40 across, filled one step above the surface so it reads as a control
-/// on a card, and scales to 0.92 when pressed. It takes a required
+/// It is 40 across and scales to 0.92 when pressed. It takes a required
 /// [semanticLabel] because an icon alone says nothing to a screen reader.
 class IrisCircleButton extends StatelessWidget {
   const IrisCircleButton({
     required this.icon,
     required this.semanticLabel,
     this.onPressed,
+    this.frosted = true,
     super.key,
   });
 
@@ -673,26 +692,25 @@ class IrisCircleButton extends StatelessWidget {
   final String semanticLabel;
   final VoidCallback? onPressed;
 
+  /// Off for a button inside a card, where nothing moves underneath to blur.
+  final bool frosted;
+
   static const double _diameter = 40;
   static const double _iconSize = 18;
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     return IrisPressable(
       onTap: onPressed,
       scale: 0.92,
       semanticLabel: semanticLabel,
-      child: Container(
-        width: _diameter,
-        height: _diameter,
-        decoration: BoxDecoration(
-          color: palette.surfaceRaised,
-          shape: BoxShape.circle,
-          border: Border.all(color: palette.line, width: IrisStroke.hairline),
+      child: IrisGlassBox(
+        frosted: frosted,
+        borderRadius: const BorderRadius.all(Radius.circular(_diameter / 2)),
+        child: SizedBox.square(
+          dimension: _diameter,
+          child: Icon(icon, size: _iconSize, color: context.palette.ink),
         ),
-        alignment: Alignment.center,
-        child: Icon(icon, size: _iconSize, color: palette.ink),
       ),
     );
   }

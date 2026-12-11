@@ -90,13 +90,13 @@ void main() {
     tester,
   ) async {
     await pump(tester, request());
-    expect(find.text('CONNECT · 4 ITEMS'), findsOneWidget);
+    expect(find.text('Connect · 4 items'), findsOneWidget);
     for (final name in ['Linear', 'GitHub', 'release-notes', 'security-scan']) {
       expect(find.text(name), findsOneWidget);
     }
     expect(find.text('connector · authorise'), findsOneWidget);
     // IrisChip sets its label in caps.
-    expect(find.text('PENDING'), findsNWidgets(4));
+    expect(find.text('Pending'), findsNWidgets(4));
     expect(find.text('04:32'), findsOneWidget, reason: 'the countdown, mono');
   });
 
@@ -141,7 +141,7 @@ void main() {
       ),
     );
     expect(find.text('Waiting for sign-in…'), findsNothing);
-    expect(find.text('CONNECTED'), findsOneWidget);
+    expect(find.text('Connected'), findsOneWidget);
   });
 
   testWidgets('credentials: masked field, hint, Approve sends the env', (
@@ -186,7 +186,7 @@ void main() {
       ),
     );
     expect(find.text('Token rejected · 401 Bad credentials'), findsOneWidget);
-    expect(find.text('FAILED'), findsOneWidget);
+    expect(find.text('Failed'), findsOneWidget);
   });
 
   testWidgets('enable is one tap, skip is one tap', (tester) async {

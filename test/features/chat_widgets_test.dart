@@ -5,7 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/design/components/controls.dart';
+import 'package:iris/design/components/iris_orb.dart';
+import 'package:iris/design/components/iris_thinking_bubble.dart';
 import 'package:iris/design/tokens/palette.dart';
+import 'package:iris/features/chat/chat_state.dart';
 import 'package:iris/features/chat/composer.dart';
 import 'package:iris/features/chat/context_sheet.dart';
 import 'package:iris/features/chat/decision_cards.dart';
@@ -44,19 +47,163 @@ void main() {
     expect(find.text('a.txt'), findsOneWidget);
   });
 
-  testWidgets('a live reply with no text yet says it is thinking', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      themed(
-        const TranscriptEntry(
-          AssistantTurn(id: 'a', text: '', streaming: true),
-          live: AgentState.thinking,
-        ),
-      ),
+  group('thinking bubble', () {
+    final bubble = find.byType(IrisThinkingBubble);
+
+    testWidgets(
+      'a live reply with no text yet shows the bubble, not an orb or a word',
+      (tester) async {
+        await tester.pumpWidget(
+          themed(
+            const TranscriptEntry(
+              AssistantTurn(id: 'a', text: '', streaming: true),
+              live: AgentState.thinking,
+            ),
+          ),
+        );
+        expect(bubble, findsOneWidget);
+        expect(find.text('thinking'), findsNothing);
+        expect(find.byType(IrisOrb), findsNothing);
+      },
     );
-    // The header meta says what the turn is doing, in the design's words.
-    expect(find.text('thinking'), findsOneWidget);
+
+    testWidgets('a reply being written shows no bubble', (tester) async {
+      await tester.pumpWidget(
+        themed(
+          const TranscriptEntry(
+            AssistantTurn(id: 'a', text: 'Hi', streaming: true),
+            live: AgentState.streaming,
+          ),
+        ),
+      );
+      expect(bubble, findsNothing);
+      expect(find.byKey(const ValueKey('reply-caret')), findsOneWidget);
+    });
+
+    testWidgets('thinking again under written text shows the bubble', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(
+          const TranscriptEntry(
+            AssistantTurn(id: 'a', text: 'Hi', streaming: true),
+            live: AgentState.thinking,
+          ),
+        ),
+      );
+      expect(find.text('Hi'), findsOneWidget);
+      expect(bubble, findsOneWidget);
+    });
+
+    testWidgets(
+      'a reply waiting on the person shows neither bubble nor caret',
+      (tester) async {
+        await tester.pumpWidget(
+          themed(
+            const TranscriptEntry(
+              AssistantTurn(id: 'a', text: 'Hi', streaming: true),
+              live: AgentState.waiting,
+            ),
+          ),
+        );
+        expect(bubble, findsNothing);
+        expect(find.byKey(const ValueKey('reply-caret')), findsNothing);
+      },
+    );
+
+    testWidgets('reasoning stays hidden until the bubble is tapped', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(
+          const TranscriptEntry(
+            AssistantTurn(
+              id: 'a',
+              text: '',
+              reasoning: 'weighing options',
+              streaming: true,
+            ),
+            live: AgentState.thinking,
+          ),
+        ),
+      );
+      expect(find.text('weighing options'), findsNothing);
+      expect(find.text('Thought process'), findsNothing);
+      await tester.tap(bubble);
+      await tester.pump();
+      expect(find.text('weighing options'), findsOneWidget);
+    });
+
+    testWidgets('reasoning that arrives mid-reply offers a closed link', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(
+          const TranscriptEntry(
+            AssistantTurn(
+              id: 'a',
+              text: 'Hi',
+              reasoning: 'weighing options',
+              streaming: true,
+            ),
+            live: AgentState.streaming,
+          ),
+        ),
+      );
+      expect(find.text('Thought process'), findsOneWidget);
+      expect(find.text('weighing options'), findsNothing);
+    });
+
+    testWidgets('a finished turn opens its thought process on tap', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(
+          const TranscriptEntry(
+            AssistantTurn(id: 'a', text: 'Done', reasoning: 'weighing options'),
+          ),
+        ),
+      );
+      expect(find.text('weighing options'), findsNothing);
+      await tester.tap(find.text('Thought process'));
+      await tester.pump();
+      expect(find.text('weighing options'), findsOneWidget);
+    });
+
+    testWidgets('a running tool card scans; a failed one shows its cross', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        themed(
+          const ToolCard(
+            ToolCall(id: 't', name: 'terminal', status: ToolStatus.running),
+          ),
+        ),
+      );
+      expect(
+        tester.widget<IrisThinkingBubble>(bubble).mode,
+        ThinkingBubbleMode.scan,
+      );
+      expect(find.byType(IrisOrb), findsNothing);
+      await tester.pumpWidget(
+        themed(
+          const ToolCard(
+            ToolCall(id: 't', name: 'terminal', status: ToolStatus.failed),
+          ),
+        ),
+      );
+      expect(bubble, findsNothing);
+      expect(find.byIcon(Icons.close), findsOneWidget);
+    });
+
+    testWidgets('the trailing row is the name and a bubble', (tester) async {
+      await tester.pumpWidget(themed(const PendingTurn(PendingMark.working)));
+      expect(find.text('Iris'), findsOneWidget);
+      expect(
+        tester.widget<IrisThinkingBubble>(bubble).mode,
+        ThinkingBubbleMode.scan,
+      );
+    });
   });
 
   testWidgets('user and assistant text both render', (tester) async {
@@ -564,35 +711,47 @@ void main() {
     expect(find.byType(SelectableText), findsNothing);
   });
 
-  testWidgets('a long model name shrinks instead of pushing Send off a 320 dp, 200% screen', (tester) async {
-    tester.view.physicalSize = const Size(320, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final text = TextEditingController();
-    addTearDown(text.dispose);
-    await tester.pumpWidget(
-      themed(
-        MediaQuery(
-          data: const MediaQueryData(size: Size(320, 800), textScaler: TextScaler.linear(2), disableAnimations: true),
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: Composer(
-              controller: text,
-              running: false,
-              onSend: () {},
-              onStop: () {},
-              model: 'gpt-6.1-sol · medium',
-              onModel: () {},
+  testWidgets(
+    'a long model name shrinks instead of pushing Send off a 320 dp, 200% screen',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final text = TextEditingController();
+      addTearDown(text.dispose);
+      await tester.pumpWidget(
+        themed(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 800),
+              textScaler: TextScaler.linear(2),
+              disableAnimations: true,
+            ),
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Composer(
+                controller: text,
+                running: false,
+                onSend: () {},
+                onStop: () {},
+                model: 'gpt-6.1-sol · medium',
+                onModel: () {},
+              ),
             ),
           ),
         ),
-      ),
-    );
-    expect(tester.takeException(), isNull);
-    expect(tester.getRect(find.byType(Composer)).right, lessThanOrEqualTo(320));
-  });
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(find.byType(Composer)).right,
+        lessThanOrEqualTo(320),
+      );
+    },
+  );
 
-  testWidgets('the model chip shows its whole name when there is room', (tester) async {
+  testWidgets('the model chip shows its whole name when there is room', (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     tester.view.physicalSize = const Size(411, 800);
     tester.view.devicePixelRatio = 1;
@@ -615,9 +774,15 @@ void main() {
       ),
     );
     expect(find.text('gpt-6.1-sol · medium'), findsOneWidget);
-    expect(tester.getSize(find.text('gpt-6.1-sol · medium')).width, greaterThan(120));
+    expect(
+      tester.getSize(find.text('gpt-6.1-sol · medium')).width,
+      greaterThan(120),
+    );
     // Send stays at the right edge, not beside the chip.
-    expect(tester.getRect(find.bySemanticsLabel('Send')).right, greaterThan(411 - 40));
+    expect(
+      tester.getRect(find.bySemanticsLabel('Send')).right,
+      greaterThan(411 - 40),
+    );
     semantics.dispose();
   });
 }

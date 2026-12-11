@@ -136,7 +136,7 @@ void main() {
   testWidgets('shows sizes, last synced and both buttons', (tester) async {
     await show(tester);
 
-    expect(find.text('Storage'.toUpperCase()), findsWidgets);
+    expect(find.text('Storage'), findsWidgets);
     expect(find.text('Saved chats'), findsOneWidget);
     expect(find.text('3.0 MB of 500 MB'), findsOneWidget);
     expect(find.text('2h ago'), findsOneWidget);

@@ -142,6 +142,8 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Session info'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Session info'));
     await tester.pumpAndSettle();
     expect(chosen, ChatMenuAction.info);

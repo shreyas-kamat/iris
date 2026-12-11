@@ -58,14 +58,13 @@ class IrisScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     final window = IrisWindow.of(context);
 
     Widget content = Column(
       children: [
         if (header case final header?)
           // The header consumes the status-bar inset itself so its background
-          // extends under the clock rather than leaving a stripe of canvas.
+          // extends under the clock rather than leaving a stripe of bare page.
           Padding(
             padding: EdgeInsets.only(top: window.safeArea.top),
             child: header,
@@ -112,7 +111,7 @@ class IrisScaffold extends StatelessWidget {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) onBack?.call();
       },
-      child: ColoredBox(color: palette.canvas, child: content),
+      child: DecoratedBox(decoration: context.iris.glass.page, child: content),
     );
   }
 }

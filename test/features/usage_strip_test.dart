@@ -110,10 +110,10 @@ void main() {
     expect(find.text('30% used', findRichText: true), findsOneWidget);
     await tester.tap(find.text('Anthropic'));
     await tester.pumpAndSettle();
-    // Account names are section labels, which are set in capitals.
-    expect(find.text('WORK'), findsOneWidget);
-    expect(find.text('LIMITED'), findsOneWidget);
-    expect(find.text('HOME'), findsOneWidget);
+    // Account names are section labels.
+    expect(find.text('work'), findsOneWidget);
+    expect(find.text('Limited'), findsOneWidget);
+    expect(find.text('home'), findsOneWidget);
   });
 
   testWidgets('a window at 86% turns needs-you; at 84% it does not', (

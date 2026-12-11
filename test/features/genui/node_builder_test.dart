@@ -88,8 +88,8 @@ void main() {
       expect(tester.takeException(), isNull);
       for (final text in [
         'Cron jobs',
-        'RUNNING',
-        'HEALTHY',
+        'Running',
+        'Healthy',
         'first page',
         'Details',
         'backup',

@@ -1007,7 +1007,10 @@ class _ChatScreenState extends State<ChatScreen> {
         );
       case ChatPhase.ready:
         final items = state.items;
-        if (items.isEmpty) {
+        final pending = state.pendingMark;
+        // A chat resumed mid-run may have nothing loaded yet; the bubble says
+        // the agent is at work, which the empty state would deny.
+        if (items.isEmpty && pending == PendingMark.none) {
           return _EmptyConversation(
             onSuggestion: _sendSuggestion,
             suggestions: widget.suggestions ?? _suggestions,
@@ -1017,15 +1020,28 @@ class _ChatScreenState extends State<ChatScreen> {
         final dividerAt = _dividerAfter(items, widget.branch);
         final calls = callMarks(widget.voice?.spans ?? const [], items.length);
         final liveState = agentStateFor(state.turn);
+        // One extra row at the bottom while the agent works and no live reply
+        // or running tool card says so.
+        final lead = pending == PendingMark.none ? 0 : 1;
         // Reversed, so the newest entry sits at the bottom and new output
         // appears where the eye already is; the way to earlier messages is
         // therefore the last item, at the top.
         return ListView.separated(
           reverse: true,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
-          itemCount: items.length + (hasEarlier ? 1 : 0),
+          itemCount: lead + items.length + (hasEarlier ? 1 : 0),
           separatorBuilder: (_, _) => const SizedBox(height: 22),
-          itemBuilder: (context, index) {
+          itemBuilder: (context, row) {
+            // The trailing bubble, when there is one, is the bottom row.
+            if (lead == 1 && row == 0) {
+              return ReadableColumn(
+                child: SizedBox(
+                  width: double.infinity,
+                  child: PendingTurn(pending),
+                ),
+              );
+            }
+            final index = row - lead;
             if (index == items.length) {
               return Center(
                 child: IrisButton(

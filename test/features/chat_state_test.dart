@@ -487,4 +487,63 @@ void main() {
       expect((state.items.single as UserTurn).fromQueue, isTrue);
     });
   });
+
+  group('pendingMark', () {
+    const user = UserTurn(id: 'u', text: 'hi');
+    test('thinking with no live reply needs the bubble', () {
+      expect(
+        const ChatState(items: [user], turn: TurnPhase.thinking).pendingMark,
+        PendingMark.thinking,
+      );
+    });
+    test('resuming a running chat with nothing loaded still needs it', () {
+      expect(
+        const ChatState(turn: TurnPhase.thinking).pendingMark,
+        PendingMark.thinking,
+      );
+    });
+    test('a live reply carries its own bubble', () {
+      const live = AssistantTurn(id: 'a', text: '', streaming: true);
+      expect(
+        const ChatState(
+          items: [user, live],
+          turn: TurnPhase.thinking,
+        ).pendingMark,
+        PendingMark.none,
+      );
+    });
+    test('a running tool card carries the scan bar', () {
+      const tool = ToolCall(
+        id: 't',
+        name: 'terminal',
+        status: ToolStatus.running,
+      );
+      expect(
+        const ChatState(
+          items: [user, tool],
+          turn: TurnPhase.working,
+        ).pendingMark,
+        PendingMark.none,
+      );
+    });
+    test('working with no running card on screen needs it', () {
+      expect(
+        const ChatState(items: [user], turn: TurnPhase.working).pendingMark,
+        PendingMark.working,
+      );
+    });
+    test('idle, writing and waiting never do', () {
+      for (final turn in [
+        TurnPhase.idle,
+        TurnPhase.streaming,
+        TurnPhase.waiting,
+      ]) {
+        expect(
+          ChatState(items: const [user], turn: turn).pendingMark,
+          PendingMark.none,
+          reason: turn.name,
+        );
+      }
+    });
+  });
 }

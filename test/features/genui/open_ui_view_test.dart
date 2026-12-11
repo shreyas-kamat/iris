@@ -124,16 +124,16 @@ void main() {
       await tester.pumpWidget(_host(OpenUiView(code: tall, maxHeight: 200)));
       await tester.pump();
       await tester.pump();
-      expect(find.text('SHOW ALL'), findsOneWidget);
+      expect(find.text('Show all'), findsOneWidget);
       expect(
         tester.getSize(find.byType(SingleChildScrollView).last).height,
         200,
       );
 
-      await tester.tap(find.text('SHOW ALL'));
+      await tester.tap(find.text('Show all'));
       await tester.pump();
       await tester.pump();
-      expect(find.text('SHOW LESS'), findsOneWidget);
+      expect(find.text('Show less'), findsOneWidget);
       expect(
         tester.getSize(find.byType(SingleChildScrollView).last).height,
         greaterThan(400),
@@ -146,7 +146,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump();
-      expect(find.text('SHOW ALL'), findsNothing);
+      expect(find.text('Show all'), findsNothing);
     });
 
     testWidgets('opening one keeps the page chosen in its tabs', (
@@ -160,7 +160,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       await tester.pump();
-      await tester.tap(find.text('SHOW ALL'));
+      await tester.tap(find.text('Show all'));
       await tester.pump();
       await tester.pump();
       expect(find.text('page one'), findsNothing);

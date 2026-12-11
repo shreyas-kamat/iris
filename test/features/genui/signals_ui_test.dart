@@ -168,12 +168,12 @@ void main() {
       );
       await tester.pump();
       await tester.pump();
-      await tester.tap(find.text('SHOW ALL'));
+      await tester.tap(find.text('Show all'));
       await tester.pump();
       expect(seen.signals, [(DisplaySignal.expanded, 's1', null)]);
 
       // Closing it again is not news.
-      await tester.tap(find.text('SHOW LESS'));
+      await tester.tap(find.text('Show less'));
       await tester.pump();
       expect(seen.names, [DisplaySignal.expanded]);
     });

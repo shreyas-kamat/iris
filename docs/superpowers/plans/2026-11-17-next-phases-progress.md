@@ -1,0 +1,357 @@
+# Phases 10 to 15 progress log
+
+Run book: `2026-11-17-next-phases-run.md`. Update the table when a status changes; append journal entries at the
+bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher one is fine.
+
+## Status
+
+| ID | Subphase / segment | Model | Status | Last commit |
+|---|---|---|---|---|
+| **10** | **Iris redesign** (`/phase10`; spec `2026-12-11-iris-redesign-design.md`) | | | |
+| 10.1 | Thinking bubble (`feat/thinking-bubble`; plan `2026-11-17-thinking-bubble.md`) | | | |
+| B-spec | Brainstorm and design | Opus | done | 33c00c2 |
+| B-plan | Implementation plan | Opus | done | 33c00c2 |
+| B1 | Tasks 1 to 4: component, pending rule, transcript, chat screen | Opus | done | f8a5eaf |
+| B2-B4 | Goldens, device pass, review: folded into 10.4 by the redesign spec | | done | n/a |
+| R-spec | Redesign brainstorm with browser mockups, written design | Opus | done | d58e9b5 |
+| 10.2 | Foundation (`feat/redesign-foundation`) | | | |
+| FD-plan | Light-mode and component-sheet mockups for approval, then the implementation plan with segment table | Opus | done | see journal |
+| FD1 | Tasks 1 to 4: calm springs, Graphite, glass tokens and type, glass box | Sonnet | done | 77394c5 |
+| FD2 | Tasks 5 to 10: cards and lit edge, settings rows, segmented, switch and buttons, sheets, page ground | Sonnet | done | 0b29f9f |
+| FD3 | Tasks 11 and 12: slide-in route with edge swipe, page scaffold | Opus | done | dbcff62 |
+| FD4 | Task 13: gallery, design language, goldens | Haiku | done | ed07941 |
+| FD5 | Task 14: device pass | Sonnet | done | see journal |
+| FD6 | Task 15: final review, PR | Opus | done | 9c3df3f |
+| 10.3 | Home and the chat list (`feat/redesign-home`) | | | |
+| HM-mock | Browser mockups of home in the new look, approved by the user | Opus | todo | |
+| HM-plan | Implementation plan with segment table | Opus | todo | |
+| HM-build | Per the plan (Opus for the card-to-chat route) | per plan | todo | |
+| 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
+| CH-mock | Browser mockups, approved | Opus | todo | |
+| CH-plan | Implementation plan with segment table | Opus | todo | |
+| CH-build | Per the plan | per plan | todo | |
+| 10.5 | Settings as pages (`feat/redesign-settings`) | | | |
+| ST-mock | Browser mockups of every section page, approved | Opus | todo | |
+| ST-plan | Implementation plan with segment table | Opus | todo | |
+| ST-build | Per the plan (Opus for the slide-in route) | per plan | todo | |
+| 10.6 | Other screens (`feat/redesign-screens`) | | | |
+| OS-mock | Browser mockups, approved | Opus | todo | |
+| OS-plan | Implementation plan with segment table | Opus | todo | |
+| OS-build | Per the plan | per plan | todo | |
+| 10.7 | Voice (`feat/redesign-voice`) | | | |
+| VO-mock | Browser mockups and motion, approved | Opus | todo | |
+| VO-plan | Implementation plan with segment table | Opus | todo | |
+| VO-build | Per the plan | per plan | todo | |
+| 10.8 | Onboarding (`feat/redesign-onboarding`) | | | |
+| OB-mock | Browser mockups, approved | Opus | todo | |
+| OB-plan | Implementation plan with segment table | Opus | todo | |
+| OB-build | Per the plan | per plan | todo | |
+| **11** | **Server setup from Iris** (`/phase11`; after Phase 9.2 PS7 is merged) | | | |
+| 11.1 | System facts (`feat/server-facts`) | | | |
+| SF-spec | Brainstorm and design | Opus | todo | |
+| SF-plan | Implementation plan, starting with a live probe | Opus | todo | |
+| SF-build | Per the plan (Opus for plugin code that runs commands) | per plan | todo | |
+| 11.2 | Voice advisor (`feat/voice-advisor`) | | | |
+| VA-spec | Brainstorm and design | Opus | todo | |
+| VA-plan | Implementation plan, starting with a live probe | Opus | todo | |
+| VA-build | Per the plan (Opus for config writes and restart) | per plan | todo | |
+| 11.3 | Optimisation proposals (`feat/server-advice`) | | | |
+| SA-spec | Brainstorm and design | Opus | todo | |
+| SA-plan | Implementation plan | Opus | todo | |
+| SA-build | Per the plan | per plan | todo | |
+| 11.4 | Server settings (`feat/server-settings`) | | | |
+| SS-spec | Brainstorm and design | Opus | todo | |
+| SS-plan | Implementation plan | Opus | todo | |
+| SS-build | Per the plan (Opus for config and key writes) | per plan | todo | |
+| **12** | **Agent control** (`/phase12`) | | | |
+| 12.1 | Goals (`feat/goals`): spec, plan, build | Opus, Opus, per plan | todo | |
+| 12.2 | Loops and heartbeats (`feat/loops`): spec, plan, build | Opus, Opus, per plan | todo | |
+| 12.3 | Checkpoints and rollback (`feat/checkpoints`): spec, plan, build (Opus for rollback) | Opus, Opus, per plan | todo | |
+| 12.4 | Delegated agents view (`feat/delegation-view`): spec, plan, build | Opus, Opus, per plan | todo | |
+| **13** | **Server admin** (`/phase13`) | | | |
+| 13.1 | Skills (`feat/skills`): spec, plan, build | Opus, Opus, per plan | todo | |
+| 13.2 | MCP manager (`feat/mcp-manager`): spec, plan, build (Opus for server writes) | Opus, Opus, per plan | todo | |
+| 13.3 | Memory and persona (`feat/memory-editor`): spec, plan, build | Opus, Opus, per plan | todo | |
+| 13.4 | Logs, gateway, updates (`feat/server-ops`): spec, plan, build (Opus for gateway and update) | Opus, Opus, per plan | todo | |
+| 13.5 | Channels (`feat/channels`): spec, plan, build | Opus, Opus, per plan | todo | |
+| **14** | **Chat and voice extras** (`/phase14`) | | | |
+| 14.1 | `@` references (`feat/at-references`): spec, plan, build | Opus, Opus, per plan | todo | |
+| 14.2 | Deliverable files (`feat/deliverables`): spec, plan, build | Opus, Opus, per plan | todo | |
+| 14.3 | Mixture-of-agents presets (`feat/moa-presets`): spec, plan, build | Opus, Opus, per plan | todo | |
+| 14.4 | Wake word and live captions (`feat/voice-handsfree`): spec, plan, build | Opus, Opus, per plan | todo | |
+| **15** | **Richer generated displays** (`/phase15`; 15.1 after Phase 9.2 PS7 is merged) | | | |
+| 15.1 | GenUI fixes (`fix/genui-audit`; findings in the run book) | | | |
+| GF-spec | Short design: confirm the nine findings, settle item 7 | Opus | todo | |
+| GF-plan | Implementation plan with segment table | Opus | todo | |
+| GF-build | Validators and hints, both sides (Opus); context and skill text (Sonnet) | per plan | todo | |
+| GF-live | One live turn per finding against the server, with the user's yes | Sonnet | todo | |
+| GF-review | Final review, plugin release, PR | Opus | todo | |
+| 15.2 | Interactive data (`feat/genui-data`): spec, plan, build (Opus for the version handshake) | Opus, Opus, per plan | todo | |
+| 15.3 | Charts v2 (`feat/genui-charts`): spec, plan, build | Opus, Opus, per plan | todo | |
+| 15.4 | Layout and content (`feat/genui-layout`): spec, plan, build | Opus, Opus, per plan | todo | |
+| 15.5 | Media and device actions (`feat/genui-media`): spec, plan, build | Opus, Opus, per plan | todo | |
+| 15.6 | Live displays (`feat/genui-live`): spec, plan, build (Opus for Query and Mutation) | Opus, Opus, per plan | todo | |
+
+For 12.x to 15.x, split a subphase's single row into spec, plan and segment rows when its Spec stage starts. Each
+subphase ends with a final review and PR row (Opus); add it when the plan is written.
+
+## Journal
+
+### Setup - 2026-11-17
+
+- Phases 10 to 14 were laid out in a brainstorming chat with the user on 2026-11-17, on branch `feat/push` with Phase
+  9.2 still open (PS6 doing, PS7 and IN3 todo).
+- 10.1's spec and plan were written in that chat, on a model above Opus, so B-spec and B-plan are `done`. The user
+  approved the bubble's look (option B of four browser mockups) and "reasoning hidden behind a tap". They asked for
+  the spec and plan to be written without building. They have not yet read the written spec or plan: the first
+  `/phase10` chat asks them to confirm both before B1 starts.
+- Nothing here is committed. Files written: this log, the run book, `specs/2026-11-17-thinking-bubble-design.md`,
+  `plans/2026-11-17-thinking-bubble.md`, `.claude/commands/phase10.md` to `phase14.md`.
+- Phases 11 to 14 have scope notes only (in the run book). Their designs are not settled; each starts at its Spec stage.
+- Later the same chat, the user asked for "a little shadow around the chat bubbles". Added as subphase 10.2 (Bubble
+  depth), ahead of the motion subphases, which moved to 10.3 to 10.5. Its look is not chosen; it starts at BD-spec.
+- Later again, the user asked for a check of GenUI and a Phase 15 with more components. The audit ran in that chat
+  (suites green; nine findings from edge-case programs, listed in the run book under Phase 15; no live turn was run).
+  Phase 15 was added with `/phase15`. Its component lists are brainstorm candidates, not decisions.
+- Next: B1 (Sonnet), Task 1 of `2026-11-17-thinking-bubble.md`, after the user confirms the spec and plan.
+
+### 10.1 start - 2026-12-11 01:10 - Opus
+
+- The user confirmed in chat that they have read and accept the 10.1 spec and plan.
+- Base branch: `main` is at PR #35 and lacks GenUI, push and the rest of Phase 9 (stacked on open PRs #42, #43). The
+  user chose to branch `feat/thinking-bubble` from `feat/voice-extras` (773230d). Run book step 3 amended to match.
+- `windows/flutter/generated_plugin_registrant.cc` and `generated_plugins.cmake` were already modified; the user said to
+  leave them uncommitted and untouched.
+- B1 set to `doing` on Opus (above the Sonnet it needs).
+- Next: B1 Task 1.
+
+### B1 - Thinking bubble tasks 1 to 4 - done - 2026-12-11 01:45 - Opus
+
+- Commits: eaecbed feat(design): thinking bubble component; 8e6f166 feat(chat): say when the transcript needs a trailing
+  bubble; 5e92900 feat(chat): grey thinking bubble in the transcript, reasoning behind a tap; f8a5eaf feat(chat):
+  trailing bubble while the agent works and no reply exists
+- Verified: `flutter test test/design/iris_thinking_bubble_test.dart` 8 passed (seen failing first: class missing)
+- Verified: `flutter test test/features/chat_state_test.dart` 42 passed (seen failing first: `PendingMark` undefined)
+- Verified: `flutter test test/features/chat_widgets_test.dart failed_card_test.dart genui_transcript_test.dart` 76
+  passed (seen failing first: `PendingTurn` missing)
+- Verified: `flutter test test/features/chat_screen_test.dart` 38 passed (new tests 1 and 3 seen failing first)
+- Verified: `flutter test test/features --exclude-tags live` 1127 passed; `flutter analyze` No issues found
+- Packages: none
+- Deviations: the caret shows only while `live` is streaming and there is text (was: whenever the turn streamed), per
+  the spec's table. With the bubble showing, opened reasoning sits under the bubble; otherwise the "Thought process"
+  link and text sit above the reply where the old card was. One extra assertion (caret present while writing).
+- Decisions for later tasks: `test/design/gallery_golden_test.dart` and transcript goldens are expected to fail until
+  B2 regenerates them. The whole suite (with goldens) was not run in B1.
+- Next: B2 (Haiku), Task 5: design note, goldens, whole suite.
+
+### segment B1 complete
+
+- Next segment: B2 on **Haiku**, Task 5 of `2026-11-17-thinking-bubble.md`.
+
+### R-spec - Phase 10 widened to a full redesign - doing - 2026-12-11 - Opus
+
+- The user asked to change Phase 10 from chat motion to a revamp of the whole app's UI, using the
+  `mobile-app-ui-design` skill (github.com/ceorkm/mobile-app-ui-design, commit 0ad61f0; three markdown files, read in
+  full, no scripts) installed to `~/.claude/skills/mobile-app-ui-design`.
+- Brainstorm with browser mockups. The user chose: Glass; Graphite in the dark (themes later); Calm motion; Step back
+  from a chat; Lit edge for running chats ("Working is enough", no server work); serif for one title line and Geist for
+  the rest; settings as pages that slide in; foundation first, then area by area. The orb and its connecting loader stay
+  exactly as today.
+- Design written: `specs/2026-12-11-iris-redesign-design.md`. Awaiting the user's approval.
+- Run book Phase 10 rewritten (subphases 10.2 to 10.8, Mock/Plan/Build/Mechanical/Device/Review stages with models);
+  this table rewritten to match. 10.1's B2 to B4 fold into 10.4. Old 10.2 Bubble depth dropped.
+- `.impeccable/config.json` was created by the design-check hook (font and orb-glow exceptions); untracked.
+- Next: the user approves the spec, then FD-plan (Opus) on `feat/redesign-foundation` from `feat/thinking-bubble`.
+
+### R-spec - done - 2026-12-11 - Opus
+
+- The user approved the redesign spec as written ("approved"), including the calls listed in it.
+- FD-plan started on Opus on `feat/redesign-foundation`, branched from `feat/thinking-bubble` (d58e9b5).
+- Next: FD-plan, light-mode and component-sheet mockups.
+
+### FD-plan - Foundation plan - done - 2026-12-11 - Opus
+
+- The user approved the light mode and component sheet mockup (`foundation-sheet.html`): light is a pale page with a
+  faint grey-blue wash, white glass, tinted shadows; primary controls are ink, not violet.
+- Plan written: `plans/2026-12-11-redesign-foundation.md`, 15 tasks in six segments (FD1 to FD6).
+- Decisions for later tasks: the theme resolves to the new `IrisSkin.graphite` whatever skin is saved; existing
+  components keep their APIs and turn glass, so every screen changes look in this subphase; screen-specific font sizes
+  are trimmed per area later.
+- Next: FD1 (Sonnet), Task 1 of `2026-12-11-redesign-foundation.md`.
+
+### segment FD-plan complete
+
+- Next segment: FD1 on **Sonnet**, Task 1 (Calm springs).
+
+### FD1 - Foundation tasks 1 to 4 - done - 2026-12-11 - Sonnet
+
+- Commits: 6d1e01a feat(design): calm springs; e5773d8 feat(design): Graphite skin, used whatever skin is saved;
+  00ca77b feat(design): glass tokens, radii and the two-face type rule; 77394c5 feat(design): glass box
+- Verified: `flutter test test/design/motion_tokens_test.dart` 3 passed; `graphite_test.dart` and
+  `contrast_test.dart` 19 passed; `glass_tokens_test.dart` 7 passed; `glass_box_test.dart` 5 passed (each seen failing
+  first)
+- Verified: `flutter test --exclude-tags live` 2217 passed, 4 skipped, 88 failed, all 88 golden tests (expected until
+  Task 13); `flutter analyze` No issues found
+- Packages: none
+- Deviations: the spring settle test uses a 1.5% threshold (the plan's 0.001 measures 0.81 s for the spec's move
+  spring, not 0.55). The glass shadow is painted by a `CustomPainter` outside the box only, as the CSS mockups do;
+  Flutter's `BoxShadow` shows through a translucent fill. Chips take `palette.chipInk(state)` instead of
+  `colorFor(state)`: once labels stopped being upper-cased the contrast guideline could find them and light "done"
+  measured 3.88 at 12 px. `colorFor` is unchanged. The gallery's skin row grows with text size. Tests that expected
+  upper-cased labels now expect them as written; the label scale-cap test became "a label follows the text size".
+- Decisions for later tasks: `dart format` only the files you touch (formatting all of `test/` rewrote 55 unrelated
+  files and the orb; reverted). Labels written in capitals in source stay for their subphases: `transcript_view.dart`
+  (steer and queue tags, 10.4), `composer.dart` busy word (10.4), `captions_layer.dart` and `voice_controls.dart`
+  (10.7). The lit edge (Task 5) can pass its colour to `IrisGlassBox(border:)`.
+- Next: FD2 (Sonnet), Task 5: cards become glass, with a lit edge.
+
+### segment FD1 complete
+
+- Next segment: FD2 on **Sonnet**, Tasks 5 to 10 of `2026-12-11-redesign-foundation.md`, starting at Task 5.
+
+### FD2 - Foundation tasks 5 to 10 - done - 2026-12-11 - Sonnet
+
+- Commits: 2314d72 feat(design): glass cards with a lit edge for running state; aaa93b3 feat(design): glass settings
+  groups and section rows; 4cbf980 feat(design): glass segmented control with a springing thumb; fd6867c feat(design):
+  ink switches and buttons, glass secondary; 4130af2 feat(design): frosted sheets; 0b29f9f feat(design): glass page ground
+- Verified: new tests seen failing first, then passing: `glass_card_test.dart` 5, `settings_list_test.dart` 5,
+  `segmented_test.dart` (with `glass_box_test.dart`) 14, `controls_glass_test.dart` 6, `sheet_glass_test.dart` 3,
+  `scaffold_ground_test.dart` 1
+- Verified: `flutter test --exclude-tags live` 2236 passed, 4 skipped, 91 failed, all 91 in golden test files
+  (expected until Task 13); `flutter analyze` No issues found
+- Packages: none
+- Deviations: Task 7's planned thumb test already passed (key and sliding thumb existed), so the glass track and spring
+  travel are tested instead. `IrisTopLight` is public so the dark thumb can carry the highlight; at large text the
+  segmented track uses radius 26, not full. Danger and ghost buttons took the full radius too (the plan said
+  unchanged; a square danger beside a pill Cancel looked wrong). `IrisCircleButton` gained `frosted` (default true),
+  off for the two generated-display stepper buttons inside a scrolling card. `iris_app.dart` needed no change.
+- Decisions for later tasks: `themed()` now uses Graphite and takes `motion: true` to switch reduced motion off for the
+  whole app, routes included (a `MediaQuery` round the home widget does not reach a pushed route; Task 11 needs this).
+  `showIrisSheet` enters on `IrisSprings.move` through `createSimulation`, the same hook the Task 11 route can use. An
+  `IrisCard` with `live` set changes widget type, so toggling it rebuilds the card's child state. `flutter analyze`
+  takes 1 to 3 minutes here.
+- Next: FD3 (Opus), Task 11: the slide-in page route.
+
+### segment FD2 complete
+
+- Next segment: FD3 on **Opus**, Tasks 11 and 12 of `2026-12-11-redesign-foundation.md`, starting at Task 11.
+
+### FD3 - Foundation tasks 11 and 12 - done - 2026-12-11 - Opus
+
+- Commits: b3b14db feat(design): slide-in route with a dimmed page beneath and edge swipe back; dbcff62 feat(design):
+  page scaffold with a serif title and rising sections
+- Verified: `page_route_test.dart` 9 passed (dim, short drag springs back while following the finger, long drag and
+  fling go back, a drag off the edge does nothing, reduced-motion swipe, spring curve), new ones seen failing first
+- Verified: `iris_page_test.dart` 5 passed (serif 40 title and grey lede, spacing 18/6/24, back pops or calls
+  onBack, edge swipe on a page, no ticker under reduced motion, sections rise in turn), seen failing first (file missing)
+- Verified: `flutter test test/design test/features --exclude-tags live` 1303 passed, 92 failed: 91 in golden files
+  (expected until Task 13) and `connect_screen_test` "a rejected token says so", which waits 100 ms of real time and
+  fails only under load (passed alone and in a features-only run); `flutter analyze` No issues found
+- Packages: none
+- Deviations: the route's reverse is 550 ms on the flipped curve (both directions decelerate). The dim is drawn by the
+  incoming route, so a page pushed over any route dims it. On release the page settles on a real spring
+  (`IrisSprings.move`) from the finger's position and speed, staying linear until it settles, as Cupertino does. A
+  fling left keeps the page. `IrisPage`'s back button is the existing 40 pt `IrisCircleButton` pinned in the
+  scaffold header (the plan said 44). `IrisPage` passes `onBack` to the scaffold only when given, so a plain page
+  keeps the edge swipe and system back.
+- Decisions for later tasks: `IrisPageRoute.calmCurve` is the move spring as a curve; reuse it for staged entries.
+  `IrisPageRoute.dimKey` is `@visibleForTesting`. Tests that drag must use the real test surface width (800), not
+  the harness's 390 `MediaQuery` size. The connect-screen timing flake may show in Task 13's full run; it is not a
+  golden.
+- Next: FD4 (Haiku), Task 13: gallery, design language, goldens.
+
+### segment FD3 complete
+
+- Next segment: FD4 on **Haiku**, Task 13 of `2026-12-11-redesign-foundation.md` (gallery, design language,
+  goldens).
+
+### FD4 - Foundation task 13 - done - 2026-12-11 - Haiku
+
+- Commits: ed07941 docs(design): glass design language; gallery and goldens
+- Verified: `flutter test --exclude-tags live` (first run) 2248 passed, 91 failed, all 91 in the seven golden files
+  (`gallery_golden_test`, `screens_golden_test`, `voice_golden_test`, `welcome_demo_golden_test`,
+  `open_ui_view_golden_test`, `reply_kit_golden_test`, `study_review_golden_test`); the gallery's new Glass section
+  checked in the captured image before regenerating
+- Verified: `flutter test --update-goldens` on those seven files exited 0; `flutter test --exclude-tags live` after
+  regenerating: All tests passed (2339, 4 skipped); `flutter analyze`: No issues found (after fixing one import order
+  and one redundant argument)
+- Packages: none
+- Deviations: the design-language doc's reduced-motion line names the thinking bubble and the lit edge, as the task
+  asks. The doc's text-scaling guarantee said tracked mono labels stop scaling at 1.6x; FD1 had already removed that
+  cap (its test now reads "a label follows the text size"), so I corrected the line to match. Not in the plan. The
+  Glass section's sample page is pushed with `IrisPageRoute`, reached from a settings row.
+- Decisions for later tasks: 95 golden files were committed, all regenerated and visually inspected in the gallery
+  (the Glass section is in the gallery, which pushed later sections down in the 430x3400 capture). The connect-screen
+  timing flake did not appear in either full run.
+- Next: FD5 (Sonnet), Task 14: device pass with the user on the Moto G45 (or the Pixel 9 emulator).
+
+### segment FD4 complete
+
+- Next segment: FD5 on **Sonnet**, Task 14 of `2026-12-11-redesign-foundation.md` (device pass, needs the user).
+
+### FD5 - doing - 2026-12-11 19:10 - Sonnet
+
+- Release APK built (125.2 MB) and installed on the Moto G45 (ZN4226ZPW5). The phone had a debug-signed build from
+  2026-12-08, so a copy of the APK was re-signed with the debug key (in the scratchpad) and installed with `-r`; app
+  data was kept. No uninstall.
+- Not checked yet: every item of Task 14 (the phone was locked). The release build has no Flutter performance overlay,
+  so frame times are to be read from `adb shell dumpsys SurfaceFlinger --latency` while the user scrolls.
+- Next: walk the Task 14 checklist with the user, record pass or fail here.
+
+### FD5 - doing - 2026-12-11 19:22 - Sonnet
+
+Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger frame times; 120 Hz panel):
+
+- Pass: opens in Graphite; light mode shows light glass (home, settings, sheet); glass groups and ink switches in
+  settings; Profiles slides in over a dimmed Settings; the sheet is frosted; orb and connecting loader intact (orb files
+  unchanged against `feat/thinking-bubble`); home and settings scroll with no frame over 17.5 ms (125 frames each);
+  with all animation scales at 0 the route cuts instead of sliding and two orb frames 1.3 s apart are identical.
+- Not checked: the edge swipe (the phone uses gesture navigation, which owns the edge); an ink primary button (none on
+  the screens visited); a skin saved before the change (covered by Task 2's test only); the lit edge (no running card).
+- Seen, not fixed: on Android 14 the status bar has a grey scrim and the navigation bar stays black, in light mode most
+  visibly. `lib/app/iris_app.dart` is unchanged by this phase. Radio selection and the usage bar still use the violet
+  accent (their screens belong to later subphases, or to FD6 to rule on).
+- Phone settings restored: night mode on, animation scales 1.0, stay-awake off.
+- Next: the user checks the edge swipe and the feel by hand, then FD5 is marked done.
+
+### FD5 - Foundation task 14 - done - 2026-12-11 - Opus
+
+- Commits: a59fe54 docs(phase10): log FD5 device checks (no code changed in this segment)
+- Verified: the adb checks in the 19:22 entry above (Graphite, light glass, scrolling with no frame over 17.5 ms,
+  slide-in over a dimmed page, frosted sheet, orb and loader unchanged, reduced motion cuts the route)
+- Verified by the user by hand: the feel of pages and sheets is fine.
+- Skipped at the user's word: the edge swipe on the phone (gesture navigation owns the edge; `page_route_test.dart`
+  covers it). No ink primary button was seen. The lit edge was not seen (no running card).
+- Deviations: the system bars (grey status-bar scrim, black navigation bar on Android 14) are not fixed here; the user
+  left them for a later subphase.
+- Decisions for later tasks: a later 10.x plan (10.3 Home is the first) takes the system bars: transparent status and
+  navigation bars, icons following light and dark, with a test.
+- Next: FD6 (Opus), Task 15: whole-branch review, then ask about the PR.
+
+### segment FD5 complete
+
+- Next segment: FD6 on **Opus**, Task 15 of `2026-12-11-redesign-foundation.md` (whole-branch review, then the PR
+  only when the user says so).
+
+### FD6 - Foundation task 15 - done - 2026-12-11 - Opus
+
+- Commits: 9c3df3f fix(design): shared controls use ink, not the accent
+- Verified: read the whole branch diff against `feat/thinking-bubble` (d58e9b5) against the spec's Surfaces, Shape
+  and space, Lettering, Colour and Motion sections. Tokens, glass box, card and lit edge, settings group and row,
+  segmented, switch, buttons, sheet, page route and page match the plan's pinned values.
+- Verified: `accent_free_controls_test.dart` failed 3 of 3 before the fix and passed after; `flutter test
+  --exclude-tags live`: All tests passed (2342, 4 skipped), no golden changed; `flutter analyze`: No issues found
+- Packages: none
+- Deviations: the review was done by me, not by a separate reviewer (no subagents, by the user's rule). The one gap
+  fixed: the text field's focus edge, cursor and selection, a selected list row and the toast's action were still
+  violet; they are ink now (Colour: the accent is the orb's).
+- Decisions for later tasks: left as they are, for their areas: markdown links and code in the accent (10.4); the
+  toast and `IrisField` still have the old surface (toast should be frosted glass; the field is redesigned with the
+  composer in 10.4); the lit edge repaints its card's contents each breath, to be measured on the G45 in 10.3;
+  the system bars (from FD5) go to 10.3.
+- Next: the user decides whether to push `feat/redesign-foundation` and open its PR; then HM-mock (Opus).
+
+### segment FD6 complete
+
+- Subphase 10.2 is built and reviewed. Next: the PR when the user says so, then HM-mock on **Opus** (10.3, Home),
+  on a new branch `feat/redesign-home` from `feat/redesign-foundation`.

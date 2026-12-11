@@ -56,15 +56,23 @@ newest last. Models are the minimum; a higher one is fine.
 | WB2 | Tasks 4–6: app data, settings and tap, strip, snapshot | Sonnet | done (Opus 5.5) | `1a8d119` |
 | WB3 | Tasks 7–9: Android service refresh, Android widget, iOS widget | Opus | done (Swift not compiled) | `24d1b86` |
 | WB4 | Task 10: live install and device pass (Moto G45) | Sonnet | deferred by the user (Step 1 done; Steps 2-4 not run) | `96538d0` |
-| WB5 | Task 11: final review, PR | Opus | doing (Steps 1-2 done; PR waits for the user's yes) | `83190f5` |
+| WB5 | Task 11: final review, PR | Opus | done (PR #49 merged into `feat/push` as `e7aa956`) | `2d00bd1` |
 | 9.6 | **Localisation** (`feat/l10n`) | | | |
-| L-spec | Brainstorm and design | Opus | todo | |
-| L-plan | Implementation plan with segment table | Opus | todo | |
-| L-build | Per the plan (mostly Haiku/Sonnet) | per plan | todo | |
-| 9.7 | **Voice extras** (`feat/voice-extras`): needs Phase 8 merged | | | |
-| V-spec | Brainstorm and design | Opus | todo | |
-| V-plan | Implementation plan with segment table | Opus | todo | |
-| V-build | Per the plan (Opus for Live Activity) | per plan | todo | |
+| L-spec | Brainstorm and design | Opus | deferred by the user (see journal) | |
+| L-plan | Implementation plan with segment table | Opus | deferred by the user | |
+| L-build | Per the plan (mostly Haiku/Sonnet) | per plan | deferred by the user | |
+| 9.7 | **Voice extras** (`feat/voice-extras`): Gemini Live only (Live Activity split out, below) | | | |
+| V-spec | Brainstorm and design (`2026-12-11-gemini-live-design.md`) | Opus | done (approved by the user) | `35063dc` |
+| V-plan | Implementation plan with segment table (`2026-12-11-gemini-live.md`) | Opus | done (approved by the user) | see journal |
+| GB1 | Task 1: live probe of Gemini Live from the server (needs the user's key) | Opus | deferred by the user | |
+| GB2 | Tasks 2–3: plugin token minting and routes | Opus | deferred by the user | |
+| GB3 | Task 4: app engines, status, choice and fallback | Sonnet | deferred by the user | |
+| GB4 | Tasks 5–7: shared live turns, Gemini codec and link, engine | Opus | deferred by the user | |
+| GB5 | Task 8: Settings › Voice engine and voices | Sonnet | deferred by the user | |
+| GB6 | Task 9: release and privacy notes | Haiku | deferred by the user | |
+| GB7 | Task 10: plugin 0.6.0 release, live install, device pass (Moto G45) | Sonnet | deferred by the user | |
+| GB8 | Task 11: final review, PR | Opus | deferred by the user | |
+| 9.7b | **iOS Live Activity / Dynamic Island** (D2): split out by the user; needs a Mac session | Opus | deferred by the user | |
 
 Each subphase ends with its own final review and PR (the plan's last segment, Opus); add that row when the plan is
 written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7 last are fixed.
@@ -1379,3 +1387,52 @@ written. Reorder 9.2–9.6 here if the user changes the order; 9.1 first and 9.7
 - Release note: fix 3 changes the plugin after the `hermes-iris-v0.5.1` tag; the server and the app's pin still run 0.5.1 (the old collapse tag) until a 0.5.2 release on the user's yes.
 - Deviations: none. WB4 Steps 2-4 (device pass) remain deferred: no usage notification or Android widget has been seen on a phone; Swift not compiled (ios-deferred I6).
 - Next: Step 3, push and PR (base `feat/push`) only with the user's yes; ask whether to release plugin 0.5.2 first.
+
+### WB5 Task 11 Step 3 — PR — done — 2026-12-10 — Opus 5.5
+- The user said yes to opening and merging the PR. Pushed `feat/usage-widgets` (`2d00bd1`); PR #49 into `feat/push` (GitHub answered 500 to four create calls, the fifth succeeded); mergeable, clean, no CI checks on this base; merged with a merge commit `e7aa956`.
+- Not done (no answer from the user): plugin 0.5.2 release. The server and the app's pin stay on 0.5.1, which still sends the old collapse tag with the account id, until it is released.
+- Still open from WB4: the device pass on the Moto G45; Swift compile (ios-deferred I6).
+- segment WB5 complete; subphase 9.5 done. Next: **9.6 Localisation**, L-spec (Opus, `superpowers:brainstorming`), branch `feat/l10n`.
+
+### 9.6 L-spec — deferred — 2026-12-10 — Opus 5.5
+- Git matched the log (WB5 `2d00bd1`, HEAD `a1bb7ce`). Recon only, no code: the app has no localisation setup (no
+  `flutter_localizations`, no ARB files); about 430 obvious UI literals in 239 Dart files, plus text in the Android
+  widget layouts, the iOS widget Swift, call and push notifications, iOS permission strings and plugin-written
+  notification text; dates, relative times and plurals are formatted by hand.
+- The user deferred localisation to later before any design was settled. `feat/l10n` was created and deleted unused;
+  no spec written. Resume it with L-spec when the user asks.
+- Next: **9.7 Voice extras**, V-spec (Opus, `superpowers:brainstorming`), branch `feat/voice-extras` (Phase 8 voice is
+  merged, `b0a64c3`).
+
+### 9.7 V-spec — doing — 2026-12-11 — Opus 5.5
+- Branch `feat/voice-extras` created from `feat/usage-widgets` at `4f71d8b` (= `feat/push` `e7aa956` plus two log
+  commits), not from `main`, which lacks 9.2-9.5.
+- Read-only look at the user's server (with their yes): Hermes `0e427d788d` (2026-10-13) has only `chained` and
+  `gpt-live` (`tools/voice_live.py`); no Gemini Live. GPT-Live's session route needs only an OpenAI key, not the mode.
+  Gemini Live exists only as community Desktop-app plugins (`hermes-gemini-live`, `livetalk`).
+- User's decisions: 9.7 is Gemini Live parity with GPT-Live; approach A (plugin mints single-use Gemini tokens, phone
+  talks to Google, delegations as `voice-live` turns); the person picks the live engine in Iris, per server and
+  profile; the iOS Live Activity is split out until a Mac session (row 9.7b).
+- Spec written: `docs/superpowers/specs/2026-12-11-gemini-live-design.md`. No product code.
+- Next: the user reviews the spec; on approval, V-plan (`superpowers:writing-plans`).
+
+### 9.7 V-spec and V-plan — done — 2026-12-11 — Opus 5.5
+- The user approved the spec. Plan written: `docs/superpowers/plans/2026-12-11-gemini-live.md`, 11 tasks in segments
+  GB1-GB8. Rulings against the spec are listed in its Global Constraints: history goes into the locked system
+  instruction; no separate "still working" message (NON_BLOCKING tool); a result is one piece cut at 4,000 characters.
+- Next: the user reviews the plan; then **GB1** (Opus), Task 1, which needs a Gemini key in the server's `.env` and the
+  user's yes before the probe runs.
+
+### 9.7 V-plan approval — 2026-12-11 — Sonnet 5.5
+- The user approved the plan. They have no Gemini key and cannot pay for one.
+- Google's docs (billing and pricing pages, read 2026-12-11) say a free AI Studio key works without billing and list
+  Live models as free of charge. Whether a free key can mint ephemeral tokens is not stated: Task 1 must establish it.
+- For GB6 (privacy notes): free-tier content is used to improve Google's products and may be read by human reviewers,
+  and the terms require paid services for API clients offered to users in the EEA, Switzerland and the UK.
+- Next: **GB1** (Opus), once the user has put a free key in the server's `.env` and said yes to the probe.
+
+### 9.7 deferred — 2026-12-11 — Sonnet 5.5
+- The user deferred Gemini Live (GB1-GB8) for later. Spec and plan stay approved; no product code and nothing run on
+  the server.
+- To resume: a free AI Studio key as `GEMINI_API_KEY` in the server's `.env`, then **GB1** (Opus). Task 1 must first
+  confirm a free key can mint ephemeral tokens.

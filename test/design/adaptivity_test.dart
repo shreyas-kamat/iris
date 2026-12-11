@@ -53,11 +53,7 @@ Widget frame(
 /// Fails if anything overflowed during the pump.
 void expectNoOverflow(WidgetTester tester) {
   final errors = tester.takeException();
-  expect(
-    errors,
-    isNull,
-    reason: 'layout overflowed or threw: $errors',
-  );
+  expect(errors, isNull, reason: 'layout overflowed or threw: $errors');
 }
 
 void main() {
@@ -176,11 +172,7 @@ void main() {
       );
     });
 
-    testWidgets('a label stops growing before it wraps mid-word', (
-      tester,
-    ) async {
-      // Tracked uppercase mono widens faster than it heightens; past ~1.6x a
-      // two-word label breaks. The cap trades label size for content space.
+    testWidgets('a label follows the text size setting', (tester) async {
       Future<double> widthAt(double scale) async {
         await tester.pumpWidget(
           frame(
@@ -191,15 +183,7 @@ void main() {
         return tester.getSize(find.byType(IrisLabel)).width;
       }
 
-      final atOne = await widthAt(1.0);
-      final atCap = await widthAt(1.6);
-      final beyond = await widthAt(3.0);
-      expect(atCap, greaterThan(atOne));
-      expect(
-        beyond,
-        closeTo(atCap, 0.5),
-        reason: 'label scaling should be capped, not unbounded',
-      );
+      expect(await widthAt(2.0), greaterThan(await widthAt(1.6)));
     });
   });
 
@@ -316,7 +300,10 @@ void main() {
       await tester.pumpWidget(
         frame(
           const Center(
-            child: IrisField(label: 'Schedule', errorText: 'Needs five fields.'),
+            child: IrisField(
+              label: 'Schedule',
+              errorText: 'Needs five fields.',
+            ),
           ),
         ),
       );
