@@ -23,7 +23,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | FD5 | Task 14: device pass | Sonnet | done | see journal |
 | FD6 | Task 15: final review, PR | Opus | done | 9c3df3f |
 | 10.3 | Home and the chat list (`feat/redesign-home`) | | | |
-| HM-mock | Browser mockups of home in the new look, approved by the user | Opus | todo | |
+| HM-mock | Browser mockups of home in the new look, approved by the user | Opus | doing | |
 | HM-plan | Implementation plan with segment table | Opus | todo | |
 | HM-build | Per the plan (Opus for the card-to-chat route) | per plan | todo | |
 | 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
@@ -362,3 +362,13 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
   10.1's B1 commits ride in it). CI: Analyze, Test, Build Android, Gitleaks all pass. Merged by the user's word:
   MERGED 2026-12-11T14:31:56Z 6abd2dd.
 - Next: HM-mock (Opus), 10.3 Home, on `feat/redesign-home` from `feat/redesign-foundation`.
+
+### HM-mock - doing - 2026-12-12 00:50 - Opus
+
+- Branch `feat/redesign-home` created from `feat/redesign-foundation` (4593b02).
+- Mockup shown: `.superpowers/brainstorm/60217-1797016473/content/home-v3.html` (local): home at rest in Graphite
+  and light, scrolled (frosted bar, compact link), search open, loading, held card, empty, and a motion player for the
+  launch, card-to-chat open and Step back, with reduced motion.
+- Open calls put to the user: keep the Live section or leave running chats in place; greeting line with the
+  conversation count or the server name.
+- Next: the user's verdict on the mockup, then write the approved values into the spec's Home section.
