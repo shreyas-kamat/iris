@@ -21,7 +21,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | FD3 | Tasks 11 and 12: slide-in route with edge swipe, page scaffold | Opus | done | dbcff62 |
 | FD4 | Task 13: gallery, design language, goldens | Haiku | done | ed07941 |
 | FD5 | Task 14: device pass | Sonnet | done | see journal |
-| FD6 | Task 15: final review, PR | Opus | todo | |
+| FD6 | Task 15: final review, PR | Opus | done | 9c3df3f |
 | 10.3 | Home and the chat list (`feat/redesign-home`) | | | |
 | HM-mock | Browser mockups of home in the new look, approved by the user | Opus | todo | |
 | HM-plan | Implementation plan with segment table | Opus | todo | |
@@ -332,3 +332,26 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 
 - Next segment: FD6 on **Opus**, Task 15 of `2026-12-11-redesign-foundation.md` (whole-branch review, then the PR
   only when the user says so).
+
+### FD6 - Foundation task 15 - done - 2026-12-11 - Opus
+
+- Commits: 9c3df3f fix(design): shared controls use ink, not the accent
+- Verified: read the whole branch diff against `feat/thinking-bubble` (d58e9b5) against the spec's Surfaces, Shape
+  and space, Lettering, Colour and Motion sections. Tokens, glass box, card and lit edge, settings group and row,
+  segmented, switch, buttons, sheet, page route and page match the plan's pinned values.
+- Verified: `accent_free_controls_test.dart` failed 3 of 3 before the fix and passed after; `flutter test
+  --exclude-tags live`: All tests passed (2342, 4 skipped), no golden changed; `flutter analyze`: No issues found
+- Packages: none
+- Deviations: the review was done by me, not by a separate reviewer (no subagents, by the user's rule). The one gap
+  fixed: the text field's focus edge, cursor and selection, a selected list row and the toast's action were still
+  violet; they are ink now (Colour: the accent is the orb's).
+- Decisions for later tasks: left as they are, for their areas: markdown links and code in the accent (10.4); the
+  toast and `IrisField` still have the old surface (toast should be frosted glass; the field is redesigned with the
+  composer in 10.4); the lit edge repaints its card's contents each breath, to be measured on the G45 in 10.3;
+  the system bars (from FD5) go to 10.3.
+- Next: the user decides whether to push `feat/redesign-foundation` and open its PR; then HM-mock (Opus).
+
+### segment FD6 complete
+
+- Subphase 10.2 is built and reviewed. Next: the PR when the user says so, then HM-mock on **Opus** (10.3, Home),
+  on a new branch `feat/redesign-home` from `feat/redesign-foundation`.
