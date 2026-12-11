@@ -355,3 +355,10 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 
 - Subphase 10.2 is built and reviewed. Next: the PR when the user says so, then HM-mock on **Opus** (10.3, Home),
   on a new branch `feat/redesign-home` from `feat/redesign-foundation`.
+
+### 10.2 PR - merged - 2026-12-11 - Opus
+
+- PR #50 `feat/redesign-foundation` -> `feat/push` (the stack's open base; `feat/thinking-bubble` was never pushed, so
+  10.1's B1 commits ride in it). CI: Analyze, Test, Build Android, Gitleaks all pass. Merged by the user's word:
+  MERGED 2026-12-11T14:31:56Z 6abd2dd.
+- Next: HM-mock (Opus), 10.3 Home, on `feat/redesign-home` from `feat/redesign-foundation`.
