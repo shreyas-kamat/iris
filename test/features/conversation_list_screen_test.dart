@@ -20,6 +20,7 @@ import 'package:iris/design/components/controls.dart';
 import 'package:iris/design/components/glass.dart';
 import 'package:iris/design/components/iris_orb.dart';
 import 'package:iris/design/components/primitives.dart';
+import 'package:iris/design/components/send_glyph.dart';
 import 'package:iris/design/components/settings_list.dart';
 import 'package:iris/design/theme/iris_theme.dart';
 import 'package:iris/design/tokens/palette.dart';
@@ -510,6 +511,84 @@ void main() {
       expect(
         tester.getTopLeft(find.byType(IrisOrb)).dy,
         greaterThanOrEqualTo(tester.getBottomLeft(line).dy),
+      );
+    });
+  });
+
+  group('the composer', () {
+    final rows = [
+      for (var i = 0; i < 12; i++)
+        ConversationSummary(id: '$i', title: 'Conversation $i'),
+    ];
+    final palette = IrisThemeData(
+      skin: IrisSkin.graphite,
+      isDark: true,
+    ).palette;
+
+    Finder pill() => find.ancestor(
+      of: find.text('Ask Iris anything…'),
+      matching: find.byType(IrisGlassBox),
+    );
+
+    testWidgets('is a frosted pill with a near-white send circle', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(390, 844)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(home(rows));
+      await settle(tester);
+      final box = tester.widget<IrisGlassBox>(pill());
+      expect(box.frosted, isTrue);
+      final rect = tester.getRect(pill());
+      expect(rect.height, 56);
+      expect(rect.left, 16);
+      expect(rect.right, 390 - 16);
+      expect(rect.bottom, 844 - 22);
+      final circle = find.ancestor(
+        of: find.byType(SendGlyph),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).color == palette.ink,
+        ),
+      );
+      expect(circle, findsOneWidget);
+      expect(tester.getSize(circle), const Size(40, 40));
+      expect(
+        tester.widget<SendGlyph>(find.byType(SendGlyph)).color,
+        palette.inkInverse,
+      );
+      expect(
+        tester.widget<Text>(find.text('Ask Iris anything…')).style!.color,
+        palette.inkMuted,
+      );
+      expect(find.bySemanticsLabel('New conversation'), findsOneWidget);
+    });
+
+    testWidgets('is half there while the link is not up', (tester) async {
+      await tester.pumpWidget(home(rows, phase: LinkPhase.connecting));
+      await settle(tester);
+      final opacity = tester.widget<Opacity>(
+        find.ancestor(of: pill(), matching: find.byType(Opacity)).first,
+      );
+      expect(opacity.opacity, .5);
+    });
+
+    testWidgets('the last card scrolls clear of the composer', (tester) async {
+      tester.view
+        ..physicalSize = const Size(390, 844)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(home(rows));
+      await settle(tester);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -6000));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getBottomLeft(find.text('Archived')).dy,
+        lessThanOrEqualTo(tester.getTopLeft(pill()).dy - 12),
       );
     });
   });

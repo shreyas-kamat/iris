@@ -33,6 +33,7 @@ import '../../design/components/glass.dart';
 import '../../design/components/iris_orb.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/segmented.dart';
+import '../../design/components/send_glyph.dart';
 import '../../design/components/settings_list.dart';
 import '../../design/components/toast.dart';
 import '../../design/platform/adaptive.dart';
@@ -1187,11 +1188,8 @@ class _Hero extends StatelessWidget {
   }
 }
 
-/// The floating bar that starts a new conversation.
-///
-/// It sits over the bottom of the list on a fade from the canvas, so rows scroll
-/// under it rather than being cut off by it. The bottom padding on the list is
-/// what keeps the last row clear of the bar.
+/// The floating composer that starts a new conversation: a frosted pill the
+/// rows scroll under, with a near-white send circle.
 class _NewChatBar extends StatelessWidget {
   const _NewChatBar({required this.enabled, required this.onTap});
 
@@ -1203,74 +1201,58 @@ class _NewChatBar extends StatelessWidget {
     final palette = context.palette;
     final type = context.type;
     final window = context.window;
-    final gutter = window.gutter;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [
-            palette.canvas,
-            palette.canvas,
-            palette.canvas.withValues(alpha: 0),
-          ],
-          stops: const [0, .55, 1],
-        ),
-      ),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          gutter,
-          IrisSpace.xl,
-          gutter,
-          IrisSpace.lg + window.safeArea.bottom,
-        ),
-        child: Opacity(
-          opacity: enabled ? 1 : .5,
-          child: Container(
-            padding: const EdgeInsets.all(IrisSpace.xs + 2),
-            decoration: BoxDecoration(
-              color: palette.surfaceRaised,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: palette.line,
-                width: IrisStroke.hairline,
-              ),
-              // The overlay shadow drops 16pt and the bar sits only that far
-              // above the screen edge, so on a light ground its core is cut
-              // off into a hard grey band. Light uses the shallow raised
-              // shadow; dark keeps the design's deep one, which reads as
-              // depth there rather than as a smudge.
-              boxShadow: IrisDepth.of(
-                palette.isDark ? IrisPlane.overlay : IrisPlane.raised,
-                palette,
-              ).shadows,
-            ),
-            child: IrisPressable(
-              onTap: enabled ? onTap : null,
-              semanticLabel: 'New conversation',
-              ensureTapTarget: false,
-              // The visible prompt is the same words as the label, so it is
-              // excluded from semantics to keep the button reading once.
-              child: ExcludeSemantics(
-                child: SizedBox(
-                  height: IrisSize.control,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: IrisSpace.md,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.add, size: 18, color: palette.accent),
-                        const SizedBox(width: IrisSpace.sm + 2),
-                        Text(
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 22 + window.safeArea.bottom),
+      child: Opacity(
+        opacity: enabled ? 1 : .5,
+        child: IrisPressable(
+          onTap: enabled ? onTap : null,
+          semanticLabel: 'New conversation',
+          ensureTapTarget: false,
+          scale: .97,
+          // The visible prompt is the same words as the label, so it is
+          // excluded from semantics to keep the button reading once.
+          child: ExcludeSemantics(
+            child: IrisGlassBox(
+              frosted: true,
+              borderRadius: const BorderRadius.all(IrisRadius.full),
+              child: SizedBox(
+                height: 56,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 16, right: 8),
+                  child: Row(
+                    children: [
+                      Icon(Icons.add, size: 20, color: palette.inkMuted),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
                           'Ask Iris anything…',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: type.body.copyWith(
                             fontSize: 15,
                             color: palette.inkMuted,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: palette.ink,
+                          shape: BoxShape.circle,
+                        ),
+                        child: SizedBox(
+                          width: 40,
+                          height: 40,
+                          child: Center(
+                            child: SendGlyph(
+                              SendKind.send,
+                              color: palette.inkInverse,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -1400,7 +1382,10 @@ class _ConversationList extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         // The bottom padding is the height of the floating bar plus its
         // fade, so the last row can be scrolled clear of it.
-        padding: EdgeInsets.only(top: topInset, bottom: _barClearance),
+        padding: EdgeInsets.only(
+          top: topInset,
+          bottom: _barClearance + context.window.safeArea.bottom,
+        ),
         children: [
           ...top,
           if (page == null)
@@ -1815,8 +1800,9 @@ class _ConversationList extends StatelessWidget {
     return rows;
   }
 
-  /// Floating bar height plus the fade above it, so the last row clears it.
-  static const double _barClearance = 130;
+  /// The composer's height, its gap to the screen edge and a card's gap, so
+  /// the last row clears it. The bottom safe area is added where it is used.
+  static const double _barClearance = 56 + 22 + 24;
 
   /// The space between two cards.
   static const double _cardGap = 12;
