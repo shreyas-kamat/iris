@@ -26,7 +26,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | HM-mock | Browser mockups of home in the new look, approved by the user | Opus | done | see journal |
 | HM-plan | Implementation plan with segment table (`2026-12-12-redesign-home.md`) | Opus | done | see journal |
 | HM1 | Tasks 1 to 4: system bars, chat card, list sections, hero and top bar | Sonnet | done | df8d21b |
-| HM2 | Tasks 5 to 7: list under a frosted bar, search in the bar, composer | Sonnet | todo | |
+| HM2 | Tasks 5 to 7: list under a frosted bar, search in the bar, composer | Sonnet | done | a11f249 |
 | HM3 | Tasks 8 and 9: launch sequence, card-to-chat open and Step back | Opus | todo | |
 | HM4 | Task 10: goldens, gallery, design language | Haiku | todo | |
 | HM5 | Task 11: device pass | Sonnet | todo | |
@@ -431,3 +431,19 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 ### segment HM1 complete
 
 - Next segment: HM2 on **Sonnet**, Tasks 5 to 7 of `2026-12-12-redesign-home.md`, starting at Task 5.
+
+### HM2 - Home tasks 5 to 7 - done - 2026-12-12 - Sonnet
+
+- Commits:
+  - 083b00c feat(home): the list passes under a frosted top bar
+  - a4878d3 feat(home): search opens in the top bar
+  - a11f249 feat(home): frosted composer
+- Verified: new tests failed first (Task 5: two home tests and the bar-frost test; Task 7: all three composer tests), then passed. `flutter analyze` - No issues found. `flutter test --exclude-tags live` - only the 23 golden tests fail (screens, voice settings, welcome and demo; HM4 regenerates them); in that full run two `connect_screen_test` cases also failed (the known timing flake: they pass alone, and the file passed 15 of 15 on this branch and on 65e472f when the machine was quiet).
+- Packages: none
+- Deviations: `IrisScaffold` gained a second option, `headerExtent` (a `ValueNotifier<double>` the scaffold fills with the floating header's height, re-measured on size change), because the scaffold owns the offline line and the status inset and home must pad its list for both. In overlay mode the header takes the status-bar inset itself, so the frosted bar reaches under the clock. The frosted fill is `palette.canvas` at 55% x collapse (the page ground is a gradient with no single top colour). `SearchField` also carries the Cancel button (its `onCancel` is required) rather than `_HomeBar`. `SearchHitRow` lost its `best` flag and orb tile; its match is underlined (title and snippet), meta line in caption grey. The search field, progress line and cursor use ink, not the accent. Existing tests: the search tests now open search first (`openSearch` in `test/support/harness.dart`); "clearing the field" became "Cancel clears the query and brings the list back"; the focus-loss scope-reset test now closes with Cancel.
+- Decisions for later tasks: `_searchOpen` hides the hero, the tab control and the Pinned/Recent/Archived sections; opening search resets the scroll to 0. `_barClearance` is 102 plus the bottom safe area. The bar's blur is built only while the hero is under it (key `home-bar-frost`).
+- Next: HM3 (Opus), Tasks 8 and 9: launch sequence, card-to-chat open and Step back.
+
+### segment HM2 complete
+
+- Next segment: HM3 on **Opus**, Tasks 8 and 9 of `2026-12-12-redesign-home.md` (launch sequence, then the card-to-chat open and Step back).
