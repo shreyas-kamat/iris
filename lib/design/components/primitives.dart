@@ -7,6 +7,7 @@ import '../theme/iris_theme.dart';
 import '../tokens/metrics.dart';
 import '../tokens/motion.dart';
 import '../tokens/palette.dart';
+import 'glass.dart';
 
 /// A label: section headings, tool names, status words, field names - anything
 /// the app says *about* the conversation rather than as part of it. Sentence
@@ -63,54 +64,148 @@ class IrisDivider extends StatelessWidget {
   }
 }
 
-/// A surface on one of the three planes.
+/// A card of glass. With [live], its edge is lit in that state's colour and
+/// breathes: how a running chat is seen from a list.
 class IrisCard extends StatelessWidget {
   const IrisCard({
     required this.child,
     this.plane = IrisPlane.raised,
-    this.padding = const EdgeInsets.all(IrisSpace.md),
-    this.radius = IrisRadius.md,
+    this.padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+    this.radius = IrisRadius.card,
     this.accent,
+    this.live,
     super.key,
   });
 
   final Widget child;
+
+  /// Only [IrisPlane.overlay] changes the look: it floats, so it is frosted.
   final IrisPlane plane;
   final EdgeInsetsGeometry padding;
   final Radius radius;
 
-  /// Tints the border and adds a leading edge, for cards that carry state —
-  /// a failed tool call, a blocked approval.
+  /// Tints the edge, for cards that carry state — a failed tool call, a
+  /// blocked approval.
   final Color? accent;
+
+  final AgentState? live;
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.iris;
-    final depth = theme.depth(plane);
-    final surface = switch (plane) {
-      IrisPlane.ground => theme.palette.canvas,
-      IrisPlane.raised => theme.palette.surface,
-      IrisPlane.overlay => theme.palette.surfaceRaised,
-    };
-    final borderColor = accent ?? depth.border;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: surface,
-        borderRadius: BorderRadius.all(radius),
-        boxShadow: depth.shadows,
-        border: borderColor == null
-            ? null
-            : Border.all(
-                color: accent == null
-                    ? borderColor
-                    : borderColor.withValues(alpha: 0.45),
-                width: IrisStroke.hairline,
-              ),
-      ),
-      child: Padding(padding: padding, child: child),
+    final borderRadius = BorderRadius.all(radius);
+    final frosted = plane == IrisPlane.overlay;
+    if (live case final live?) {
+      return _LitGlass(
+        color: context.palette.colorFor(live),
+        borderRadius: borderRadius,
+        padding: padding,
+        frosted: frosted,
+        child: child,
+      );
+    }
+    return IrisGlassBox(
+      borderRadius: borderRadius,
+      padding: padding,
+      frosted: frosted,
+      border: accent?.withValues(alpha: 0.45),
+      child: child,
     );
   }
+}
+
+/// Glass whose edge breathes in [color], held still under reduced motion.
+class _LitGlass extends StatefulWidget {
+  const _LitGlass({
+    required this.color,
+    required this.borderRadius,
+    required this.padding,
+    required this.frosted,
+    required this.child,
+  });
+
+  final Color color;
+  final BorderRadius borderRadius;
+  final EdgeInsetsGeometry padding;
+  final bool frosted;
+  final Widget child;
+
+  @override
+  State<_LitGlass> createState() => _LitGlassState();
+}
+
+class _LitGlassState extends State<_LitGlass>
+    with SingleTickerProviderStateMixin {
+  // Half a breath; the reverse is the other half.
+  late final AnimationController _breath = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
+  late final Animation<double> _alpha = Tween<double>(
+    begin: 0.60,
+    end: 0.20,
+  ).animate(CurvedAnimation(parent: _breath, curve: IrisCurves.breath));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (context.reduceMotion) {
+      _breath
+        ..stop()
+        ..value = 0;
+    } else if (!_breath.isAnimating) {
+      _breath.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _breath.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: _Ring(
+          widget.borderRadius,
+          widget.color.withValues(alpha: 0.25),
+        ),
+        child: AnimatedBuilder(
+          animation: _alpha,
+          child: widget.child,
+          builder: (context, child) => IrisGlassBox(
+            borderRadius: widget.borderRadius,
+            padding: widget.padding,
+            frosted: widget.frosted,
+            border: widget.color.withValues(alpha: _alpha.value),
+            child: child!,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A one pixel ring just outside the box, around the lit edge.
+class _Ring extends CustomPainter {
+  const _Ring(this.radius, this.color);
+
+  final BorderRadius radius;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRRect(
+      radius.toRRect(Offset.zero & size).inflate(0.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Ring old) => old.radius != radius || old.color != color;
 }
 
 /// A small piece of status: a tool name, a tag, a model.
