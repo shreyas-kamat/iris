@@ -14,12 +14,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme_controller.dart';
 import '../../design/components/controls.dart';
+import '../../design/components/glass.dart';
 import '../../design/components/iris_orb.dart';
+import '../../design/components/iris_page.dart';
 import '../../design/components/iris_thinking_bubble.dart';
 import '../../design/components/iris_voice_orb.dart';
 import '../../design/components/primitives.dart';
+import '../../design/components/segmented.dart';
+import '../../design/components/settings_list.dart';
 import '../../design/platform/adaptive.dart';
 import '../../design/platform/iris_scaffold.dart';
+import '../../design/platform/platform_feel.dart';
 import '../../design/theme/iris_theme.dart';
 import '../../design/tokens/metrics.dart';
 import '../../design/tokens/oklch.dart';
@@ -33,6 +38,7 @@ class DesignGallery extends ConsumerWidget {
   static const List<(String, Widget)> _sections = [
     ('Iris orb', _OrbShowcase()),
     ('Thinking bubble', _BubbleShowcase()),
+    ('Glass', _GlassShowcase()),
     ('Voice orb', _VoiceOrbShowcase()),
     ('Type', _TypeShowcase()),
     ('Palette', _PaletteShowcase()),
@@ -481,6 +487,112 @@ class _RampShowcase extends StatelessWidget {
                   ),
                 ),
               ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _GlassShowcase extends StatelessWidget {
+  const _GlassShowcase();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.iris;
+    final body = theme.typography.body;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: IrisGlassBox(
+                padding: const EdgeInsets.all(IrisSpace.md),
+                child: Text('Glass, no blur', style: body),
+              ),
+            ),
+            const SizedBox(width: IrisSpace.sm),
+            Expanded(
+              child: IrisGlassBox(
+                frosted: true,
+                padding: const EdgeInsets.all(IrisSpace.md),
+                child: Text('Frosted, over content', style: body),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: IrisSpace.md),
+        IrisCard(child: Text('Resting card', style: body)),
+        const SizedBox(height: IrisSpace.md),
+        IrisCard(
+          live: AgentState.working,
+          child: Text('Running card, lit edge', style: body),
+        ),
+        const SizedBox(height: IrisSpace.md),
+        IrisCard(
+          live: AgentState.waiting,
+          child: Text('Needs you', style: body),
+        ),
+        const SizedBox(height: IrisSpace.lg),
+        IrisSettingsGroup(
+          children: [
+            IrisSettingsRow(
+              label: 'Haptics',
+              trailing: IrisSwitch(
+                value: true,
+                onChanged: (_) {},
+                semanticLabel: 'Haptics',
+              ),
+            ),
+            IrisSettingsRow(label: 'Model', value: 'Opus', onTap: () {}),
+          ],
+        ),
+        const SizedBox(height: IrisSpace.lg),
+        IrisSegmented<String>(
+          values: const ['Light', 'Dark', 'System'],
+          selected: 'Dark',
+          labelOf: (value) => value,
+          onChanged: (_) {},
+        ),
+        const SizedBox(height: IrisSpace.lg),
+        Wrap(
+          spacing: IrisSpace.sm,
+          runSpacing: IrisSpace.sm,
+          children: [
+            IrisButton(
+              label: 'Send',
+              tone: IrisButtonTone.primary,
+              onPressed: () {},
+            ),
+            IrisButton(
+              label: 'Cancel',
+              onPressed: () {},
+            ),
+          ],
+        ),
+        const SizedBox(height: IrisSpace.lg),
+        IrisSettingsGroup(
+          children: [
+            IrisSettingsRow(
+              label: 'Open a sample page',
+              sub: 'Slides in; an edge swipe takes it back',
+              onTap: () => Navigator.of(context).push(
+                IrisPageRoute<void>(
+                  builder: (_) => IrisPage(
+                    title: 'Sample page',
+                    lede: 'A page pushed from the gallery.',
+                    children: [
+                      IrisSettingsGroup(
+                        children: [
+                          IrisSettingsRow(label: 'Row', value: 'Value'),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ],
