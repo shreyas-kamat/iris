@@ -22,6 +22,22 @@ import 'push_router.dart';
 import 'theme_controller.dart';
 import 'usage_widget_host.dart';
 
+/// Both bars transparent so the page draws behind them; icons follow the resolved theme, not the platform's.
+/// The contrast flags off stop Android drawing its own scrim.
+SystemUiOverlayStyle irisSystemBars({required bool dark}) {
+  final icons = dark ? Brightness.light : Brightness.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: const Color(0x00000000),
+    statusBarIconBrightness: icons,
+    statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+    systemNavigationBarColor: const Color(0x00000000),
+    systemNavigationBarDividerColor: const Color(0x00000000),
+    systemNavigationBarIconBrightness: icons,
+    systemNavigationBarContrastEnforced: false,
+    systemStatusBarContrastEnforced: false,
+  );
+}
+
 class IrisApp extends ConsumerWidget {
   const IrisApp({super.key});
 
@@ -45,21 +61,7 @@ class IrisApp extends ConsumerWidget {
 
         // The status bar belongs to the page it sits on, so its icon brightness
         // follows the resolved theme rather than the platform's.
-        SystemChrome.setSystemUIOverlayStyle(
-          SystemUiOverlayStyle(
-            statusBarColor: const Color(0x00000000),
-            statusBarIconBrightness: theme.isDark
-                ? Brightness.light
-                : Brightness.dark,
-            statusBarBrightness: theme.isDark
-                ? Brightness.dark
-                : Brightness.light,
-            systemNavigationBarColor: theme.palette.canvas,
-            systemNavigationBarIconBrightness: theme.isDark
-                ? Brightness.light
-                : Brightness.dark,
-          ),
-        );
+        SystemChrome.setSystemUIOverlayStyle(irisSystemBars(dark: theme.isDark));
 
         return MaterialApp(
           title: 'Iris',

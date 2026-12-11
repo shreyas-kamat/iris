@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +11,8 @@ import 'data/prefs/preferences_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Without this Android 14 draws a grey status scrim and a black navigation bar.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   registerFontLicenses();
 
   // Opened before the first frame rather than lazily: every screen reads from
