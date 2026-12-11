@@ -17,6 +17,7 @@ import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/rpc/dashboard_session.dart';
 import 'package:iris/demo/demo_mode.dart';
 import 'package:iris/design/components/controls.dart';
+import 'package:iris/design/components/glass.dart';
 import 'package:iris/design/components/iris_orb.dart';
 import 'package:iris/design/components/primitives.dart';
 import 'package:iris/design/components/settings_list.dart';
@@ -729,6 +730,131 @@ void main() {
     });
   });
 
+  group('search in the bar', () {
+    final rows = [
+      const ConversationSummary(id: 'a', title: 'Fix the build'),
+      const ConversationSummary(id: 'b', title: 'Plan the week'),
+    ];
+
+    testWidgets('the search button swaps the bar for a field and Cancel', (
+      tester,
+    ) async {
+      await tester.pumpWidget(home(rows));
+      await settle(tester);
+      expect(find.byType(SearchField), findsNothing);
+      await openSearch(tester);
+      expect(find.byType(SearchField), findsOneWidget);
+      final editable = tester.widget<EditableText>(find.byType(EditableText));
+      expect(editable.focusNode.hasFocus, isTrue);
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.bySemanticsLabel('Settings'), findsNothing);
+      expect(find.byType(IrisOrb), findsNothing);
+      expect(find.text('Recent'), findsNothing);
+    });
+
+    testWidgets(
+      'Cancel clears the query, closes search and restores the list',
+      (tester) async {
+        await tester.pumpWidget(home(rows));
+        await settle(tester);
+        await openSearch(tester);
+        await tester.enterText(find.byType(EditableText), 'plan');
+        await tester.pump();
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SearchField), findsNothing);
+        expect(find.text('Recent'), findsOneWidget);
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(ConversationListScreen)),
+        );
+        expect(container.read(searchScopeProvider), SearchScope.here);
+      },
+    );
+
+    testWidgets('system back closes search before it leaves home', (
+      tester,
+    ) async {
+      await tester.pumpWidget(home(rows));
+      await settle(tester);
+      await openSearch(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchField), findsNothing);
+      expect(find.byType(ConversationListScreen), findsOneWidget);
+    });
+
+    testWidgets('recent searches are glass chips and Clear is grey', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        home(
+          rows,
+          overrides: [
+            recentSearchesProvider.overrideWith(
+              () => _RecentAlready(['heartbeat']),
+            ),
+          ],
+        ),
+      );
+      await settle(tester);
+      await openSearch(tester);
+      expect(
+        find.ancestor(
+          of: find.text('heartbeat'),
+          matching: find.byType(IrisGlassBox),
+        ),
+        findsOneWidget,
+      );
+      final clear = tester.widget<Text>(find.text('Clear'));
+      final palette = IrisThemeData(
+        skin: IrisSkin.graphite,
+        isDark: true,
+      ).palette;
+      expect(clear.style!.color, palette.inkMuted);
+    });
+
+    testWidgets('hits are cards and the match is underlined, not coloured', (
+      tester,
+    ) async {
+      backend.searchResult = const Ok([
+        SearchHit(
+          storedId: 'c',
+          title: 'Build notes',
+          snippet: [SnippetRun('the '), SnippetRun('build', matched: true)],
+        ),
+      ]);
+      await tester.pumpWidget(home(rows));
+      await settle(tester);
+      await openSearch(tester);
+      await tester.enterText(find.byType(EditableText), 'build');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(SearchHitRow),
+          matching: find.byType(IrisCard),
+        ),
+        findsOneWidget,
+      );
+      final title = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(SearchHitRow),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is Text &&
+                w.textSpan != null &&
+                w.textSpan!.toPlainText() == 'Build notes',
+          ),
+        ),
+      );
+      final spans = (title.textSpan! as TextSpan).children!.cast<TextSpan>();
+      final match = spans.firstWhere(
+        (s) => s.style?.decoration == TextDecoration.underline,
+      );
+      expect(match.style!.color, isNull);
+    });
+  });
+
   group('search', () {
     final rows = [
       const ConversationSummary(id: 'a', title: 'Fix the build'),
@@ -736,6 +862,7 @@ void main() {
     ];
 
     Future<void> search(WidgetTester tester, String query) async {
+      if (find.byType(SearchField).evaluate().isEmpty) await openSearch(tester);
       await tester.enterText(
         find.descendant(
           of: find.byType(SearchField),
@@ -843,12 +970,15 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
 
-    testWidgets('clearing the field brings the list back', (tester) async {
+    testWidgets('Cancel clears the query and brings the list back', (
+      tester,
+    ) async {
       await tester.pumpWidget(home(rows));
       await settle(tester);
       await search(tester, 'week');
-      await tester.tap(find.bySemanticsLabel('Clear search'));
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
+      expect(find.byType(SearchField), findsNothing);
       expect(find.text('Fix the build'), findsOneWidget);
       expect(find.text('Plan the week'), findsOneWidget);
     });
@@ -1161,16 +1291,19 @@ void main() {
 
     /// Types [query] and lets the 200 ms debounce and the server answer land.
     Future<void> type(WidgetTester tester, String query) async {
+      if (find.byType(SearchField).evaluate().isEmpty) await openSearch(tester);
       await tester.enterText(find.byType(EditableText), query);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    bool marked(InlineSpan span, Color color) {
+    bool marked(InlineSpan span) {
       var found = false;
       span.visitChildren((s) {
-        if (s is TextSpan && s.style?.backgroundColor == color) found = true;
+        if (s is TextSpan && s.style?.decoration == TextDecoration.underline) {
+          found = true;
+        }
         return true;
       });
       return found;
@@ -1215,13 +1348,9 @@ void main() {
       await tester.pumpWidget(home(threeChats));
       await settle(tester);
       await type(tester, 'backup');
-      final quiet = IrisThemeData(
-        skin: IrisSkin.aperture,
-        isDark: true,
-      ).palette.accentQuiet;
       expect(
         find.byWidgetPredicate(
-          (w) => w is Text && w.textSpan != null && marked(w.textSpan!, quiet),
+          (w) => w is Text && w.textSpan != null && marked(w.textSpan!),
         ),
         findsWidgets,
       );
@@ -1241,8 +1370,7 @@ void main() {
         ),
       );
       await settle(tester);
-      await tester.tap(find.byType(EditableText));
-      await tester.pumpAndSettle();
+      await openSearch(tester);
       expect(find.text('Recent searches'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('heartbeat')).dx,
@@ -1286,8 +1414,7 @@ void main() {
         ),
       );
       await settle(tester);
-      await tester.tap(find.byType(EditableText));
-      await tester.pumpAndSettle();
+      await openSearch(tester);
       await tester.tap(find.text('Clear'));
       await tester.pumpAndSettle();
       expect(find.text('heartbeat'), findsNothing);

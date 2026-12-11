@@ -92,6 +92,9 @@ class _ConversationListScreenState
   final _collapse = ValueNotifier<double>(0);
   final _heroKey = GlobalKey();
 
+  /// Whether search has taken the top bar's place.
+  bool _searchOpen = false;
+
   /// The height of the floating bar (and the offline line), which the list
   /// pads for. The first guess is a bar at normal text size; the scaffold
   /// reports the real one after layout.
@@ -118,15 +121,34 @@ class _ConversationListScreenState
     _scroll.addListener(_onScroll);
   }
 
-  /// Recent searches show while the empty field has focus. Closing search
-  /// puts the scope back, so the next search starts narrow.
   void _onSearchFocus() {
-    if (!mounted) return;
-    if (_searchFocus.hasFocus) unawaited(IrisHaptics.selection());
-    if (!_searchFocus.hasFocus && _search.text.trim().isEmpty) {
-      ref.read(searchScopeProvider.notifier).select(SearchScope.here);
-    }
-    setState(() {});
+    if (mounted && _searchFocus.hasFocus) unawaited(IrisHaptics.selection());
+  }
+
+  /// The field takes the bar's place and the list gives way to recent
+  /// searches or results.
+  void _openSearch() {
+    if (_searchOpen) return;
+    setState(() => _searchOpen = true);
+    _collapse.value = 0;
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    // The field exists only after this frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
+  }
+
+  /// Cancel and system back: clear the query, put the scope back so the next
+  /// search starts narrow, and bring the list back.
+  void _closeSearch() {
+    _debounce?.cancel();
+    _searchFocus.unfocus();
+    _search.clear();
+    ref.read(searchScopeProvider.notifier).select(SearchScope.here);
+    setState(() {
+      _searchOpen = false;
+      _serverQuery = '';
+    });
   }
 
   void _onScroll() {
@@ -142,7 +164,7 @@ class _ConversationListScreenState
   bool _snap(ScrollEndNotification notification) {
     if (_hasTabs) return false;
     // Only the list itself: text fields hold scrollables of their own.
-    if (notification.depth != 0 || _searchFocus.hasFocus) return false;
+    if (notification.depth != 0 || _searchOpen) return false;
     final metrics = notification.metrics;
     final offset = metrics.pixels;
     if (offset <= 0 || offset >= _heroHeight) return false;
@@ -609,6 +631,12 @@ class _ConversationListScreenState
       ),
     );
 
+    final serverHits = _serverQuery.isEmpty
+        ? null
+        : (across
+              ? ref.watch(crossProfileSearchProvider(_serverQuery))
+              : ref.watch(conversationSearchProvider(_serverQuery)));
+
     final sessions = NotificationListener<ScrollEndNotification>(
       onNotification: _snap,
       child: ValueListenableBuilder<double>(
@@ -624,7 +652,7 @@ class _ConversationListScreenState
           top: [
             // Fades as it scrolls under the bar, where the compact link
             // takes over. With tabs it sits above them instead.
-            if (!hasTabs)
+            if (!hasTabs && !_searchOpen)
               ValueListenableBuilder<double>(
                 valueListenable: _collapse,
                 builder: (context, t, child) => Opacity(
@@ -639,12 +667,8 @@ class _ConversationListScreenState
           loadingMore: _loadingMore,
           scroll: _scroll,
           search: _search,
-          searchFocus: _searchFocus,
-          serverHits: _serverQuery.isEmpty
-              ? null
-              : (across
-                    ? ref.watch(crossProfileSearchProvider(_serverQuery))
-                    : ref.watch(conversationSearchProvider(_serverQuery))),
+          searchOpen: _searchOpen,
+          serverHits: serverHits,
           scope: scope,
           onScope: ref.read(searchScopeProvider.notifier).select,
           profileNames: [for (final p in profiles) p.name],
@@ -683,99 +707,112 @@ class _ConversationListScreenState
       ),
     );
 
-    return IrisScaffold(
-      overlayHeader: true,
-      headerExtent: _barExtent,
-      header: _HomeBar(
-        demo: ref.watch(demoModeProvider),
-        collapse: _collapse,
-        profile: profile,
-        // The pill only opens something when there is a choice to make.
-        onProfile: profiles.length > 1
-            ? () => unawaited(showProfilePicker(context, ref))
-            : null,
-        onSettings: () => unawaited(
-          Navigator.of(
-            context,
-          ).push(IrisPageRoute<void>(builder: (_) => const SettingsScreen())),
-        ),
-        // Search lives on the Sessions tab only; it opens the field in the list.
-        onSearch: tab == HomeTab.sessions || !hasTabs
-            ? _searchFocus.requestFocus
-            : null,
-        linkState: linkState,
-        headline: headline,
-        onGateway: openGateway,
-      ),
-      body: Column(
-        children: [
-          // The bar floats over the body, so with tabs the column starts below it.
-          if (hasTabs)
-            ValueListenableBuilder<double>(
-              valueListenable: _barExtent,
-              builder: (context, extent, _) => SizedBox(height: extent),
-            ),
-          // The hero folds away as the Sessions rows scroll; the other tabs keep it
-          // open.
-          if (hasTabs)
-            ValueListenableBuilder<double>(
-              valueListenable: _collapse,
-              builder: (context, t, child) => ClipRect(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  heightFactor: 1 - t,
-                  child: Opacity(
-                    opacity: (1 - t * 1.4).clamp(0.0, 1.0),
-                    child: child,
-                  ),
-                ),
-              ),
-              child: hero,
-            ),
-          if (hasTabs)
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                context.window.gutter,
-                0,
-                context.window.gutter,
-                IrisSpace.sm,
-              ),
-              child: IrisSegmented<HomeTab>(
-                values: tabs,
-                selected: tab,
-                labelOf: (value) => value.label,
-                onChanged: (value) {
-                  unawaited(IrisHaptics.selection());
-                  _searchFocus.unfocus();
-                  // Each visit to a tab starts with the hero open.
-                  if (value != tab) _collapse.value = 0;
-                  ref.read(homeTabProvider.notifier).select(value);
-                },
-              ),
-            ),
-          Expanded(
-            child: Stack(
-              children: [
-                switch (tab) {
-                  HomeTab.sessions => sessions,
-                  HomeTab.scheduled => const ScheduledTab(),
-                  HomeTab.tasks => const TasksTab(),
-                },
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: _NewChatBar(
-                    enabled: chat != null && canStartChat,
-                    onTap: chat == null || !canStartChat
-                        ? null
-                        : () => unawaited(_open(chat)),
-                  ),
-                ),
-              ],
-            ),
+    // Back closes search before it leaves home.
+    return PopScope(
+      canPop: !_searchOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeSearch();
+      },
+      child: IrisScaffold(
+        overlayHeader: true,
+        headerExtent: _barExtent,
+        header: _HomeBar(
+          demo: ref.watch(demoModeProvider),
+          collapse: _collapse,
+          profile: profile,
+          // The pill only opens something when there is a choice to make.
+          onProfile: profiles.length > 1
+              ? () => unawaited(showProfilePicker(context, ref))
+              : null,
+          onSettings: () => unawaited(
+            Navigator.of(
+              context,
+            ).push(IrisPageRoute<void>(builder: (_) => const SettingsScreen())),
           ),
-        ],
+          // Search lives on the Sessions tab only; it opens the field in the list.
+          onSearch: tab == HomeTab.sessions || !hasTabs ? _openSearch : null,
+          searchField: _searchOpen
+              ? SearchField(
+                  controller: _search,
+                  focusNode: _searchFocus,
+                  searching: serverHits?.isLoading ?? false,
+                  onCancel: _closeSearch,
+                )
+              : null,
+          linkState: linkState,
+          headline: headline,
+          onGateway: openGateway,
+        ),
+        body: Column(
+          children: [
+            // The bar floats over the body, so with tabs the column starts below it.
+            if (hasTabs)
+              ValueListenableBuilder<double>(
+                valueListenable: _barExtent,
+                builder: (context, extent, _) => SizedBox(height: extent),
+              ),
+            // The hero folds away as the Sessions rows scroll; the other tabs keep it
+            // open.
+            if (hasTabs && !_searchOpen)
+              ValueListenableBuilder<double>(
+                valueListenable: _collapse,
+                builder: (context, t, child) => ClipRect(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    heightFactor: 1 - t,
+                    child: Opacity(
+                      opacity: (1 - t * 1.4).clamp(0.0, 1.0),
+                      child: child,
+                    ),
+                  ),
+                ),
+                child: hero,
+              ),
+            if (hasTabs && !_searchOpen)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  context.window.gutter,
+                  0,
+                  context.window.gutter,
+                  IrisSpace.sm,
+                ),
+                child: IrisSegmented<HomeTab>(
+                  values: tabs,
+                  selected: tab,
+                  labelOf: (value) => value.label,
+                  onChanged: (value) {
+                    unawaited(IrisHaptics.selection());
+                    _searchFocus.unfocus();
+                    // Each visit to a tab starts with the hero open.
+                    if (value != tab) _collapse.value = 0;
+                    ref.read(homeTabProvider.notifier).select(value);
+                  },
+                ),
+              ),
+            Expanded(
+              child: Stack(
+                children: [
+                  switch (tab) {
+                    HomeTab.sessions => sessions,
+                    HomeTab.scheduled => const ScheduledTab(),
+                    HomeTab.tasks => const TasksTab(),
+                  },
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: _NewChatBar(
+                      enabled: chat != null && canStartChat,
+                      onTap: chat == null || !canStartChat
+                          ? null
+                          : () => unawaited(_open(chat)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -809,6 +846,7 @@ class _HomeBar extends StatelessWidget {
     required this.profile,
     required this.onProfile,
     required this.onSearch,
+    required this.searchField,
     required this.onSettings,
     required this.linkState,
     required this.headline,
@@ -822,6 +860,9 @@ class _HomeBar extends StatelessWidget {
 
   /// Null hides the search button, as on the tabs that have nothing to search.
   final VoidCallback? onSearch;
+
+  /// While search is open, the field that takes the place of the bar's row.
+  final Widget? searchField;
   final VoidCallback onSettings;
   final AgentState linkState;
   final String headline;
@@ -866,60 +907,62 @@ class _HomeBar extends StatelessWidget {
               gutter,
               IrisSpace.sm,
             ),
-            child: Row(
-              children: [
-                pill,
-                if (demo) ...[
-                  const SizedBox(width: IrisSpace.sm),
-                  IrisGlassBox(
-                    borderRadius: const BorderRadius.all(IrisRadius.full),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    child: Text(
-                      'Demo',
-                      style: context.type.labelSmall.copyWith(
-                        color: palette.inkMuted,
+            child:
+                searchField ??
+                Row(
+                  children: [
+                    pill,
+                    if (demo) ...[
+                      const SizedBox(width: IrisSpace.sm),
+                      IrisGlassBox(
+                        borderRadius: const BorderRadius.all(IrisRadius.full),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          'Demo',
+                          style: context.type.labelSmall.copyWith(
+                            color: palette.inkMuted,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ],
-                Expanded(
-                  child: shown == 0
-                      ? const SizedBox.shrink()
-                      : IgnorePointer(
-                          ignoring: shown < .5,
-                          child: ExcludeSemantics(
-                            excluding: shown < .5,
-                            child: Opacity(
-                              opacity: shown,
-                              child: Transform.translate(
-                                offset: Offset(0, (1 - shown) * 8),
-                                child: Center(
-                                  child: _CompactLink(
-                                    linkState: linkState,
-                                    headline: headline,
-                                    onTap: onGateway,
+                    ],
+                    Expanded(
+                      child: shown == 0
+                          ? const SizedBox.shrink()
+                          : IgnorePointer(
+                              ignoring: shown < .5,
+                              child: ExcludeSemantics(
+                                excluding: shown < .5,
+                                child: Opacity(
+                                  opacity: shown,
+                                  child: Transform.translate(
+                                    offset: Offset(0, (1 - shown) * 8),
+                                    child: Center(
+                                      child: _CompactLink(
+                                        linkState: linkState,
+                                        headline: headline,
+                                        onTap: onGateway,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
+                    ),
+                    if (onSearch != null) ...[
+                      IrisCircleButton(
+                        icon: Icons.search,
+                        semanticLabel: 'Search',
+                        diameter: 44,
+                        onPressed: onSearch,
+                      ),
+                      const SizedBox(width: IrisSpace.sm),
+                    ],
+                    settings,
+                  ],
                 ),
-                if (onSearch != null) ...[
-                  IrisCircleButton(
-                    icon: Icons.search,
-                    semanticLabel: 'Search',
-                    diameter: 44,
-                    onPressed: onSearch,
-                  ),
-                  const SizedBox(width: IrisSpace.sm),
-                ],
-                settings,
-              ],
-            ),
           ),
         );
         // No blur at rest: nothing is under the bar to blur.
@@ -1254,7 +1297,7 @@ class _ConversationList extends StatelessWidget {
     required this.onOpen,
     required this.scroll,
     required this.search,
-    required this.searchFocus,
+    required this.searchOpen,
     required this.serverHits,
     required this.scope,
     required this.onScope,
@@ -1297,7 +1340,10 @@ class _ConversationList extends StatelessWidget {
   final ValueChanged<ConversationSummary>? onOpen;
   final ScrollController scroll;
   final TextEditingController search;
-  final FocusNode searchFocus;
+
+  /// Search has taken the bar's place: the list shows recent searches or
+  /// results instead of its sections.
+  final bool searchOpen;
 
   /// The server's answer to the settled query; null when none is active.
   final AsyncValue<List<SearchHit>>? serverHits;
@@ -1422,7 +1468,7 @@ class _ConversationList extends StatelessWidget {
   List<Widget> _rows(BuildContext context, ConversationPage page) {
     final gutter = context.window.gutter;
     final list = [...page.items, ...more];
-    if (list.isEmpty) {
+    if (list.isEmpty && !searchOpen) {
       return [
         Padding(
           padding: EdgeInsets.fromLTRB(gutter, 0, gutter, IrisSpace.md),
@@ -1454,22 +1500,14 @@ class _ConversationList extends StatelessWidget {
     ];
 
     return [
-      Padding(
-        padding: EdgeInsets.symmetric(horizontal: gutter),
-        child: SearchField(
-          controller: search,
-          focusNode: searchFocus,
-          searching: serverHits?.isLoading ?? false,
-        ),
-      ),
-      if (profileNames.length > 1 && (searchFocus.hasFocus || searching))
+      if (profileNames.length > 1 && searchOpen)
         Padding(
           padding: EdgeInsets.fromLTRB(gutter, 0, gutter, IrisSpace.sm),
           child: SearchScopeBar(scope: scope, onChanged: onScope),
         ),
       if (searching)
         ..._searchItems(context, gutter, list, open)
-      else if (searchFocus.hasFocus)
+      else if (searchOpen)
         Padding(
           padding: EdgeInsets.fromLTRB(gutter, IrisSpace.sm, gutter, 0),
           child: RecentSearchChips(
@@ -1717,7 +1755,7 @@ class _ConversationList extends StatelessWidget {
           ]
         : shown;
     String? lastProfile;
-    for (final (index, found) in ordered.indexed) {
+    for (final found in ordered) {
       if (scope == SearchScope.all &&
           found.profile != null &&
           found.profile != lastProfile) {
@@ -1749,7 +1787,7 @@ class _ConversationList extends StatelessWidget {
           child: SearchHitRow(
             query: search.text,
             now: now,
-            best: index == 0,
+
             pinned: pins.contains(found.storedId),
             hit: SearchHit(
               storedId: found.storedId,

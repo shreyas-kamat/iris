@@ -12,7 +12,6 @@ import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/rpc/dashboard_session.dart';
 import 'package:iris/design/components/segmented.dart';
 import 'package:iris/features/chat/conversation_list_screen.dart';
-import 'package:iris/features/chat/conversation_search.dart';
 
 import '../support/fake_automation.dart';
 import '../support/fake_chat_backend.dart';
@@ -136,10 +135,10 @@ void main() {
       home(caps({ServerCapability.cronJobs, ServerCapability.kanban})),
     );
     await settle(tester);
-    expect(find.byType(SearchField), findsOneWidget);
+    expect(find.bySemanticsLabel('Search'), findsOneWidget);
     await tester.tap(find.text('Scheduled'));
     await settle(tester);
-    expect(find.byType(SearchField), findsNothing);
+    expect(find.bySemanticsLabel('Search'), findsNothing);
   });
 
   testWidgets('the Ask bar is on every tab', (tester) async {
