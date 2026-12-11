@@ -685,6 +685,7 @@ class IrisCircleButton extends StatelessWidget {
     required this.semanticLabel,
     this.onPressed,
     this.frosted = true,
+    this.diameter = 40,
     super.key,
   });
 
@@ -692,10 +693,12 @@ class IrisCircleButton extends StatelessWidget {
   final String semanticLabel;
   final VoidCallback? onPressed;
 
+  /// The circle's width and height.
+  final double diameter;
+
   /// Off for a button inside a card, where nothing moves underneath to blur.
   final bool frosted;
 
-  static const double _diameter = 40;
   static const double _iconSize = 18;
 
   @override
@@ -706,9 +709,9 @@ class IrisCircleButton extends StatelessWidget {
       semanticLabel: semanticLabel,
       child: IrisGlassBox(
         frosted: frosted,
-        borderRadius: const BorderRadius.all(Radius.circular(_diameter / 2)),
+        borderRadius: BorderRadius.all(Radius.circular(diameter / 2)),
         child: SizedBox.square(
-          dimension: _diameter,
+          dimension: diameter,
           child: Icon(icon, size: _iconSize, color: context.palette.ink),
         ),
       ),

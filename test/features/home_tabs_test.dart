@@ -86,7 +86,7 @@ void main() {
     await tester.pumpWidget(home(caps({ServerCapability.profiles})));
     await settle(tester);
     expect(find.byType(IrisSegmented<HomeTab>), findsNothing);
-    expect(find.text('h.example · Connected'), findsOneWidget);
+    expect(find.text('Iris is ready · h.example'), findsOneWidget);
     expect(find.text('Fix the build'), findsOneWidget);
   });
 

@@ -28,6 +28,7 @@ import '../../data/rpc/dashboard_session.dart';
 import '../../data/rpc/rpc_frame.dart';
 import '../../demo/demo_mode.dart';
 import '../../design/components/controls.dart';
+import '../../design/components/glass.dart';
 import '../../design/components/iris_orb.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/segmented.dart';
@@ -566,9 +567,6 @@ class _ConversationListScreenState
     final hasTabs = tabs.isNotEmpty;
     _hasTabs = hasTabs;
     final (linkState, headline, _) = describeLink(link);
-    final headlineText = replying.isEmpty
-        ? headline
-        : '$headline · ${replying.length} replying';
     final live = link.phase == LinkPhase.live;
     // Offline a new chat is still started: its first message waits in the
     // queue and creates the chat when the link is back.
@@ -597,9 +595,8 @@ class _ConversationListScreenState
       child: _Hero(
         orbState: orbState,
         linkState: linkState,
-        headline: headlineText,
+        headline: headline,
         host: server == null ? '' : _hostOf(server.baseUrl),
-        total: page == null ? null : page.total - _gone.length,
         now: now,
         onGateway: openGateway,
       ),
@@ -683,6 +680,10 @@ class _ConversationListScreenState
             context,
           ).push(IrisPageRoute<void>(builder: (_) => const SettingsScreen())),
         ),
+        // Search lives on the Sessions tab only; it opens the field in the list.
+        onSearch: tab == HomeTab.sessions || !hasTabs
+            ? _searchFocus.requestFocus
+            : null,
         linkState: linkState,
         headline: headline,
         onGateway: openGateway,
@@ -759,8 +760,22 @@ class _ConversationListScreenState
   static String _hostOf(String baseUrl) => serverHostOf(baseUrl);
 }
 
-/// The bar pinned above the list. The profile and settings are always there;
-/// once the hero has scrolled under it, the link joins them, so the
+/// The one grey line under the greeting: ready when the link is up, else what the link says.
+String homeLinkLine({
+  required bool live,
+  required String headline,
+  required String host,
+}) {
+  final lead = live ? 'Iris is ready' : headline;
+  return host.isEmpty ? lead : '$lead · $host';
+}
+
+/// Whether the link needs the person's eye: anything but up or coming up.
+bool _linkInTrouble(AgentState state) =>
+    state != AgentState.done && state != AgentState.loading;
+
+/// The bar pinned above the list. The profile, search and settings are always
+/// there; once the hero has scrolled under it, the link joins them, so the
 /// connection stays in view.
 class _HomeBar extends StatelessWidget {
   const _HomeBar({
@@ -768,6 +783,7 @@ class _HomeBar extends StatelessWidget {
     required this.collapse,
     required this.profile,
     required this.onProfile,
+    required this.onSearch,
     required this.onSettings,
     required this.linkState,
     required this.headline,
@@ -778,6 +794,9 @@ class _HomeBar extends StatelessWidget {
   final ValueListenable<double> collapse;
   final String profile;
   final VoidCallback? onProfile;
+
+  /// Null hides the search button, as on the tabs that have nothing to search.
+  final VoidCallback? onSearch;
   final VoidCallback onSettings;
   final AgentState linkState;
   final String headline;
@@ -794,6 +813,7 @@ class _HomeBar extends StatelessWidget {
     final settings = IrisCircleButton(
       icon: Icons.tune,
       semanticLabel: 'Settings',
+      diameter: 44,
       onPressed: onSettings,
     );
     return ValueListenableBuilder<double>(
@@ -824,7 +844,19 @@ class _HomeBar extends StatelessWidget {
                 pill,
                 if (demo) ...[
                   const SizedBox(width: IrisSpace.sm),
-                  IrisChip.state('Demo', AgentState.waiting, palette),
+                  IrisGlassBox(
+                    borderRadius: const BorderRadius.all(IrisRadius.full),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      'Demo',
+                      style: context.type.labelSmall.copyWith(
+                        color: palette.inkMuted,
+                      ),
+                    ),
+                  ),
                 ],
                 Expanded(
                   child: shown == 0
@@ -849,6 +881,15 @@ class _HomeBar extends StatelessWidget {
                           ),
                         ),
                 ),
+                if (onSearch != null) ...[
+                  IrisCircleButton(
+                    icon: Icons.search,
+                    semanticLabel: 'Search',
+                    diameter: 44,
+                    onPressed: onSearch,
+                  ),
+                  const SizedBox(width: IrisSpace.sm),
+                ],
                 settings,
               ],
             ),
@@ -859,7 +900,7 @@ class _HomeBar extends StatelessWidget {
   }
 }
 
-/// The hero folded into the bar: the link's dot and headline.
+/// The hero folded into the bar: a small dot and the headline, grey unless the link is in trouble.
 class _CompactLink extends StatelessWidget {
   const _CompactLink({
     required this.linkState,
@@ -875,6 +916,9 @@ class _CompactLink extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final type = context.type;
+    final colour = _linkInTrouble(linkState)
+        ? palette.colorFor(linkState)
+        : palette.inkMuted;
     return IrisPressable(
       onTap: onTap,
       semanticLabel: 'Connection: $headline',
@@ -886,10 +930,7 @@ class _CompactLink extends StatelessWidget {
             Container(
               width: 6,
               height: 6,
-              decoration: BoxDecoration(
-                color: palette.colorFor(linkState),
-                shape: BoxShape.circle,
-              ),
+              decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
             ),
             const SizedBox(width: IrisSpace.xs + 2),
             Flexible(
@@ -897,7 +938,7 @@ class _CompactLink extends StatelessWidget {
                 headline,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: type.caption.copyWith(color: palette.inkMuted),
+                style: type.caption.copyWith(color: colour),
               ),
             ),
           ],
@@ -907,7 +948,7 @@ class _CompactLink extends StatelessWidget {
   }
 }
 
-/// The active profile, as a pill. With more than one profile it shows a
+/// The active profile, as a glass pill. With more than one profile it shows a
 /// chevron and opens the picker; with one, it is a label.
 class _ProfilePill extends StatelessWidget {
   const _ProfilePill({required this.name, this.onTap});
@@ -920,30 +961,26 @@ class _ProfilePill extends StatelessWidget {
     final palette = context.palette;
     final type = context.type;
     final initial = name.isEmpty ? '?' : name[0].toUpperCase();
-    final pill = Container(
-      padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
-      decoration: BoxDecoration(
-        color: palette.surfaceRaised,
-        borderRadius: const BorderRadius.all(IrisRadius.full),
-        border: Border.all(color: palette.line, width: IrisStroke.hairline),
-      ),
+    final pill = IrisGlassBox(
+      borderRadius: const BorderRadius.all(IrisRadius.full),
+      padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: IrisSize.avatar,
-            height: IrisSize.avatar,
+            width: 32,
+            height: 32,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: palette.accentQuiet,
+              color: context.iris.glass.brightFill,
               shape: BoxShape.circle,
             ),
             child: Text(
               initial,
               style: type.body.copyWith(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: palette.accent,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: palette.ink,
               ),
             ),
           ),
@@ -954,8 +991,7 @@ class _ProfilePill extends StatelessWidget {
             children: [
               Text(
                 'Profile',
-                style: type.caption.copyWith(
-                  fontSize: 10,
+                style: type.labelSmall.copyWith(
                   height: 1.1,
                   color: palette.inkMuted,
                 ),
@@ -963,7 +999,7 @@ class _ProfilePill extends StatelessWidget {
               Text(
                 name,
                 style: type.body.copyWith(
-                  fontSize: 13,
+                  fontSize: 15,
                   height: 1.1,
                   fontWeight: FontWeight.w500,
                   color: palette.ink,
@@ -973,7 +1009,7 @@ class _ProfilePill extends StatelessWidget {
           ),
           if (onTap != null) ...[
             const SizedBox(width: IrisSpace.sm),
-            Icon(Icons.keyboard_arrow_down, size: 14, color: palette.inkMuted),
+            Icon(Icons.keyboard_arrow_down, size: 16, color: palette.inkMuted),
           ],
         ],
       ),
@@ -988,7 +1024,7 @@ class _ProfilePill extends StatelessWidget {
   }
 }
 
-/// The greeting, the orb and the gateway line.
+/// The orb, the serif greeting and one grey line about the link.
 class _Hero extends StatelessWidget {
   const _Hero({
     required this.now,
@@ -996,20 +1032,16 @@ class _Hero extends StatelessWidget {
     required this.linkState,
     required this.headline,
     required this.host,
-    required this.total,
     required this.onGateway,
   });
 
   /// The state the orb shows. Can differ from [linkState] while the link is up.
   final AgentState orbState;
 
-  /// The link's own state, for the gateway dot.
+  /// The link's own state, which colours the line only when it is in trouble.
   final AgentState linkState;
   final String headline;
   final String host;
-
-  /// Conversations in all, when the first page has loaded.
-  final int? total;
   final VoidCallback onGateway;
 
   /// The moment the screen is drawn at, for the greeting.
@@ -1028,13 +1060,13 @@ class _Hero extends StatelessWidget {
     final palette = context.palette;
     final type = context.type;
     final gutter = context.window.gutter;
-    final stateColor = palette.colorFor(orbState);
-    final gatewayStyle = type.codeSmall.copyWith(
-      fontSize: 11,
-      color: palette.inkFaint,
+    final line = homeLinkLine(
+      live: linkState == AgentState.done,
+      headline: headline,
+      host: host,
     );
     return Padding(
-      padding: EdgeInsets.fromLTRB(gutter, IrisSpace.lg, gutter, IrisSpace.xl),
+      padding: EdgeInsets.fromLTRB(gutter, IrisSpace.lg, gutter, 24),
       child: Row(
         children: [
           IrisOrb(state: orbState, size: 84),
@@ -1044,26 +1076,7 @@ class _Hero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(_greeting(now), style: type.serif),
-                const SizedBox(height: IrisSpace.xs),
-                Text.rich(
-                  TextSpan(
-                    style: type.caption.copyWith(
-                      fontSize: 13.5,
-                      height: 1.35,
-                      color: palette.inkMuted,
-                    ),
-                    children: [
-                      const TextSpan(text: 'Iris is '),
-                      TextSpan(
-                        text: orbState.label.toLowerCase(),
-                        style: TextStyle(color: stateColor),
-                      ),
-                      if (total != null)
-                        TextSpan(text: ' · $total conversations'),
-                    ],
-                  ),
-                ),
+                Text(_greeting(now), style: type.serif.copyWith(fontSize: 34)),
                 const SizedBox(height: IrisSpace.xs),
                 IrisPressable(
                   onTap: onGateway,
@@ -1072,26 +1085,15 @@ class _Hero extends StatelessWidget {
                   // The label above already says the connection state, so the
                   // text under it is excluded rather than read a second time.
                   child: ExcludeSemantics(
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: palette.colorFor(linkState),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: IrisSpace.xs + 2),
-                        Flexible(
-                          child: Text(
-                            host.isEmpty ? headline : '$host · $headline',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: gatewayStyle,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      line,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: type.caption.copyWith(
+                        color: _linkInTrouble(linkState)
+                            ? palette.colorFor(linkState)
+                            : palette.inkMuted,
+                      ),
                     ),
                   ),
                 ),

@@ -15,10 +15,14 @@ import 'package:iris/core/result.dart';
 import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/rpc/dashboard_session.dart';
+import 'package:iris/demo/demo_mode.dart';
+import 'package:iris/design/components/controls.dart';
+import 'package:iris/design/components/iris_orb.dart';
 import 'package:iris/design/components/primitives.dart';
 import 'package:iris/design/components/settings_list.dart';
 import 'package:iris/design/theme/iris_theme.dart';
 import 'package:iris/design/tokens/palette.dart';
+import 'package:iris/design/tokens/typography.dart';
 import 'package:iris/features/chat/chat_screen.dart';
 import 'package:iris/features/chat/conversation_list_screen.dart';
 import 'package:iris/features/chat/conversation_search.dart';
@@ -39,6 +43,7 @@ void main() {
     List<AgentProfile> profiles = const [],
     List<Override> overrides = const [],
     bool loading = false,
+    LinkPhase phase = LinkPhase.live,
   }) => ProviderScope(
     overrides: [
       activeServerProvider.overrideWithValue(
@@ -48,9 +53,7 @@ void main() {
           label: 'Home',
         ),
       ),
-      activeLinkProvider.overrideWith(
-        (ref) => Stream.value(const LinkState(LinkPhase.live)),
-      ),
+      activeLinkProvider.overrideWith((ref) => Stream.value(LinkState(phase))),
       activeChatProvider.overrideWith((ref) async => backend),
       conversationsProvider.overrideWith(
         (ref) async => loading
@@ -139,8 +142,8 @@ void main() {
   testWidgets('the header names the server and the link', (tester) async {
     await tester.pumpWidget(home(const []));
     await settle(tester);
-    // The gateway line names the host of the server and the link headline.
-    expect(find.text('h.example · Connected'), findsOneWidget);
+    // One grey line: ready when the link is up, with the host.
+    expect(find.text('Iris is ready · h.example'), findsOneWidget);
   });
 
   testWidgets('lists conversations with when and where they started', (
@@ -262,6 +265,105 @@ void main() {
     await tester.pumpWidget(home(const []));
     await tester.pumpAndSettle();
     expect(find.text('OpenAI Codex'), findsNothing);
+  });
+
+  test('the hero line says ready and the host when live, else the link', () {
+    expect(
+      homeLinkLine(live: true, headline: 'Connected', host: 'h.example'),
+      'Iris is ready · h.example',
+    );
+    expect(
+      homeLinkLine(live: false, headline: 'Reconnecting', host: 'h.example'),
+      'Reconnecting · h.example',
+    );
+    expect(
+      homeLinkLine(live: true, headline: 'Connected', host: ''),
+      'Iris is ready',
+    );
+  });
+
+  testWidgets('the hero has the orb, the serif greeting at 34 and no mono', (
+    tester,
+  ) async {
+    await tester.pumpWidget(home(const []));
+    await settle(tester);
+    expect(tester.getSize(find.byType(IrisOrb)).width, 84);
+    final greeting = tester.widget<Text>(find.textContaining(RegExp('^Good ')));
+    expect(greeting.style!.fontSize, 34);
+    expect(greeting.style!.fontFamily, IrisFonts.serif);
+    final mono = find.byWidgetPredicate(
+      (w) => w is Text && w.style?.fontFamily == IrisFonts.mono,
+    );
+    expect(mono, findsNothing);
+    expect(find.textContaining(RegExp(r'\d+ conversations')), findsNothing);
+  });
+
+  testWidgets(
+    'the top bar has search and settings at 44, and a grey Demo chip',
+    (tester) async {
+      await tester.pumpWidget(
+        home(const [], overrides: [demoModeProvider.overrideWithValue(true)]),
+      );
+      await settle(tester);
+      for (final icon in [Icons.search, Icons.tune]) {
+        final button = find.ancestor(
+          of: find.byIcon(icon),
+          matching: find.byType(IrisCircleButton),
+        );
+        expect(tester.getSize(button), const Size(44, 44));
+      }
+      final palette = tester.element(find.text('Demo')).palette;
+      expect(
+        tester.widget<Text>(find.text('Demo')).style!.color,
+        palette.inkMuted,
+      );
+    },
+  );
+
+  testWidgets(
+    'the profile pill reads Profile over the name, chevron with several',
+    (tester) async {
+      await tester.pumpWidget(
+        home(
+          const [],
+          profiles: const [
+            AgentProfile(name: 'default', isDefault: true),
+            AgentProfile(name: 'ananta'),
+          ],
+        ),
+      );
+      await settle(tester);
+      final palette = tester.element(find.text('Profile')).palette;
+      expect(tester.widget<Text>(find.text('Profile')).style!.fontSize, 12);
+      final name = tester.widget<Text>(find.text('default')).style!;
+      expect(name.fontSize, 15);
+      expect(name.fontWeight, FontWeight.w500);
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+      final tinted = find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration! as BoxDecoration).color == palette.accentQuiet,
+      );
+      expect(tinted, findsNothing);
+    },
+  );
+
+  testWidgets('a link in trouble colours its word; connecting does not', (
+    tester,
+  ) async {
+    Future<Color?> lineColour(LinkPhase phase) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(home(const [], phase: phase));
+      await settle(tester);
+      return tester.widget<Text>(find.textContaining('h.example')).style?.color;
+    }
+
+    final retrying = await lineColour(LinkPhase.retrying);
+    final connecting = await lineColour(LinkPhase.connecting);
+    final palette = tester.element(find.byType(ConversationListScreen)).palette;
+    expect(retrying, palette.colorFor(AgentState.offline));
+    expect(connecting, palette.inkMuted);
   });
 
   group('the bar folds in the hero', () {
