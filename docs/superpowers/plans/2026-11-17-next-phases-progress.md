@@ -19,7 +19,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | FD1 | Tasks 1 to 4: calm springs, Graphite, glass tokens and type, glass box | Sonnet | done | 77394c5 |
 | FD2 | Tasks 5 to 10: cards and lit edge, settings rows, segmented, switch and buttons, sheets, page ground | Sonnet | done | 0b29f9f |
 | FD3 | Tasks 11 and 12: slide-in route with edge swipe, page scaffold | Opus | done | dbcff62 |
-| FD4 | Task 13: gallery, design language, goldens | Haiku | todo | |
+| FD4 | Task 13: gallery, design language, goldens | Haiku | done | ed07941 |
 | FD5 | Task 14: device pass | Sonnet | todo | |
 | FD6 | Task 15: final review, PR | Opus | todo | |
 | 10.3 | Home and the chat list (`feat/redesign-home`) | | | |
@@ -264,3 +264,27 @@ subphase ends with a final review and PR row (Opus); add it when the plan is wri
 
 - Next segment: FD4 on **Haiku**, Task 13 of `2026-12-11-redesign-foundation.md` (gallery, design language,
   goldens).
+
+### FD4 - Foundation task 13 - done - 2026-12-11 - Haiku
+
+- Commits: ed07941 docs(design): glass design language; gallery and goldens
+- Verified: `flutter test --exclude-tags live` (first run) 2248 passed, 91 failed, all 91 in the seven golden files
+  (`gallery_golden_test`, `screens_golden_test`, `voice_golden_test`, `welcome_demo_golden_test`,
+  `open_ui_view_golden_test`, `reply_kit_golden_test`, `study_review_golden_test`); the gallery's new Glass section
+  checked in the captured image before regenerating
+- Verified: `flutter test --update-goldens` on those seven files exited 0; `flutter test --exclude-tags live` after
+  regenerating: All tests passed (2339, 4 skipped); `flutter analyze`: No issues found (after fixing one import order
+  and one redundant argument)
+- Packages: none
+- Deviations: the design-language doc's reduced-motion line names the thinking bubble and the lit edge, as the task
+  asks. The doc's text-scaling guarantee said tracked mono labels stop scaling at 1.6x; FD1 had already removed that
+  cap (its test now reads "a label follows the text size"), so I corrected the line to match. Not in the plan. The
+  Glass section's sample page is pushed with `IrisPageRoute`, reached from a settings row.
+- Decisions for later tasks: 95 golden files were committed, all regenerated and visually inspected in the gallery
+  (the Glass section is in the gallery, which pushed later sections down in the 430x3400 capture). The connect-screen
+  timing flake did not appear in either full run.
+- Next: FD5 (Sonnet), Task 14: device pass with the user on the Moto G45 (or the Pixel 9 emulator).
+
+### segment FD4 complete
+
+- Next segment: FD5 on **Sonnet**, Task 14 of `2026-12-11-redesign-foundation.md` (device pass, needs the user).
