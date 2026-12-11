@@ -23,7 +23,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | FD5 | Task 14: device pass | Sonnet | done | see journal |
 | FD6 | Task 15: final review, PR | Opus | done | 9c3df3f |
 | 10.3 | Home and the chat list (`feat/redesign-home`) | | | |
-| HM-mock | Browser mockups of home in the new look, approved by the user | Opus | doing | |
+| HM-mock | Browser mockups of home in the new look, approved by the user | Opus | done | see journal |
 | HM-plan | Implementation plan with segment table | Opus | todo | |
 | HM-build | Per the plan (Opus for the card-to-chat route) | per plan | todo | |
 | 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
@@ -372,3 +372,19 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 - Open calls put to the user: keep the Live section or leave running chats in place; greeting line with the
   conversation count or the server name.
 - Next: the user's verdict on the mockup, then write the approved values into the spec's Home section.
+
+### HM-mock - Home mockups - done - 2026-12-12 - Opus
+
+- The user answered the mockup's two calls: running chats stay in place (no Live section; the lit edge marks them),
+  and the greeting line shows the server name, as the spec said. No other change asked for; the rest of
+  `home-v3.html` stands as shown.
+- Approved values written into the spec's Home section ("Approved in mockups").
+- Deviations: none.
+- Decisions for later tasks: the Live section and the conversation count leave home; the system bars from 10.2 are in
+  the Home section; the lit edge's repaint cost is to be measured on the G45 (from FD6).
+- Next: HM-plan (Opus).
+
+### segment HM-mock complete
+
+- Next segment: HM-plan on **Opus**: `superpowers:writing-plans` for 10.3 from the spec's Home section, ending in a
+  segment table that replaces the HM-build row.

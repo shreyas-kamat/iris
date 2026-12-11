@@ -168,6 +168,38 @@ Archived entry at the end; the floating frosted composer.
 - **Search (my call):** a search button in the top bar beside settings opens the search field in place, instead of a
   permanent search bar taking a row.
 
+**Approved in mockups (HM-mock, 2026-12-12, `home-v3.html`).** Values for the 10.3 plan:
+
+- **Top bar:** the profile pill (glass, grey initial avatar, "Profile" 12 over the name 15 medium, a chevron when there
+  are several profiles), then in demo mode a grey glass "Demo" chip (not coloured), then on the right two 44 pt glass
+  circle buttons: search and settings. Side margin 16.
+- **Hero:** the orb (unchanged) at its current size beside the serif greeting (about 34) and one grey 13 line:
+  "Iris is ready · <server host>" (the user chose the server name; the conversation count leaves home). Tapping the
+  line still opens the connection details.
+- **Tabs:** Sessions, Scheduled, Tasks as the glass segmented control, under the hero, as today.
+- **Sections:** "Pinned" then "Recent", labels 13 medium grey, 24 above and 10 below; cards 12 apart. **No Live
+  section** (the user's choice): a running chat stays where it is in its section and only the lit edge and its word
+  mark it.
+- **Card:** glass, radius 28, padding 16 by 20; title 16 medium on one line; grey 13 line (time and source, no message
+  count); a chevron, or a pin icon on a pinned card. Running: the lit edge breathing over 2.4 s and the state word (12
+  medium, state colour: Working amber, Needs you red, Starting blue) before the chevron. Press: 96.5%. Held under its
+  action sheet: 101.5% with a brighter edge.
+- **Archived:** a glass row at the end, 24 above, a grey archive icon on an 11-radius tile, "Archived", a chevron.
+- **Composer:** frosted, fully rounded, 56 high, 16 from the sides and 22 above the bottom inset: a grey plus, "Ask Iris
+  anything…" in grey, and a 40 pt near-white send circle (near-black on light). The whole bar opens a new chat, as
+  today.
+- **Scrolled:** once the hero has scrolled under it, the top bar turns frosted with a hairline under it and the
+  connection folds into its middle as a dot and word, both grey unless the link is in trouble (then its state colour).
+- **Search:** the search button replaces the top bar's row with a frosted field (search icon, query, clear) and
+  "Cancel". Under it, the profile scope (This profile, All profiles) as a two-part segmented control when there are
+  several profiles; recent searches as glass chips with "Clear"; results as the same cards, the match underlined, not
+  coloured.
+- **Loading:** glass cards with grey bars where the title and line will be. **Empty and error:** a glass card holding
+  the title and message (and Try again for the error).
+- **Motion:** launch, card-to-chat open and Step back as in the Motion table, played in the mockup and approved.
+- **System bars** (carried from 10.2's device pass): transparent status and navigation bars, icons following light and
+  dark.
+
 ### Chat
 
 - Header: a frosted pill with back, the small orb, the title and the state's word under it.
