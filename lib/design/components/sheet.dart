@@ -10,12 +10,14 @@
 /// thumb reliably reaches.
 library;
 
+import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../platform/adaptive.dart';
 import '../theme/iris_theme.dart';
 import '../tokens/metrics.dart';
 import '../tokens/motion.dart';
+import 'glass.dart';
 import 'primitives.dart';
 
 /// Presents [builder] as an Iris sheet.
@@ -27,34 +29,64 @@ Future<T?> showIrisSheet<T>({
   bool dismissible = true,
 }) {
   final palette = context.palette;
+  final still = MediaQuery.disableAnimationsOf(context);
   return Navigator.of(context, rootNavigator: true).push<T>(
-    PageRouteBuilder<T>(
-      opaque: false,
+    _SheetRoute<T>(
+      still: still,
       barrierDismissible: dismissible,
       barrierColor: palette.scrim,
       barrierLabel: dismissible ? 'Dismiss' : null,
-      transitionDuration: const Duration(milliseconds: 320),
-      reverseTransitionDuration: const Duration(milliseconds: 220),
-      pageBuilder: (context, animation, secondary) =>
-          _SheetHost(dismissible: dismissible, child: Builder(builder: builder)),
-      transitionsBuilder: (context, animation, secondary, child) {
-        if (MediaQuery.disableAnimationsOf(context)) return child;
-        return SlideTransition(
-          position: Tween(
-            begin: const Offset(0, 1),
-            end: Offset.zero,
-          ).animate(
-            CurvedAnimation(
-              parent: animation,
-              curve: IrisCurves.standard,
-              reverseCurve: IrisCurves.exit,
-            ),
-          ),
-          child: child,
-        );
-      },
+      pageBuilder: (context, animation, secondary) => _SheetHost(
+        dismissible: dismissible,
+        child: Builder(builder: builder),
+      ),
     ),
   );
+}
+
+/// A sheet comes up on the move spring and leaves on a curve.
+class _SheetRoute<T> extends PageRouteBuilder<T> {
+  _SheetRoute({
+    required this.still,
+    required super.pageBuilder,
+    super.barrierDismissible,
+    super.barrierColor,
+    super.barrierLabel,
+  }) : super(
+         opaque: false,
+         // The longest the spring may take; the simulation ends it.
+         transitionDuration: const Duration(milliseconds: 550),
+         reverseTransitionDuration: const Duration(milliseconds: 220),
+         transitionsBuilder: _slide,
+       );
+
+  /// Reduced motion at the time it was opened.
+  final bool still;
+
+  @override
+  Simulation? createSimulation({required bool forward}) => forward && !still
+      ? SpringSimulation(IrisSprings.move, controller!.value, 1, 0)
+      : null;
+
+  static Widget _slide(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondary,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return SlideTransition(
+      position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(
+        CurvedAnimation(
+          parent: animation,
+          // Forward, the spring is the curve.
+          curve: Curves.linear,
+          reverseCurve: IrisCurves.exit,
+        ),
+      ),
+      child: child,
+    );
+  }
 }
 
 class _SheetHost extends StatelessWidget {
@@ -106,18 +138,11 @@ class IrisSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.iris;
     final palette = theme.palette;
-    final depth = theme.depth(IrisPlane.overlay);
     final window = IrisWindow.of(context);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: palette.surfaceRaised,
-        borderRadius: const BorderRadius.vertical(top: IrisRadius.sheet),
-        boxShadow: depth.shadows,
-        border: depth.border == null
-            ? null
-            : Border(top: BorderSide(color: depth.border!)),
-      ),
+    return IrisGlassBox(
+      frosted: true,
+      borderRadius: const BorderRadius.vertical(top: IrisRadius.sheet),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -188,10 +213,11 @@ class _Grabber extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: IrisSpace.sm),
     child: Center(
       child: Container(
-        width: 36,
-        height: 4,
+        key: const Key('sheet-grabber'),
+        width: 40,
+        height: 5,
         decoration: BoxDecoration(
-          color: context.palette.lineStrong,
+          color: context.palette.ink.withValues(alpha: 0.08),
           borderRadius: const BorderRadius.all(IrisRadius.full),
         ),
       ),

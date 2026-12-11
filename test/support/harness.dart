@@ -8,10 +8,15 @@ import 'package:iris/design/tokens/palette.dart';
 
 /// [offline] puts the app in the state of a server that cannot be reached, above
 /// the navigator as in the app, so pushed sheets and routes see it too.
-Widget themed(Widget child, {bool offline = false}) {
+///
+/// [motion] turns reduced motion off for the whole app, routes included.
+Widget themed(Widget child, {bool offline = false, bool motion = false}) {
   final theme = IrisThemeData(skin: IrisSkin.graphite, isDark: true);
   return MediaQuery(
-    data: const MediaQueryData(size: Size(390, 844), disableAnimations: true),
+    data: MediaQueryData(
+      size: const Size(390, 844),
+      disableAnimations: !motion,
+    ),
     child: MaterialApp(
       theme: theme.materialTheme,
       // Above the Navigator, as in the app, so pushed routes get the theme
