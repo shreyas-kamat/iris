@@ -1472,7 +1472,7 @@ class _ConversationList extends StatelessWidget {
   Widget build(BuildContext context) {
     final page = _shownPage(conversations);
     return RefreshIndicator(
-      color: context.palette.accent,
+      color: context.palette.ink,
       backgroundColor: context.palette.surfaceRaised,
       onRefresh: onRefresh,
       child: ListView(

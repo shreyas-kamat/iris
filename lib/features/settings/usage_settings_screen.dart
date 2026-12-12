@@ -152,7 +152,7 @@ class UsageSettingsScreen extends ConsumerWidget {
             const SizedBox(height: 22),
             const UsageStrip(),
             IrisSettingsGroup(
-              title: 'Shown on home',
+              title: 'Shown first',
               children: [
                 IrisSettingsRow(
                   label: 'Main',

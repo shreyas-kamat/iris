@@ -423,6 +423,18 @@ void main() {
     expect(connecting, palette.inkMuted);
   });
 
+  testWidgets('pull to refresh spins in ink, not the accent', (tester) async {
+    await tester.pumpWidget(
+      home(const [ConversationSummary(id: 'a', title: 'Fix the build')]),
+    );
+    await settle(tester);
+    final palette = tester.element(find.byType(RefreshIndicator)).palette;
+    expect(
+      tester.widget<RefreshIndicator>(find.byType(RefreshIndicator)).color,
+      palette.ink,
+    );
+  });
+
   group('the bar folds in the hero', () {
     final rows = [
       for (var i = 0; i < 20; i++)

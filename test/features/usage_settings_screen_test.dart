@@ -113,6 +113,14 @@ void main() {
     );
   });
 
+  testWidgets('nothing on the page says the usage is on home', (
+    tester,
+  ) async {
+    await tester.pumpWidget(screen());
+    await tester.pumpAndSettle();
+    expect(find.textContaining('on home'), findsNothing);
+  });
+
   test('the settings row summarises the choice', () {
     expect(
       usageSummary(const [usageFollowsProfile], _options),
