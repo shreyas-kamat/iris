@@ -38,7 +38,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | CH2 | Tasks 5 to 8: composer pill and one action, under-row and states, recording bar, new chat | Sonnet | done | 557e91f |
 | CH3 | Task 9: send, think, arrive | Opus | done | dfa2f2a |
 | CH4 | Task 10: goldens, gallery, design language (10.1's B2) | Haiku | done | ab6cbb1 |
-| CH5 | Task 11: device pass (10.1's B3; 10.3's card open, Step back and lit edge) | Sonnet | blocked | e4acfc8 |
+| CH5 | Task 11: device pass (10.1's B3; 10.3's card open, Step back and lit edge) | Sonnet | doing | 07b1ade |
 | CH6 | Task 12: final review, PR | Opus | todo | |
 | 10.5 | Settings as pages (`feat/redesign-settings`) | | | |
 | ST-mock | Browser mockups of every section page, approved | Opus | todo | |
@@ -787,4 +787,19 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 - Next: the user decides on the one first-frame drop per open and Step back (accept, or try keeping home's snapshot
   from the open alive while the chat is up so Step back reuses it), and whether to shade the under-row. Then the rest
   of Task 11 with the user (send, reply, 10.1's checks, recording bar, lit edge, reduced motion, TalkBack).
+
+### CH5 - doing - 2026-12-12 17:15 - Opus
+
+- The user's answers to the 17:05 block: **accept** the one first-frame drop per card open and Step back; **shade** the
+  row under the composer.
+- Commits: 07b1ade fix(chat): shade under the composer so cards never meet the model row
+- Verified: "the row under the composer is shaded down to the screen edge" (`chat_screen_test.dart`) failed first
+  (no shade), then passed. 18 chat goldens updated. `flutter test --exclude-tags live`: 2445 passed, 4 skipped, 0
+  failed. `flutter analyze` No issues found.
+- G45, release build of 07b1ade installed (debug re-signed, data kept; this replaces the reverted test build): the
+  model row sits on a clean strip and cards fade out behind the composer; the status shade still keeps the clock clear.
+  Dark only.
+- Card open and Step back: accepted as measured at 17:05 (open mostly 0 or 1 frames over 17.5 ms, Step back about 1).
+- Next: the rest of Task 11 with the user at the phone: send rise, reply fade and no replay on reopening; 10.1's checks;
+  the recording bar and level; the lit edge with a running chat; light mode for both shades; reduced motion; TalkBack.
 
