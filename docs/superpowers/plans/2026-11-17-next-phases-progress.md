@@ -34,7 +34,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
 | CH-mock | Browser mockups, approved | Opus | done | see journal |
 | CH-plan | Implementation plan with segment table (`2026-12-12-redesign-chat.md`) | Opus | done | see journal |
-| CH1 | Tasks 1 to 4: floating ends and header pill, bubbles and reply, tool cards and thinking pill, decision and failed cards | Sonnet | todo | |
+| CH1 | Tasks 1 to 4: floating ends and header pill, bubbles and reply, tool cards and thinking pill, decision and failed cards | Sonnet | doing | |
 | CH2 | Tasks 5 to 8: composer pill and one action, under-row and states, recording bar, new chat | Sonnet | todo | |
 | CH3 | Task 9: send, think, arrive | Opus | todo | |
 | CH4 | Task 10: goldens, gallery, design language (10.1's B2) | Haiku | todo | |
@@ -627,3 +627,7 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 ### segment CH-plan complete
 
 - Next segment: CH1 on **Sonnet**: Task 1 of `2026-12-12-redesign-chat.md` (floating ends and the header pill).
+
+### CH1 - doing - 2026-12-12 - Sonnet
+
+- Branch `feat/redesign-chat` at bae1f8a, matching the log. Next: Task 1 of `2026-12-12-redesign-chat.md`.

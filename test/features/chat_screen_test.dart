@@ -15,7 +15,12 @@ import 'package:iris/data/chat/chat_backend.dart';
 import 'package:iris/data/chat/chat_event.dart';
 import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/data/chat/connection_models.dart';
+import 'package:iris/design/components/glass.dart';
+import 'package:iris/design/components/iris_orb.dart';
+import 'package:iris/design/theme/iris_theme.dart';
+import 'package:iris/design/tokens/palette.dart';
 import 'package:iris/features/chat/attachment_picker.dart';
+import 'package:iris/features/chat/branched_header.dart';
 import 'package:iris/features/chat/chat_screen.dart';
 import 'package:iris/features/chat/composer.dart';
 import 'package:iris/features/chat/decision_cards.dart';
@@ -658,6 +663,11 @@ void main() {
   });
 
   Future<void> pumpChat(WidgetTester tester, {BranchRecord? branch}) async {
+    // The surface the harness's MediaQuery describes, so a menu placed by one
+    // can be tapped on the other.
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     backend.historyResult = const Ok([
       UserTurn(id: '1', text: 'Why?'),
       AssistantTurn(id: '2', text: 'Because.'),
@@ -941,6 +951,193 @@ void main() {
     await tester.pump(const Duration(seconds: 7));
     expect(find.text("Didn't catch that."), findsNothing);
     semantics.dispose();
+  });
+
+  group('the redesigned header', () {
+    Finder pill(String title) => find.ancestor(
+      of: find.text(title),
+      matching: find.byWidgetPredicate((w) => w is IrisGlassBox && w.frosted),
+    );
+
+    testWidgets('is a frosted pill: back, a 26 orb, title over state, More', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpChat(tester);
+      expect(pill('Greetings'), findsOneWidget);
+      final rect = tester.getRect(pill('Greetings'));
+      final width =
+          tester.view.physicalSize.width / tester.view.devicePixelRatio;
+      expect(rect.left, 16);
+      expect(rect.right, width - 16);
+      expect(rect.height, 56);
+      expect(tester.widget<IrisOrb>(find.byType(IrisOrb)).size, 26);
+      final title = tester.widget<Text>(find.text('Greetings'));
+      expect(title.style!.fontSize, 15);
+      expect(title.style!.fontWeight, FontWeight.w500);
+      expect(title.maxLines, 1);
+      final ready = tester.widget<AnimatedDefaultTextStyle>(
+        find
+            .ancestor(
+              of: find.text('Ready'),
+              matching: find.byType(AnimatedDefaultTextStyle),
+            )
+            .first,
+      );
+      final palette = tester.element(find.text('Ready')).palette;
+      expect(ready.style.fontSize, 12);
+      expect(ready.style.color, palette.inkMuted);
+      for (final label in ['Back', 'More']) {
+        final size = tester.getSize(find.bySemanticsLabel(label));
+        expect(size.width, greaterThanOrEqualTo(44), reason: label);
+        expect(size.height, greaterThanOrEqualTo(44), reason: label);
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('the state word takes the state colour when not ready', (
+      tester,
+    ) async {
+      await pumpChat(tester);
+      backend
+        ..emit(const MessageStarted('run-1'))
+        ..emit(const TextDelta('run-1', 'typing'));
+      await settle(tester);
+      final style = tester.widget<AnimatedDefaultTextStyle>(
+        find
+            .ancestor(
+              of: find.text('Writing'),
+              matching: find.byType(AnimatedDefaultTextStyle),
+            )
+            .first,
+      );
+      final palette = tester.element(find.text('Writing')).palette;
+      expect(style.style.color, palette.colorFor(AgentState.streaming));
+    });
+
+    testWidgets(
+      'the transcript scrolls under it and stops above the composer',
+      (tester) async {
+        backend.historyResult = Ok([
+          for (var i = 0; i < 30; i++) UserTurn(id: '$i', text: 'message $i'),
+        ]);
+        await tester.pumpWidget(
+          themed(
+            ChatScreen(
+              backend: backend,
+              conversationId: 'stored-1',
+              title: 'Greetings',
+            ),
+          ),
+        );
+        await settle(tester);
+        await settle(tester);
+        final list = find.byType(ListView);
+        expect(tester.getTopLeft(list).dy, 0);
+        expect(
+          tester.getBottomLeft(find.text('message 29')).dy,
+          lessThanOrEqualTo(tester.getTopLeft(find.byType(Composer)).dy - 12),
+        );
+        await tester.drag(list, const Offset(0, 6000));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(find.text('message 0')).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(pill('Greetings')).dy + 12),
+        );
+      },
+    );
+
+    testWidgets(
+      'with the keyboard up the newest entry stays above the composer',
+      (tester) async {
+        backend.historyResult = Ok([
+          for (var i = 0; i < 30; i++) UserTurn(id: '$i', text: 'message $i'),
+        ]);
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          themed(
+            MediaQuery(
+              data: const MediaQueryData(
+                size: Size(390, 844),
+                viewInsets: EdgeInsets.only(bottom: 300),
+                disableAnimations: true,
+              ),
+              child: ChatScreen(backend: backend, conversationId: 'stored-1'),
+            ),
+          ),
+        );
+        await settle(tester);
+        await settle(tester);
+        final composerTop = tester.getTopLeft(find.byType(Composer)).dy;
+        expect(composerTop, lessThan(844 - 300));
+        expect(
+          tester.getBottomLeft(find.text('message 29')).dy,
+          lessThanOrEqualTo(composerTop - 12),
+        );
+      },
+    );
+
+    testWidgets('a branched chat says so in one grey line under the pill', (
+      tester,
+    ) async {
+      await pumpChat(
+        tester,
+        branch: const BranchRecord(
+          parentId: 'p',
+          parentTitle: 'The parent',
+          count: 2,
+        ),
+      );
+      final line = find.textContaining('Branched from');
+      expect(
+        tester.getTopLeft(line).dy,
+        greaterThan(tester.getBottomLeft(pill('Greetings')).dy),
+      );
+      final text = tester.widget<Text>(line);
+      final palette = tester.element(line).palette;
+      expect(text.style!.fontSize, 12);
+      expect(text.style!.color, palette.inkMuted);
+      expect(text.style!.fontFamily, isNot(contains('Mono')));
+      expect(text.maxLines, 1);
+      final parent = (text.textSpan! as TextSpan).children!.last as TextSpan;
+      expect(parent.style!.decoration, TextDecoration.underline);
+      expect(
+        tester.getSize(find.byType(BranchedHeader)).height,
+        greaterThanOrEqualTo(44),
+      );
+    });
+
+    testWidgets('a long title at 320 pt and 200% text stays on one line', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const long = 'Investigate the worker heartbeat gaps from last night';
+      await tester.pumpWidget(
+        themed(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 700),
+              textScaler: TextScaler.linear(2),
+              disableAnimations: true,
+            ),
+            child: ChatScreen(
+              backend: backend,
+              conversationId: 'stored-1',
+              title: long,
+            ),
+          ),
+        ),
+      );
+      await settle(tester);
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(tester.widget<Text>(find.text(long)).maxLines, 1);
+      expect(tester.getRect(pill(long)).right, 304);
+    });
   });
 }
 
