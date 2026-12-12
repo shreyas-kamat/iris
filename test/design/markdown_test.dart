@@ -497,4 +497,15 @@ void main() {
     expect(code.color, palette.ink);
     expect(code.fontSize, 12.5);
   });
+
+  test('paragraphs cut at blank lines, never inside a fence, a list or an indent', () {
+    expect(paragraphs('one\n\ntwo'), ['one\n', 'two']);
+    expect(paragraphs('```\na\n\nb\n```\n\nafter'), [
+      '```\na\n\nb\n```\n',
+      'after',
+    ]);
+    expect(paragraphs('1. a\n\n2. b'), ['1. a\n\n2. b']);
+    expect(paragraphs('- a\n\n  more of a'), ['- a\n\n  more of a']);
+    expect(paragraphs('half'), ['half']);
+  });
 }

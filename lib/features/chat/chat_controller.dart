@@ -278,7 +278,8 @@ final class ChatController extends ValueNotifier<ChatState> {
     for (final event in resumed.pending) {
       next = next.apply(event);
     }
-    _update(next);
+    // What the resume replays happened before the screen saw it: at rest.
+    _update(next.copyWith(history: next.history + 1));
     unawaited(_loadBusyMode());
   }
 
@@ -343,7 +344,8 @@ final class ChatController extends ValueNotifier<ChatState> {
         for (final event in again.pending) {
           next = next.apply(event);
         }
-        _update(next);
+        // What the resume replays happened while away: at rest.
+        _update(next.copyWith(history: next.history + 1));
         if (wasRunning && !value.running) _turnEnded(failedOrStopped: false);
     }
   }

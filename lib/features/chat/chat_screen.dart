@@ -1001,6 +1001,46 @@ class _ChatScreenState extends State<ChatScreen> {
     return const SizedBox.shrink(key: ValueKey('none'));
   }
 
+  /// Ids drawn at rest: everything present when stored history last replaced
+  /// or extended the transcript, and every entry once its arrival was drawn.
+  final _settled = <String>{};
+
+  /// Replies that arrived while the screen was open; their blocks keep fading
+  /// up as they stream.
+  final _fresh = <String>{};
+
+  /// [ChatState.history] as last drawn; null before the first ready frame.
+  int? _history;
+
+  /// The ids of [items] to draw arriving. A change of [history] settles all of
+  /// them first, so opening, loading earlier and a re-resume never animate.
+  /// The rest arrive once: their ids settle after the frame that draws them.
+  Set<String> _arrivals(List<TranscriptItem> items, int history) {
+    final ids = {for (final item in items) item.id};
+    if (history != _history) {
+      _history = history;
+      _settled
+        ..clear()
+        ..addAll(ids);
+      _fresh.clear();
+    } else {
+      // An id that leaves (an undone exchange) may come back on a new entry.
+      _settled.retainAll(ids);
+      _fresh.retainAll(ids);
+    }
+    final fresh = ids.difference(_settled);
+    if (fresh.isNotEmpty) {
+      _fresh.addAll([
+        for (final item in items)
+          if (item is AssistantTurn && fresh.contains(item.id)) item.id,
+      ]);
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _settled.addAll(fresh),
+      );
+    }
+    return {...fresh, ..._fresh};
+  }
+
   Widget _body(BuildContext context, ChatState state) {
     switch (state.phase) {
       case ChatPhase.loading:
@@ -1023,6 +1063,8 @@ class _ChatScreenState extends State<ChatScreen> {
       case ChatPhase.ready:
         final items = state.items;
         final pending = state.pendingMark;
+        // Before the empty state, so a new chat's first message still rises.
+        final arriving = _arrivals(items, state.history);
         // A chat resumed mid-run may have nothing loaded yet; the bubble says
         // the agent is at work, which the empty state would deny.
         if (items.isEmpty && pending == PendingMark.none) {
@@ -1107,6 +1149,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         attempt: state.attempt,
                         onStop: () => unawaited(_chat.stop()),
                         collapsing: state.collapsing.contains(item.id),
+                        arriving: arriving.contains(item.id),
                         onHold: (rect) => unawaited(_hold(state, item, rect)),
                         key: ValueKey(item.id),
                       ),

@@ -10,6 +10,7 @@ import '../../data/genui/genui_parser.dart';
 import '../../data/genui/signals.dart';
 import '../../demo/demo_content.dart';
 import '../../demo/demo_mode.dart';
+import '../../design/components/arrive.dart';
 import '../../design/components/dashed_border.dart';
 import '../../design/components/glass.dart';
 import '../../design/components/iris_orb.dart';
@@ -49,10 +50,16 @@ class TranscriptEntry extends StatelessWidget {
     this.loadSurface,
     this.onUiAction,
     this.onSignal,
+    this.arriving = false,
     super.key,
   });
 
   final TranscriptItem item;
+
+  /// The entry appeared after the screen was ready: the person's message rises
+  /// on this build, and a reply's blocks fade up for as long as it is shown.
+  /// Never set for history.
+  final bool arriving;
   final AgentState? live;
 
   /// Retries the failed turn. Only a retryable notice uses it.
@@ -99,11 +106,13 @@ class TranscriptEntry extends StatelessWidget {
   }
 
   Widget _entry() => switch (item) {
-    final UserTurn turn => _UserBubble(turn),
+    final UserTurn turn =>
+      arriving ? SendRise(child: _UserBubble(turn)) : _UserBubble(turn),
     final AssistantTurn turn => _AssistantBlock(
       turn,
       live: live,
       loadMediaImage: loadMediaImage,
+      riseIn: arriving,
     ),
     final ToolCall call => ToolCard(call),
     final UiSurfaceItem surface => SurfaceBlock(
@@ -388,9 +397,17 @@ class PendingTurn extends StatelessWidget {
 /// The agent's turn: its name, the thoughts behind a tap, and the reply. While
 /// it arrives, a grey bubble or the caret says it is still going.
 class _AssistantBlock extends StatefulWidget {
-  const _AssistantBlock(this.turn, {this.live, this.loadMediaImage});
+  const _AssistantBlock(
+    this.turn, {
+    this.live,
+    this.loadMediaImage,
+    this.riseIn = false,
+  });
 
   final AssistantTurn turn;
+
+  /// The reply arrived while the screen was open: its blocks fade up.
+  final bool riseIn;
   final MediaImageLoader? loadMediaImage;
 
   /// Non-null only while this turn is the one arriving.
@@ -445,24 +462,56 @@ class _AssistantBlockState extends State<_AssistantBlock> {
         ],
         if (reasoning.isNotEmpty && !bubble)
           _Thoughts(reasoning, open: _thoughtsOpen),
-        if (hasText)
-          Opacity(
-            opacity: turn.redirected ? .7 : 1,
-            child: IrisMarkdown(
-              turn.text,
-              loadMediaImage: loadMediaImage,
-              highlight: !streaming,
-              onTapLink: (href) => href == leaveDemoLink
-                  ? leaveDemo(context)
-                  : unawaited(openLink(href)),
-            ),
+        // The thinking bubble hands over to the text in its place: it fades out
+        // over 220 ms above the reply, whose blocks bring their own fade.
+        AnimatedSwitcher(
+          duration: context.reduceMotion ? Duration.zero : IrisDurations.normal,
+          switchOutCurve: IrisCurves.exit,
+          transitionBuilder: (child, animation) =>
+              child.key == const ValueKey('reply-bubble')
+              ? FadeTransition(opacity: animation, child: child)
+              : child,
+          layoutBuilder: (current, previous) => Stack(
+            clipBehavior: Clip.none,
+            children: [
+              for (final child in previous)
+                Positioned(top: 0, left: 0, child: child),
+              ?current,
+            ],
           ),
+          child: hasText
+              ? Opacity(
+                  key: const ValueKey('reply-text'),
+                  opacity: turn.redirected ? .7 : 1,
+                  child: IrisMarkdown(
+                    turn.text,
+                    loadMediaImage: loadMediaImage,
+                    highlight: !streaming,
+                    riseIn: widget.riseIn,
+                    onTapLink: (href) => href == leaveDemoLink
+                        ? leaveDemo(context)
+                        : unawaited(openLink(href)),
+                  ),
+                )
+              : bubble
+              ? IrisThinkingBubble(
+                  key: const ValueKey('reply-bubble'),
+                  // No entry spring: it takes over from the trailing row's
+                  // bubble in the same place, so popping in again would read
+                  // as a jump.
+                  animateIn: false,
+                  onTap: reasoning.isEmpty ? null : _toggleThoughts,
+                )
+              : const SizedBox.shrink(key: ValueKey('reply-none')),
+        ),
+        if (bubble && !hasText && reasoning.isNotEmpty)
+          _Thoughts(reasoning, open: _thoughtsOpen),
         if (caret) ...[
           const SizedBox(height: IrisSpace.xs),
           const _Caret(key: ValueKey('reply-caret')),
         ],
-        if (bubble) ...[
-          if (hasText) const SizedBox(height: IrisSpace.sm),
+        if (bubble && hasText) ...[
+          const SizedBox(height: IrisSpace.sm),
           // No entry spring: it takes over from the trailing row's bubble in
           // the same place, so popping in again would read as a jump.
           IrisThinkingBubble(

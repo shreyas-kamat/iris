@@ -12,6 +12,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:re_highlight/languages/all.dart';
@@ -22,6 +23,7 @@ import '../tokens/code_colors.dart';
 import '../tokens/metrics.dart';
 import '../tokens/motion.dart';
 import '../tokens/palette.dart';
+import 'arrive.dart';
 import 'glass.dart';
 import 'markdown_image.dart';
 import 'media_image.dart';
@@ -33,10 +35,16 @@ class IrisMarkdown extends StatelessWidget {
     this.onTapLink,
     this.loadMediaImage,
     this.highlight = true,
+    this.riseIn = false,
     super.key,
   });
 
   final String data;
+
+  /// Each paragraph-level block fades up as it first appears; blocks that
+  /// appear together follow each other 90 ms apart. For a reply arriving while
+  /// the chat is open, never for history.
+  final bool riseIn;
   final MediaImageLoader? loadMediaImage;
 
   /// Colour code blocks by language. Off while a reply is still arriving:
@@ -72,7 +80,12 @@ class IrisMarkdown extends StatelessWidget {
         children: [
           for (var i = 0; i < blocks.length; i++) ...[
             if (i > 0) const SizedBox(height: IrisSpace.sm),
-            blocks[i],
+            // Keyed by index: a block that grows as the reply streams keeps
+            // its state and does not fade in again.
+            if (riseIn)
+              _StaggeredRise(key: ValueKey(i), child: blocks[i])
+            else
+              blocks[i],
           ],
         ],
       ),
@@ -80,6 +93,16 @@ class IrisMarkdown extends StatelessWidget {
   }
 
   void _addText(List<Widget> blocks, IrisThemeData theme, String text) {
+    if (riseIn) {
+      for (final part in paragraphs(text)) {
+        _addBlock(blocks, theme, part);
+      }
+    } else {
+      _addBlock(blocks, theme, text);
+    }
+  }
+
+  void _addBlock(List<Widget> blocks, IrisThemeData theme, String text) {
     if (text.trim().isEmpty) return;
     final tap = onTapLink;
     blocks.add(
@@ -100,6 +123,75 @@ class IrisMarkdown extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [text] cut at blank lines into the blocks that fade up one by one. A cut
+/// never falls inside a code fence, and a list, a table or an indented
+/// continuation stays with what it continues, so each part reads the same on
+/// its own as it did in the whole.
+@visibleForTesting
+List<String> paragraphs(String text) {
+  final parts = <String>[];
+  final current = <String>[];
+  var fenced = false;
+  var blank = false;
+  for (final line in text.split('\n')) {
+    final trimmed = line.trimLeft();
+    if (!fenced && blank && trimmed.isNotEmpty && current.isNotEmpty) {
+      final joins =
+          line.startsWith(RegExp(r'[ \t]')) ||
+          (_listItem.hasMatch(trimmed) && _listItem.hasMatch(_lastNonBlank(current)));
+      if (!joins) {
+        parts.add(current.join('\n'));
+        current.clear();
+      }
+    }
+    if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
+      fenced = !fenced;
+    }
+    blank = !fenced && trimmed.isEmpty;
+    current.add(line);
+  }
+  if (current.isNotEmpty) parts.add(current.join('\n'));
+  return parts;
+}
+
+final _listItem = RegExp(r'^(?:[-*+]|\d+[.)])\s');
+
+String _lastNonBlank(List<String> lines) =>
+    lines.lastWhere((l) => l.trim().isNotEmpty, orElse: () => '').trimLeft();
+
+/// A [RiseIn] that waits 90 ms for each block that mounted before it in the
+/// same frame, so a reply that lands at once reads top to bottom.
+class _StaggeredRise extends StatefulWidget {
+  const _StaggeredRise({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  State<_StaggeredRise> createState() => _StaggeredRiseState();
+}
+
+class _StaggeredRiseState extends State<_StaggeredRise> {
+  static Duration? _frame;
+  static int _inFrame = 0;
+
+  late final Duration _delay;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = SchedulerBinding.instance.currentFrameTimeStamp;
+    if (now != _frame) {
+      _frame = now;
+      _inFrame = 0;
+    }
+    _delay = const Duration(milliseconds: 90) * _inFrame++;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      RiseIn(delay: _delay, child: widget.child);
 }
 
 final _mediaLine = RegExp(r'^[ \t]*MEDIA:([^\r\n]+)[ \t]*$', multiLine: true);

@@ -15,8 +15,10 @@ import 'package:iris/data/chat/chat_backend.dart';
 import 'package:iris/data/chat/chat_event.dart';
 import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/data/chat/connection_models.dart';
+import 'package:iris/design/components/arrive.dart';
 import 'package:iris/design/components/glass.dart';
 import 'package:iris/design/components/iris_orb.dart';
+import 'package:iris/design/components/iris_thinking_bubble.dart';
 import 'package:iris/design/components/primitives.dart';
 import 'package:iris/design/theme/iris_theme.dart';
 import 'package:iris/design/tokens/palette.dart';
@@ -431,6 +433,155 @@ void main() {
     expect(backend.calls, contains('earlier stored-1 64'));
     expect(find.text('oldest'), findsOneWidget);
     expect(find.text('Show earlier messages'), findsNothing);
+  });
+
+  group('send, think, arrive', () {
+    Future<void> openChat(WidgetTester tester, {bool motion = false}) async {
+      await tester.pumpWidget(
+        themed(
+          ChatScreen(backend: backend, conversationId: 'stored-1'),
+          motion: motion,
+        ),
+      );
+      await settle(tester);
+      await settle(tester);
+    }
+
+    Future<void> send(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(EditableText), text);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('send')));
+      await settle(tester);
+    }
+
+    testWidgets('your sent message rises; the rest of the transcript does not', (
+      tester,
+    ) async {
+      backend.historyResult = const Ok([
+        UserTurn(id: '1', text: 'old'),
+        AssistantTurn(id: '2', text: 'answer'),
+      ]);
+      await openChat(tester);
+      expect(find.byType(SendRise), findsNothing);
+      await send(tester, 'hi');
+      expect(find.byType(SendRise), findsOneWidget);
+      expect(
+        find.ancestor(of: find.text('hi'), matching: find.byType(SendRise)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'opening a chat, Show earlier messages and a re-resume draw everything at rest',
+      (tester) async {
+        backend
+          ..historyResult = const Ok([
+            UserTurn(id: '65', text: 'newest'),
+            AssistantTurn(id: '66', text: 'reply'),
+          ])
+          ..historyEarlier = const HistoryCursor(offset: 64, fromNewest: false)
+          ..earlierResult = const Ok(
+            HistoryPage(items: [UserTurn(id: '1', text: 'oldest')]),
+          );
+        await openChat(tester);
+        expect(find.byType(SendRise), findsNothing);
+        expect(find.byType(RiseIn), findsNothing);
+        await tester.tap(find.text('Show earlier messages'));
+        await settle(tester);
+        await settle(tester);
+        expect(find.text('oldest'), findsOneWidget);
+        expect(find.byType(SendRise), findsNothing);
+        expect(find.byType(RiseIn), findsNothing);
+        backend
+          ..historyResult = const Ok([
+            UserTurn(id: '65', text: 'newest'),
+            AssistantTurn(id: '66', text: 'reply'),
+            UserTurn(id: '67', text: 'while away'),
+          ])
+          ..resumeResult = const Ok(
+            ResumedConversation(
+              runtimeId: 'run-2',
+              running: true,
+              pending: [
+                MessageStarted('run-2'),
+                TextDelta('run-2', 'still going'),
+              ],
+            ),
+          );
+        // History is drawn before the resume answers, as on a real network.
+        final gate = backend.resumeGate = Completer<void>();
+        backend.reconnect();
+        await settle(tester);
+        expect(find.text('while away'), findsOneWidget);
+        gate.complete();
+        await settle(tester);
+        await settle(tester);
+        expect(find.text('while away'), findsOneWidget);
+        expect(find.text('still going'), findsOneWidget);
+        expect(find.byType(SendRise), findsNothing);
+        expect(find.byType(RiseIn), findsNothing);
+      },
+    );
+
+    testWidgets('a rebuild does not replay an arrival', (tester) async {
+      await openChat(tester);
+      await send(tester, 'hi');
+      expect(find.byType(SendRise), findsOneWidget);
+      backend.emit(const MessageStarted('run-1'));
+      await settle(tester);
+      expect(find.text('hi'), findsOneWidget);
+      expect(find.byType(SendRise), findsNothing);
+    });
+
+    testWidgets("the reply's blocks fade up 90 ms apart; the thinking pill fades out", (
+      tester,
+    ) async {
+      await openChat(tester, motion: true);
+      backend.emit(const MessageStarted('run-1'));
+      await settle(tester);
+      expect(find.byType(IrisThinkingBubble), findsOneWidget);
+      backend.emit(const TextDelta('run-1', 'First part.\n\nSecond part.'));
+      await tester.pump();
+      await tester.pump();
+      final rises = tester.widgetList<RiseIn>(find.byType(RiseIn)).toList();
+      expect(rises.map((r) => r.delay), const [
+        Duration.zero,
+        Duration(milliseconds: 90),
+      ]);
+      double bubbleOpacity() => tester
+          .widget<FadeTransition>(
+            find
+                .ancestor(
+                  of: find.byType(IrisThinkingBubble),
+                  matching: find.byType(FadeTransition),
+                )
+                .first,
+          )
+          .opacity
+          .value;
+      await tester.pump(const Duration(milliseconds: 110));
+      expect(bubbleOpacity(), inExclusiveRange(0, 1));
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(find.byType(IrisThinkingBubble), findsNothing);
+    });
+
+    testWidgets("a streamed reply's later blocks fade up as they arrive", (
+      tester,
+    ) async {
+      await openChat(tester, motion: true);
+      backend
+        ..emit(const MessageStarted('run-1'))
+        ..emit(const TextDelta('run-1', 'First part.'));
+      await settle(tester);
+      expect(find.byType(RiseIn), findsOneWidget);
+      backend.emit(const TextDelta('run-1', '\n\nSecond part.'));
+      await settle(tester);
+      final rises = tester.widgetList<RiseIn>(find.byType(RiseIn)).toList();
+      expect(rises, hasLength(2));
+      expect(rises.last.delay, Duration.zero);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Second part.'), findsOneWidget);
+    });
   });
 
   group('the model', () {

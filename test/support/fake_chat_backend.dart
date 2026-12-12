@@ -89,6 +89,9 @@ final class FakeChatBackend
   Result<ResumedConversation> resumeResult = const Ok(
     ResumedConversation(runtimeId: 'run-1'),
   );
+  /// When set, a resume waits for it, so a test can draw the frames between
+  /// reading history and attaching.
+  Completer<void>? resumeGate;
   Result<NewConversation> createResult = const Ok(
     NewConversation(runtimeId: 'run-new', storedId: 'stored-new'),
   );
@@ -254,6 +257,7 @@ final class FakeChatBackend
   @override
   Future<Result<ResumedConversation>> resume(String storedId) async {
     calls.add('resume $storedId');
+    await resumeGate?.future;
     return resumeResult;
   }
 
