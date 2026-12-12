@@ -13,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme_controller.dart';
+import '../../data/chat/chat_models.dart';
 import '../../design/components/controls.dart';
 import '../../design/components/glass.dart';
 import '../../design/components/iris_orb.dart';
@@ -29,6 +30,7 @@ import '../../design/theme/iris_theme.dart';
 import '../../design/tokens/metrics.dart';
 import '../../design/tokens/oklch.dart';
 import '../../design/tokens/palette.dart';
+import '../chat/conversation_row.dart';
 
 class DesignGallery extends ConsumerWidget {
   const DesignGallery({super.key});
@@ -39,6 +41,7 @@ class DesignGallery extends ConsumerWidget {
     ('Iris orb', _OrbShowcase()),
     ('Thinking bubble', _BubbleShowcase()),
     ('Glass', _GlassShowcase()),
+    ('Home', _HomeShowcase()),
     ('Voice orb', _VoiceOrbShowcase()),
     ('Type', _TypeShowcase()),
     ('Palette', _PaletteShowcase()),
@@ -488,6 +491,36 @@ class _RampShowcase extends StatelessWidget {
                 ),
               ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+class _HomeShowcase extends StatelessWidget {
+  const _HomeShowcase();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ConversationRow(title: 'Resting chat', subtitle: 'Replied 2h ago'),
+        SizedBox(height: IrisSpace.md),
+        ConversationRow(
+          title: 'Running chat',
+          subtitle: 'Started 5 min ago',
+          live: LiveStatus(
+            runtimeId: 'gallery-run',
+            storedId: 'gallery-1',
+            status: 'working',
+          ),
+        ),
+        SizedBox(height: IrisSpace.md),
+        ConversationRow(
+          title: 'Held chat',
+          subtitle: 'Under its action sheet',
+          lifted: true,
         ),
       ],
     );

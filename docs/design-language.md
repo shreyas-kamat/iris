@@ -22,7 +22,8 @@ room; this is the opening you watch it through.
   spring at three speeds: move for screens and lists, pop for things appearing, press for touch.
   Springs carry their velocity into a new target, so an interrupted gesture continues from where
   the finger left it. Continuous motion is allowed only for the orb, the thinking bubble and the
-  lit edge of a running card.
+  lit edge of a running card. Home's launch (items rising in turn), a card growing into its chat and
+  Step back are move and pop transitions, cut under reduced motion.
 
 ## Load-bearing decisions
 
