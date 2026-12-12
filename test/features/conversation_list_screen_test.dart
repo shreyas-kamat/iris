@@ -46,6 +46,7 @@ void main() {
     List<Override> overrides = const [],
     bool loading = false,
     LinkPhase phase = LinkPhase.live,
+    bool motion = false,
   }) => ProviderScope(
     overrides: [
       activeServerProvider.overrideWithValue(
@@ -68,11 +69,78 @@ void main() {
       profilesProvider.overrideWith((ref) async => profiles),
       ...overrides,
     ],
-    child: themed(const ConversationListScreen()),
+    child: themed(const ConversationListScreen(), motion: motion),
   );
 
   Future<void> settle(WidgetTester tester) =>
       tester.pump(const Duration(milliseconds: 50));
+
+  group('a chat opened from a card', () {
+    Transform behind(WidgetTester tester) =>
+        tester.widget<Transform>(find.byKey(const ValueKey('home-behind')));
+    ImageFiltered blur(WidgetTester tester) => tester.widget<ImageFiltered>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('home-behind')),
+            matching: find.byType(ImageFiltered),
+          )
+          .first,
+    );
+    Future<void> popChat(WidgetTester tester) async {
+      unawaited(
+        Navigator.of(tester.element(find.byType(ChatScreen))).maybePop(),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+    }
+
+    testWidgets('home shrinks and blurs behind it, and returns', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        home(const [
+          ConversationSummary(id: 'a', title: 'Fix the build'),
+        ], motion: true),
+      );
+      await tester.pump(const Duration(milliseconds: 1100));
+      expect(behind(tester).transform.entry(0, 0), 1);
+      expect(blur(tester).enabled, isFalse);
+
+      await tester.tap(find.text('Fix the build'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 550));
+      expect(behind(tester).transform.entry(0, 0), closeTo(.94, 1e-6));
+      expect(blur(tester).enabled, isTrue);
+
+      await popChat(tester);
+      expect(behind(tester).transform.entry(0, 0), 1);
+      expect(blur(tester).enabled, isFalse);
+    });
+
+    testWidgets('archived from the chat menu, it still steps back cleanly', (
+      tester,
+    ) async {
+      final items = [
+        const ConversationSummary(id: 'a', title: 'Fix the build'),
+      ];
+      await tester.pumpWidget(home(items, motion: true));
+      await tester.pump(const Duration(milliseconds: 1100));
+      await tester.tap(find.text('Fix the build'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      final menu = tester.widget<ChatScreen>(find.byType(ChatScreen)).menu!;
+      expect(await menu.onArchive(), isTrue);
+      items.clear();
+      await popChat(tester);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ChatScreen), findsNothing);
+      expect(find.text('Fix the build'), findsNothing);
+    });
+  });
 
   testWidgets('the archive toast stays five seconds', (tester) async {
     await tester.pumpWidget(

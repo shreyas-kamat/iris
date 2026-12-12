@@ -249,20 +249,37 @@ class _ConversationListScreenState
     }
   }
 
+  /// The opening animation of a chat that grew out of a card, which home
+  /// sinks behind. Cleared once that chat has gone.
+  Animation<double>? _behind;
+
   Future<void> _open(
     ChatBackend chat, {
     ConversationSummary? conversation,
     BranchRecord? branch,
+    IrisRouteOrigin? origin,
   }) async {
-    await Navigator.of(context).push(
-      chatRoute(
-        chat,
-        conversationId: conversation?.id,
-        title: conversation?.title,
-        branch: branch,
-        menu: conversation == null ? null : _menuHooks(chat, conversation),
-      ),
+    final route = chatRoute(
+      chat,
+      conversationId: conversation?.id,
+      title: conversation?.title,
+      branch: branch,
+      menu: conversation == null ? null : _menuHooks(chat, conversation),
+      origin: origin,
     );
+    final opened = Navigator.of(context).push(route);
+    final behind = route.animation;
+    if (origin != null && behind != null) {
+      void gone(AnimationStatus status) {
+        if (!status.isDismissed) return;
+        behind.removeStatusListener(gone);
+        if (mounted && _behind == behind) setState(() => _behind = null);
+      }
+
+      behind.addStatusListener(gone);
+      setState(() => _behind = behind);
+    }
+    await opened;
     if (!mounted) return;
     // A send may have created a conversation or retitled one, and the chat's
     // menu may have deleted it: the list and any open search are read again.
@@ -691,6 +708,15 @@ class _ConversationListScreenState
               ? null
               : (conversation) =>
                     unawaited(_open(chat, conversation: conversation)),
+          onOpenCard: chat == null
+              ? null
+              : (conversation, rect) => unawaited(
+                  _open(
+                    chat,
+                    conversation: conversation,
+                    origin: IrisRouteOrigin(rect),
+                  ),
+                ),
           onOpenHit: chat == null
               ? null
               : (hit, conversation) =>
@@ -717,116 +743,119 @@ class _ConversationListScreenState
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _closeSearch();
         },
-        child: IrisScaffold(
-          overlayHeader: true,
-          headerExtent: _barExtent,
-          header: EntranceRise(
-            index: 1,
-            child: _HomeBar(
-              demo: ref.watch(demoModeProvider),
-              collapse: _collapse,
-              profile: profile,
-              // The pill only opens something when there is a choice to make.
-              onProfile: profiles.length > 1
-                  ? () => unawaited(showProfilePicker(context, ref))
-                  : null,
-              onSettings: () => unawaited(
-                Navigator.of(context).push(
-                  IrisPageRoute<void>(builder: (_) => const SettingsScreen()),
+        child: _HomeBehind(
+          route: _behind,
+          child: IrisScaffold(
+            overlayHeader: true,
+            headerExtent: _barExtent,
+            header: EntranceRise(
+              index: 1,
+              child: _HomeBar(
+                demo: ref.watch(demoModeProvider),
+                collapse: _collapse,
+                profile: profile,
+                // The pill only opens something when there is a choice to make.
+                onProfile: profiles.length > 1
+                    ? () => unawaited(showProfilePicker(context, ref))
+                    : null,
+                onSettings: () => unawaited(
+                  Navigator.of(context).push(
+                    IrisPageRoute<void>(builder: (_) => const SettingsScreen()),
+                  ),
                 ),
+                // Search lives on the Sessions tab only; it opens the field in the list.
+                onSearch: tab == HomeTab.sessions || !hasTabs
+                    ? _openSearch
+                    : null,
+                searchField: _searchOpen
+                    ? SearchField(
+                        controller: _search,
+                        focusNode: _searchFocus,
+                        searching: serverHits?.isLoading ?? false,
+                        onCancel: _closeSearch,
+                      )
+                    : null,
+                linkState: linkState,
+                headline: headline,
+                onGateway: openGateway,
               ),
-              // Search lives on the Sessions tab only; it opens the field in the list.
-              onSearch: tab == HomeTab.sessions || !hasTabs
-                  ? _openSearch
-                  : null,
-              searchField: _searchOpen
-                  ? SearchField(
-                      controller: _search,
-                      focusNode: _searchFocus,
-                      searching: serverHits?.isLoading ?? false,
-                      onCancel: _closeSearch,
-                    )
-                  : null,
-              linkState: linkState,
-              headline: headline,
-              onGateway: openGateway,
             ),
-          ),
-          body: Column(
-            children: [
-              // The bar floats over the body, so with tabs the column starts below it.
-              if (hasTabs)
-                ValueListenableBuilder<double>(
-                  valueListenable: _barExtent,
-                  builder: (context, extent, _) => SizedBox(height: extent),
-                ),
-              // The hero folds away as the Sessions rows scroll; the other tabs keep it
-              // open.
-              if (hasTabs && !_searchOpen)
-                ValueListenableBuilder<double>(
-                  valueListenable: _collapse,
-                  builder: (context, t, child) => ClipRect(
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      heightFactor: 1 - t,
-                      child: Opacity(
-                        opacity: (1 - t * 1.4).clamp(0.0, 1.0),
-                        child: child,
-                      ),
-                    ),
+            body: Column(
+              children: [
+                // The bar floats over the body, so with tabs the column starts below it.
+                if (hasTabs)
+                  ValueListenableBuilder<double>(
+                    valueListenable: _barExtent,
+                    builder: (context, extent, _) => SizedBox(height: extent),
                   ),
-                  child: hero,
-                ),
-              if (hasTabs && !_searchOpen)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    context.window.gutter,
-                    0,
-                    context.window.gutter,
-                    IrisSpace.sm,
-                  ),
-                  child: EntranceRise(
-                    index: 2,
-                    child: IrisSegmented<HomeTab>(
-                      values: tabs,
-                      selected: tab,
-                      labelOf: (value) => value.label,
-                      onChanged: (value) {
-                        unawaited(IrisHaptics.selection());
-                        _searchFocus.unfocus();
-                        // Each visit to a tab starts with the hero open.
-                        if (value != tab) _collapse.value = 0;
-                        ref.read(homeTabProvider.notifier).select(value);
-                      },
-                    ),
-                  ),
-                ),
-              Expanded(
-                child: Stack(
-                  children: [
-                    switch (tab) {
-                      HomeTab.sessions => sessions,
-                      HomeTab.scheduled => const ScheduledTab(),
-                      HomeTab.tasks => const TasksTab(),
-                    },
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: EntranceRise(
-                        index: 7,
-                        child: _NewChatBar(
-                          enabled: chat != null && canStartChat,
-                          onTap: chat == null || !canStartChat
-                              ? null
-                              : () => unawaited(_open(chat)),
+                // The hero folds away as the Sessions rows scroll; the other tabs keep it
+                // open.
+                if (hasTabs && !_searchOpen)
+                  ValueListenableBuilder<double>(
+                    valueListenable: _collapse,
+                    builder: (context, t, child) => ClipRect(
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        heightFactor: 1 - t,
+                        child: Opacity(
+                          opacity: (1 - t * 1.4).clamp(0.0, 1.0),
+                          child: child,
                         ),
                       ),
                     ),
-                  ],
+                    child: hero,
+                  ),
+                if (hasTabs && !_searchOpen)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      context.window.gutter,
+                      0,
+                      context.window.gutter,
+                      IrisSpace.sm,
+                    ),
+                    child: EntranceRise(
+                      index: 2,
+                      child: IrisSegmented<HomeTab>(
+                        values: tabs,
+                        selected: tab,
+                        labelOf: (value) => value.label,
+                        onChanged: (value) {
+                          unawaited(IrisHaptics.selection());
+                          _searchFocus.unfocus();
+                          // Each visit to a tab starts with the hero open.
+                          if (value != tab) _collapse.value = 0;
+                          ref.read(homeTabProvider.notifier).select(value);
+                        },
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: Stack(
+                    children: [
+                      switch (tab) {
+                        HomeTab.sessions => sessions,
+                        HomeTab.scheduled => const ScheduledTab(),
+                        HomeTab.tasks => const TasksTab(),
+                      },
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: EntranceRise(
+                          index: 7,
+                          child: _NewChatBar(
+                            enabled: chat != null && canStartChat,
+                            onTap: chat == null || !canStartChat
+                                ? null
+                                : () => unawaited(_open(chat)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1210,6 +1239,51 @@ class _Hero extends StatelessWidget {
   }
 }
 
+/// Home's layer while a chat grows out of one of its cards: it sinks to 94%,
+/// blurs and darkens, and comes back as the chat steps back.
+///
+/// The tree is the same at rest, so home keeps its state; at rest the scale is
+/// 1 and the blur and shade are off, which costs nothing.
+class _HomeBehind extends StatelessWidget {
+  const _HomeBehind({required this.route, required this.child});
+
+  final Animation<double>? route;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final route = this.route ?? kAlwaysDismissedAnimation;
+    return AnimatedBuilder(
+      animation: route,
+      builder: (context, child) {
+        // The same shape as the route: the Calm curve out, flipped back.
+        final curve = route.status == AnimationStatus.reverse
+            ? IrisPageRoute.calmCurve.flipped
+            : IrisPageRoute.calmCurve;
+        final t = curve.transform(route.value);
+        final scale = 1 - .06 * t;
+        return Transform(
+          key: const ValueKey('home-behind'),
+          alignment: Alignment.center,
+          transform: Matrix4.diagonal3Values(scale, scale, 1),
+          child: ImageFiltered(
+            enabled: t > 0,
+            imageFilter: ImageFilter.blur(sigmaX: 3 * t, sigmaY: 3 * t),
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                color: Color.fromRGBO(0, 0, 0, .15 * t),
+              ),
+              child: child,
+            ),
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
 /// The floating composer that starts a new conversation: a frosted pill the
 /// rows scroll under, with a near-white send circle.
 class _NewChatBar extends StatelessWidget {
@@ -1300,6 +1374,7 @@ class _ConversationList extends StatelessWidget {
     required this.more,
     required this.loadingMore,
     required this.onOpen,
+    required this.onOpenCard,
     required this.scroll,
     required this.search,
     required this.searchOpen,
@@ -1346,6 +1421,9 @@ class _ConversationList extends StatelessWidget {
   final List<ConversationSummary> more;
   final bool loadingMore;
   final ValueChanged<ConversationSummary>? onOpen;
+
+  /// A card was tapped: the chat grows out of the card's rect on screen.
+  final void Function(ConversationSummary conversation, Rect card)? onOpenCard;
   final ScrollController scroll;
   final TextEditingController search;
 
@@ -1614,16 +1692,28 @@ class _ConversationList extends StatelessWidget {
               gone: gone.contains(conversation.id),
               child: Padding(
                 padding: EdgeInsets.fromLTRB(gutter, 0, gutter, _cardGap),
-                child: ConversationRow(
-                  title: titles[conversation.id] ?? conversation.title,
-                  subtitle: _subtitle(conversation, now),
-                  pinned: pinned,
-                  lifted: lifted == conversation.id,
-                  live: live[conversation.id],
-                  onTap: open == null ? null : () => open(conversation),
-                  onLongPress: onActions == null
-                      ? null
-                      : () => onActions!(conversation),
+                child: Builder(
+                  builder: (card) => ConversationRow(
+                    title: titles[conversation.id] ?? conversation.title,
+                    subtitle: _subtitle(conversation, now),
+                    pinned: pinned,
+                    lifted: lifted == conversation.id,
+                    live: live[conversation.id],
+                    onTap: switch ((onOpenCard, open)) {
+                      (final grow?, _) => () {
+                        final box = card.findRenderObject()! as RenderBox;
+                        grow(
+                          conversation,
+                          box.localToGlobal(Offset.zero) & box.size,
+                        );
+                      },
+                      (null, final open?) => () => open(conversation),
+                      _ => null,
+                    },
+                    onLongPress: onActions == null
+                        ? null
+                        : () => onActions!(conversation),
+                  ),
                 ),
               ),
             ),

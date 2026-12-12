@@ -104,6 +104,17 @@ final class _CalmSpringCurve extends Curve {
   double transformInternal(double t) => _step(2 * math.pi * t) / _end;
 }
 
+/// Where a page grows from: a card's rect on screen and its corner radius.
+///
+/// The route keeps only these numbers, never the card's widget or context, so
+/// it can still step back after the card is gone.
+final class IrisRouteOrigin {
+  const IrisRouteOrigin(this.rect, {this.radius = 28});
+
+  final Rect rect;
+  final double radius;
+}
+
 /// The page push, drawn the same way on every platform.
 ///
 /// This is the design's own transition, not the platform's. The incoming page
@@ -121,9 +132,13 @@ final class _CalmSpringCurve extends Curve {
 /// fight it. Under reduced motion the page appears with no movement at all,
 /// and the edge swipe still goes back once released past half way.
 final class IrisPageRoute<T> extends PageRoute<T> {
-  IrisPageRoute({required this.builder, super.settings});
+  IrisPageRoute({required this.builder, super.settings, this.origin});
 
   final WidgetBuilder builder;
+
+  /// When set, the page grows out of this rect instead of sliding in, and
+  /// steps back (down, smaller, fading) when it goes.
+  final IrisRouteOrigin? origin;
 
   /// The route's curve: the Calm move spring over 550 ms.
   static const Curve calmCurve = _CalmSpringCurve();
@@ -139,6 +154,9 @@ final class IrisPageRoute<T> extends PageRoute<T> {
 
   @visibleForTesting
   static const Key dimKey = ValueKey<String>('iris-page-dim');
+
+  @visibleForTesting
+  static const Key stepKey = ValueKey<String>('iris-page-step');
 
   @override
   Color? get barrierColor => null;
@@ -261,6 +279,10 @@ final class IrisPageRoute<T> extends PageRoute<T> {
       child: _EdgeSwipeBack(route: this, still: false, child: child),
     );
 
+    if (origin case final origin?) {
+      return _grown(animation, primary, origin, beneath);
+    }
+
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -302,6 +324,66 @@ final class IrisPageRoute<T> extends PageRoute<T> {
       ],
     );
   }
+}
+
+extension on IrisPageRoute<dynamic> {
+  /// A page with an origin: it grows out of the card while pushing, and
+  /// steps back while popping or following a swipe. No dim and no slide.
+  Widget _grown(
+    Animation<double> raw,
+    Animation<double> shaped,
+    IrisRouteOrigin origin,
+    Widget page,
+  ) => AnimatedBuilder(
+    animation: raw,
+    builder: (context, child) {
+      final t = shaped.value;
+      final growing =
+          !popGestureInProgress &&
+          (raw.status == AnimationStatus.forward || raw.status.isCompleted);
+      if (growing) {
+        return ClipRRect(
+          clipper: _GrowClip(origin, t),
+          child: Opacity(
+            // The content arrives over the first 300 ms.
+            opacity: (raw.value * 550 / 300).clamp(0.0, 1.0),
+            child: child,
+          ),
+        );
+      }
+      final scale = .96 + .04 * t;
+      return Opacity(
+        // Holds for the first 100 ms of the 550, then fades over 450.
+        opacity: (raw.value * 550 / 450).clamp(0.0, 1.0),
+        child: Transform(
+          key: IrisPageRoute.stepKey,
+          alignment: Alignment.center,
+          transform: Matrix4.translationValues(0, 40 * (1 - t), 0)
+            ..multiply(Matrix4.diagonal3Values(scale, scale, 1)),
+          child: child,
+        ),
+      );
+    },
+    child: page,
+  );
+}
+
+/// The growing page's clip: from the card's rect and radius to the screen.
+class _GrowClip extends CustomClipper<RRect> {
+  const _GrowClip(this.origin, this.t);
+
+  final IrisRouteOrigin origin;
+  final double t;
+
+  @override
+  RRect getClip(Size size) => RRect.fromRectAndRadius(
+    Rect.lerp(origin.rect, Offset.zero & size, t)!,
+    Radius.circular(origin.radius * (1 - t)),
+  );
+
+  @override
+  bool shouldReclip(_GrowClip oldClipper) =>
+      oldClipper.t != t || oldClipper.origin != origin;
 }
 
 /// The strip along a page's left edge that takes it back.

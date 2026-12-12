@@ -2,7 +2,6 @@
 /// branch record, generated-display signals). Home's list and a tap on a notification open a chat the same way.
 library;
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/device_state.dart';
@@ -50,15 +49,17 @@ VoiceHost? voiceHostFor(WidgetRef ref, String? storedId) {
 }
 
 /// The route to the conversation [conversationId] (a new chat when null). [pushTap] is the notification
-/// that opened it, if one did; its button is applied once the chat is open.
-Route<void> chatRoute(
+/// that opened it, if one did; its button is applied once the chat is open. [origin] is the card it grows out of.
+IrisPageRoute<void> chatRoute(
   ChatBackend chat, {
   String? conversationId,
   String? title,
   BranchRecord? branch,
   ChatMenuHooks? menu,
   PushTap? pushTap,
+  IrisRouteOrigin? origin,
 }) => IrisPageRoute<void>(
+  origin: origin,
   // A consumer, so the voice button appears when the capability read lands even if the chat opened before it did.
   builder: (_) => Consumer(
     builder: (context, ref, _) => ChatScreen(

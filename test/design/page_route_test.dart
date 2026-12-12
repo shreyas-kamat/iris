@@ -167,6 +167,125 @@ void main() {
     expect(find.text('second'), findsNothing);
   });
 
+  group('a page with an origin', () {
+    const origin = IrisRouteOrigin(Rect.fromLTWH(16, 300, 358, 72));
+    Finder page() => find.byKey(const Key('page'));
+    RRect clipOf(WidgetTester tester) {
+      final clip = tester.widget<ClipRRect>(
+        find.ancestor(of: page(), matching: find.byType(ClipRRect)).first,
+      );
+      return clip.clipper!.getClip(tester.getSize(find.byType(Navigator)));
+    }
+
+    void pushOrigin() => unawaited(
+      navigator.currentState!.push(
+        IrisPageRoute<void>(
+          origin: origin,
+          builder: (_) =>
+              const SizedBox.expand(child: Text('page', key: Key('page'))),
+        ),
+      ),
+    );
+
+    testWidgets('grows out of that rect', (tester) async {
+      await pump(tester);
+      pushOrigin();
+      // The first frame lays the route out offstage (for heroes).
+      await tester.pump();
+      await tester.pump();
+      expect(
+        clipOf(tester),
+        RRect.fromRectAndRadius(origin.rect, const Radius.circular(28)),
+      );
+      // No slide: the page is laid out where it will rest.
+      expect(tester.getTopLeft(page()), Offset.zero);
+      await tester.pump(const Duration(milliseconds: 550));
+      final size = tester.getSize(find.byType(Navigator));
+      expect(
+        clipOf(tester),
+        RRect.fromRectAndRadius(Offset.zero & size, Radius.zero),
+      );
+      expect(tester.getTopLeft(page()), Offset.zero);
+    });
+
+    testWidgets('popping it steps back: down 40, .96, fading', (tester) async {
+      await pump(tester);
+      pushOrigin();
+      await tester.pumpAndSettle();
+      navigator.currentState!.pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 275));
+      final step = tester.widget<Transform>(
+        find.ancestor(of: page(), matching: find.byKey(IrisPageRoute.stepKey)),
+      );
+      final dy = step.transform.getTranslation().y;
+      final scale = step.transform.entry(0, 0);
+      expect(dy, inExclusiveRange(0, 40));
+      expect(scale, inExclusiveRange(.96, 1));
+      final fade = tester.widget<Opacity>(
+        find.ancestor(of: page(), matching: find.byType(Opacity)).first,
+      );
+      expect(fade.opacity, lessThan(1));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(page(), findsNothing);
+    });
+
+    testWidgets('the edge swipe still takes it back', (tester) async {
+      await pump(tester);
+      pushOrigin();
+      await tester.pumpAndSettle();
+      await tester.dragFrom(
+        const Offset(5, 300),
+        Offset(width(tester) * .6, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(page(), findsNothing);
+    });
+
+    testWidgets('under reduced motion it cuts both ways', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigator,
+          theme: theme.materialTheme,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: IrisTheme(
+              data: theme,
+              child: Material(type: MaterialType.transparency, child: child),
+            ),
+          ),
+          home: const SizedBox(),
+        ),
+      );
+      pushOrigin();
+      await tester.pump();
+      await tester.pump();
+      expect(page(), findsOneWidget);
+      expect(
+        find.ancestor(of: page(), matching: find.byType(ClipRRect)),
+        findsNothing,
+      );
+      navigator.currentState!.pop();
+      await tester.pump();
+      await tester.pump();
+      expect(page(), findsNothing);
+    });
+
+    testWidgets('without an origin a page still slides in', (tester) async {
+      await pump(tester);
+      unawaited(
+        navigator.currentState!.push(
+          IrisPageRoute<void>(
+            builder: (_) => const Text('page', key: Key('page')),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.getTopLeft(page()).dx, greaterThan(0));
+    });
+  });
+
   test('the route curve is the calm spring: starts at 0, ends at 1, never '
       'overshoots', () {
     const c = IrisPageRoute.calmCurve;
