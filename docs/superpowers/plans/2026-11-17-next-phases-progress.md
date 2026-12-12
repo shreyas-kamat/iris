@@ -39,7 +39,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | CH3 | Task 9: send, think, arrive | Opus | done | dfa2f2a |
 | CH4 | Task 10: goldens, gallery, design language (10.1's B2) | Haiku | done | ab6cbb1 |
 | CH5 | Task 11: device pass (10.1's B3; 10.3's card open, Step back and lit edge) | Sonnet | done | 8a51066 |
-| CH6 | Task 12: final review, PR | Opus | todo | |
+| CH6 | Task 12: final review, PR | Opus | doing | 4a0daa2 |
 | 10.5 | Settings as pages (`feat/redesign-settings`) | | | |
 | ST-mock | Browser mockups of every section page, approved | Opus | todo | |
 | ST-plan | Implementation plan with segment table | Opus | todo | |
@@ -845,3 +845,20 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 ### segment CH5 complete
 
 - Next segment: CH6 on **Opus**: Task 12 of `2026-12-12-redesign-chat.md` (final review, then ask about the PR).
+
+### CH6 - doing - 2026-12-12 - Opus
+
+- Commits: 4a0daa2 fix(chat): TalkBack reads tool cards, Thought process and slash suggestions once
+- Review: self-review (no subagents, the user's rule) of `git diff origin/feat/push...HEAD -- lib` against the spec's
+  Chat section and the plan's Global Constraints and Review Focus. Fixed, each with a test that failed first: a tool
+  card's label read its name, arguments and state a second time (now "terminal, Done"; the arguments and output are
+  read only when the card is open); "Thought process" was read twice; a slash suggestion read its name and description
+  twice. Tests: "TalkBack reads a tool card once, without its arguments", "TalkBack reads "Thought process" once",
+  "TalkBack reads a slash suggestion once".
+- Checked, no change: mono only in code, tool names and arguments, commands, env var names and the code-entry cells;
+  no tracked capitals; no `palette.accent` in the chat's own widgets.
+- Deferred minor: `ConnectionCard` (the rare connect-a-service card in the chat footer) still uses `palette.accent`
+  for its Skip, Reopen and step marks; it was not in the 10.4 plan. For 10.6 or the user.
+- Still unseen on a phone: the new-chat keyboard fix (8a51066); covered by its test.
+- Verified: `flutter test --exclude-tags live` 2449 passed, 4 skipped, 0 failed; `flutter analyze` No issues found.
+- Next: the user decides whether to push `feat/redesign-chat` and open the PR into `feat/push`.
