@@ -62,6 +62,29 @@ void main() {
     expect(find.text('hello'), findsOneWidget);
   });
 
+  testWidgets('five lines of text: the newest entry stays above the pill', (
+    tester,
+  ) async {
+    backend.historyResult = Ok([
+      for (var i = 0; i < 12; i++) AssistantTurn(id: '$i', text: 'reply $i'),
+    ]);
+    await tester.pumpWidget(
+      themed(ChatScreen(backend: backend, conversationId: 'stored-1')),
+    );
+    await settle(tester);
+    await settle(tester);
+    final pill = find.byKey(const ValueKey('composer-pill'));
+    final before = tester.getSize(pill).height;
+    await tester.enterText(find.byType(EditableText), 'a\nb\nc\nd\ne');
+    await settle(tester);
+    await settle(tester);
+    expect(tester.getSize(pill).height, greaterThan(before));
+    expect(
+      tester.getRect(find.text('reply 11')).bottom,
+      lessThanOrEqualTo(tester.getRect(pill).top),
+    );
+  });
+
   testWidgets('a streamed reply appears as it arrives', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(

@@ -671,3 +671,4 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 
 - Branch `feat/redesign-chat` at 9cfe9a8, matching the log. Next: Task 5 of `2026-12-12-redesign-chat.md`.
 - Task 5 done: 181 tests in the seven touched and neighbouring files passed; analyze clean. Ruling: the chips, model and ring were moved out of the box already in this task (the pill has no row for them); Task 6 gives them their look. Next: Task 6.
+- Task 6 done: chat widget, ring, screen, attachment, offline, voice and demo tests passed; analyze clean. Rulings: (1) the under-row is 44 high, not 32, so model and ring are full-size targets; (2) offline dims the pill's contents, not the glass, which would lose its blur; (3) voice now stays, dimmed, while offline (it was hidden); (4) the chip's size line is Geist 12, not mono. Next: Task 7.

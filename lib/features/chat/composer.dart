@@ -191,7 +191,6 @@ class Composer extends StatelessWidget {
         final showVoice =
             voiceMode &&
             onVoice != null &&
-            !offline &&
             !running &&
             !canSend &&
             attachments.isEmpty;
@@ -267,46 +266,55 @@ class Composer extends StatelessWidget {
         return Padding(
           // The scaffold already clears the home indicator and the keyboard,
           // so only the gutter and a little air are added here.
-          padding: const EdgeInsets.fromLTRB(
-            16,
-            IrisSpace.sm,
-            16,
-            IrisSpace.xs,
-          ),
+          padding: const EdgeInsets.fromLTRB(16, IrisSpace.sm, 16, 0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final command in matching)
-                IrisPressable(
-                  onTap: () => _choose(command),
-                  semanticLabel: '${command.name}, ${command.description}',
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: IrisSpace.xs),
-                    child: Row(
-                      children: [
-                        Text(
-                          command.name,
-                          style: theme.typography.code.copyWith(
-                            color: palette.ink,
-                          ),
-                        ),
-                        const SizedBox(width: IrisSpace.sm),
-                        Expanded(
-                          child: Text(
-                            command.description,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.typography.caption.copyWith(
-                              color: palette.inkMuted,
+              if (matching.isNotEmpty) ...[
+                IrisGlassBox(
+                  frosted: true,
+                  borderRadius: BorderRadius.circular(20),
+                  padding: const EdgeInsets.symmetric(horizontal: IrisSpace.md),
+                  child: Column(
+                    children: [
+                      for (final command in matching)
+                        IrisPressable(
+                          onTap: () => _choose(command),
+                          semanticLabel:
+                              '${command.name}, ${command.description}',
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: IrisSpace.xs,
+                            ),
+                            child: Row(
+                              children: [
+                                Text(
+                                  command.name,
+                                  style: theme.typography.code.copyWith(
+                                    color: palette.ink,
+                                  ),
+                                ),
+                                const SizedBox(width: IrisSpace.sm),
+                                Expanded(
+                                  child: Text(
+                                    command.description,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.typography.caption.copyWith(
+                                      color: palette.inkMuted,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
-              if (matching.isNotEmpty) const SizedBox(height: IrisSpace.xs),
+                const SizedBox(height: IrisSpace.sm),
+              ],
               if (attachments.isNotEmpty) ...[
                 SizedBox(
                   height: 52,
@@ -326,10 +334,19 @@ class Composer extends StatelessWidget {
                   ),
                 ),
                 if (attachments.length >= Attachment.maxPerMessage)
-                  const IrisLabel('5 / 5 files', small: true),
+                  Text(
+                    '5 / 5 files',
+                    style: theme.typography.body.copyWith(
+                      fontSize: 12,
+                      color: palette.inkMuted,
+                    ),
+                  ),
                 const SizedBox(height: IrisSpace.sm),
               ],
-              if (showVoice && action == ComposerAction.mic && !transcribing)
+              if (showVoice &&
+                  !offline &&
+                  action == ComposerAction.mic &&
+                  !transcribing)
                 const _VoiceTags(key: ValueKey('voice-tags')),
               if (recording != null || transcribing)
                 _RecordingBar(
@@ -347,130 +364,148 @@ class Composer extends StatelessWidget {
                   // Round at one line, a rounded box once the field grows.
                   borderRadius: BorderRadius.circular(28),
                   padding: const EdgeInsets.all(6),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      if (onAttach != null && !running)
-                        SizedBox.square(
-                          dimension: 44,
-                          child: _AttachButton(
-                            enabled: enabled,
-                            full:
-                                attachments.length >= Attachment.maxPerMessage,
-                            onPick: onAttach!,
-                          ),
-                        )
-                      else
-                        const SizedBox(width: IrisSpace.sm),
-                      Expanded(
-                        child: Container(
-                          constraints: const BoxConstraints(minHeight: 44),
-                          alignment: Alignment.centerLeft,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: IrisSpace.xs,
-                            vertical: IrisSpace.xs,
-                          ),
-                          // Borderless: the pill is the chrome.
-                          child: TextField(
-                            controller: controller,
-                            minLines: 1,
-                            maxLines: 5,
-                            keyboardType: TextInputType.multiline,
-                            cursorColor: palette.ink,
-                            style: fieldStyle,
-                            decoration: InputDecoration(
-                              isCollapsed: true,
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              disabledBorder: InputBorder.none,
-                              contentPadding: EdgeInsets.zero,
-                              hintText: 'Message Iris…',
-                              hintStyle: fieldStyle.copyWith(
-                                color: palette.inkMuted,
+                  // The contents dim, not the glass: an Opacity around a
+                  // BackdropFilter would lose the blur.
+                  child: Opacity(
+                    opacity: offline ? .6 : 1,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (onAttach != null && !running)
+                          SizedBox.square(
+                            dimension: 44,
+                            child: _AttachButton(
+                              enabled: enabled,
+                              full:
+                                  attachments.length >=
+                                  Attachment.maxPerMessage,
+                              onPick: onAttach!,
+                            ),
+                          )
+                        else
+                          const SizedBox(width: IrisSpace.sm),
+                        Expanded(
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 44),
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: IrisSpace.xs,
+                              vertical: IrisSpace.xs,
+                            ),
+                            // Borderless: the pill is the chrome.
+                            child: TextField(
+                              controller: controller,
+                              minLines: 1,
+                              maxLines: 5,
+                              keyboardType: TextInputType.multiline,
+                              cursorColor: palette.ink,
+                              style: fieldStyle,
+                              decoration: InputDecoration(
+                                isCollapsed: true,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
+                                contentPadding: EdgeInsets.zero,
+                                hintText: 'Message Iris…',
+                                hintStyle: fieldStyle.copyWith(
+                                  color: palette.inkMuted,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      AnimatedSwitcher(
-                        duration: motion,
-                        child: showVoice
-                            ? IrisPressable(
-                                key: const ValueKey('voice'),
-                                onTap: enabled ? onVoice : null,
-                                semanticLabel: 'Talk hands-free',
-                                ensureTapTarget: false,
-                                child: SizedBox.square(
-                                  dimension: 44,
-                                  child: ExcludeSemantics(
-                                    child: Icon(
-                                      Icons.graphic_eq,
-                                      size: 20,
-                                      color: palette.inkMuted,
+                        AnimatedSwitcher(
+                          duration: motion,
+                          child: showVoice
+                              ? _needsServer(
+                                  key: const ValueKey('voice'),
+                                  child: IrisPressable(
+                                    onTap: offline || !enabled ? null : onVoice,
+                                    semanticLabel: 'Talk hands-free',
+                                    ensureTapTarget: false,
+                                    child: SizedBox.square(
+                                      dimension: 44,
+                                      child: ExcludeSemantics(
+                                        child: Icon(
+                                          Icons.graphic_eq,
+                                          size: 20,
+                                          color: palette.inkMuted,
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                      AnimatedSwitcher(
-                        duration: motion,
-                        switchInCurve: IrisCurves.standard,
-                        transitionBuilder: (child, animation) => FadeTransition(
-                          opacity: animation,
-                          child: ScaleTransition(
-                            scale: Tween(
-                              begin: .9,
-                              end: 1.0,
-                            ).animate(animation),
-                            child: child,
-                          ),
+                                )
+                              : const SizedBox.shrink(),
                         ),
-                        child: offline && action == ComposerAction.mic
-                            ? Tooltip(
-                                key: const ValueKey('mic-offline'),
-                                message: needsServer,
-                                child: Semantics(
-                                  hint: needsServer,
-                                  child: button,
+                        AnimatedSwitcher(
+                          duration: motion,
+                          switchInCurve: IrisCurves.standard,
+                          transitionBuilder: (child, animation) =>
+                              FadeTransition(
+                                opacity: animation,
+                                child: ScaleTransition(
+                                  scale: Tween(
+                                    begin: .9,
+                                    end: 1.0,
+                                  ).animate(animation),
+                                  child: child,
                                 ),
-                              )
-                            : button,
-                      ),
-                    ],
+                              ),
+                          child: action == ComposerAction.mic
+                              ? _needsServer(
+                                  key: const ValueKey('mic-slot'),
+                                  child: button,
+                                )
+                              : button,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              // The model and the context, under the pill.
-              if (recording == null && !transcribing)
-                Padding(
+              // The model and the context, under the pill. 44 high, not the
+              // mockup's 32, so both are full-size targets.
+              SizedBox(
+                height: 44,
+                child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(
                     children: [
-                      if (model case final model?)
-                        Flexible(
-                          child: offline
-                              ? Tooltip(
-                                  message: needsServer,
-                                  child: Semantics(
-                                    hint: needsServer,
-                                    child: _ModelChip(model: model),
-                                  ),
-                                )
-                              : _ModelChip(model: model, onTap: onModel),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: switch (model) {
+                            null => null,
+                            final model => _needsServer(
+                              child: _ModelChip(
+                                model: model,
+                                onTap: offline ? null : onModel,
+                              ),
+                            ),
+                          },
                         ),
-                      const Spacer(),
+                      ),
                       if (contextUsage case final usage?)
                         _ContextRing(usage: usage, onTap: onContext),
                     ],
                   ),
                 ),
+              ),
             ],
           ),
         );
       },
     );
   }
+
+  /// Says why [child] is off while the server is away.
+  Widget _needsServer({required Widget child, Key? key}) => offline
+      ? Tooltip(
+          key: key,
+          message: needsServer,
+          child: Semantics(hint: needsServer, child: child),
+        )
+      : KeyedSubtree(key: key, child: child);
 
   static String _busyHint(SendKind kind) => switch (kind) {
     SendKind.queue => 'Queue, sends after the running reply',
@@ -491,43 +526,33 @@ class _ModelChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final type = context.type;
     return IrisPressable(
       onTap: onTap,
       semanticLabel: 'Model: $model',
-      ensureTapTarget: false,
-      child: Container(
-        height: IrisSize.controlSmall,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          borderRadius: const BorderRadius.all(IrisRadius.full),
-          border: Border.all(color: palette.line, width: IrisStroke.hairline),
-        ),
-        child: ExcludeSemantics(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  model,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.codeSmall.copyWith(
-                    fontSize: 12,
-                    color: palette.inkMuted,
-                  ),
-                ),
-              ),
-              if (onTap != null) ...[
-                const SizedBox(width: IrisSpace.xs),
-                Icon(
-                  Icons.keyboard_arrow_down,
-                  size: 12,
+      child: ExcludeSemantics(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                model,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.type.body.copyWith(
+                  fontSize: 13,
                   color: palette.inkMuted,
                 ),
-              ],
+              ),
+            ),
+            if (onTap != null) ...[
+              const SizedBox(width: IrisSpace.xs),
+              Icon(
+                Icons.keyboard_arrow_down,
+                size: 14,
+                color: palette.inkMuted,
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -574,8 +599,8 @@ class _ActionButton extends StatelessWidget {
   );
 }
 
-/// The context window as a ring beside the model chip. Tapping it opens the
-/// numbers.
+/// The context window as a percentage and a ring under the pill. Tapping it
+/// opens the numbers.
 class _ContextRing extends StatelessWidget {
   const _ContextRing({required this.usage, this.onTap});
 
@@ -586,11 +611,11 @@ class _ContextRing extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final percent = usage.percent.round();
-    // Accent until the window is nearly full, then needs-you: the one moment
+    // Grey until the window is nearly full, then needs-you: the one moment
     // the ring asks anything of the person.
     final tint = percent >= 90
         ? palette.colorFor(AgentState.waiting)
-        : palette.accent;
+        : palette.inkMuted;
     return IrisPressable(
       onTap: onTap,
       semanticLabel: 'Context window, $percent percent',
@@ -598,22 +623,16 @@ class _ContextRing extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Text(
+              '$percent%',
+              style: context.type.body.copyWith(fontSize: 12, color: tint),
+            ),
+            const SizedBox(width: 6),
             IrisRing(
               value: usage.percent / 100,
               semanticLabel: 'Context window, $percent percent',
-              size: 26,
               color: tint,
             ),
-            if (percent >= 50) ...[
-              const SizedBox(width: IrisSpace.xs),
-              Text(
-                '$percent%',
-                style: context.type.codeSmall.copyWith(
-                  fontSize: 11.5,
-                  color: percent >= 90 ? tint : palette.inkMuted,
-                ),
-              ),
-            ],
           ],
         ),
       ),

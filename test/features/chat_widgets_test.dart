@@ -1,8 +1,11 @@
 /// The pieces of a chat screen, one at a time.
 library;
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:iris/data/chat/attachment.dart';
 import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/design/components/controls.dart';
 import 'package:iris/design/components/dashed_border.dart';
@@ -832,6 +835,10 @@ void main() {
       bool offline = false,
       BusyMode mode = BusyMode.queue,
       VoidCallback? onSend,
+      String? model,
+      VoidCallback? onModel,
+      List<Attachment> files = const [],
+      List<SlashCommand> commands = const [],
     }) => themed(
       Align(
         alignment: Alignment.bottomCenter,
@@ -840,6 +847,11 @@ void main() {
           running: running,
           busyMode: mode,
           offline: offline,
+          model: model,
+          onModel: onModel,
+          attachments: files,
+          commands: commands,
+          contextUsage: const ContextUsage(percent: 34),
           onSend: onSend ?? () {},
           onStop: () {},
           onMic: dictation ? () {} : null,
@@ -992,6 +1004,170 @@ void main() {
         palette.inkInverse,
       );
       semantics.dispose();
+    });
+
+    final pill = find.byKey(const ValueKey('composer-pill'));
+
+    testWidgets('under the pill: model left, percentage then ring right', (
+      tester,
+    ) async {
+      var opened = 0;
+      await tester.pumpWidget(
+        composer(model: 'gpt-6.1-sol', onModel: () => opened++),
+      );
+      await tester.pumpAndSettle();
+      final name = find.text('gpt-6.1-sol');
+      final style = tester.widget<Text>(name).style!;
+      expect(style.fontSize, 13);
+      expect(style.color, palette.inkMuted);
+      expect(style.fontFamily, isNot(contains('Mono')));
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+      expect(
+        tester.getRect(name).top,
+        greaterThanOrEqualTo(tester.getRect(pill).bottom),
+      );
+      expect(
+        find.ancestor(of: name, matching: find.byType(IrisGlassBox)),
+        findsNothing,
+      );
+      expect(
+        tester.getCenter(name).dx,
+        lessThan(tester.getCenter(find.text('34%')).dx),
+      );
+      final button = find.ancestor(
+        of: name,
+        matching: find.byType(IrisPressable),
+      );
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(44));
+      await tester.tap(name);
+      expect(opened, 1);
+    });
+
+    testWidgets('the under-row stays while recording', (tester) async {
+      await tester.pumpWidget(
+        themed(
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Composer(
+              controller: text,
+              running: false,
+              onSend: () {},
+              onStop: () {},
+              onMic: () {},
+              model: 'gpt-6.1-sol',
+              recording: const Duration(seconds: 3),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('gpt-6.1-sol'), findsOneWidget);
+    });
+
+    testWidgets('attachments are chips above the pill, with the limit', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        composer(
+          files: [
+            for (var i = 0; i < 5; i++)
+              Attachment(name: 'f$i.txt', bytes: Uint8List(2048)),
+          ],
+        ),
+      );
+      expect(
+        tester.getRect(find.byType(AttachmentChip).first).bottom,
+        lessThanOrEqualTo(tester.getRect(pill).top - 8),
+      );
+      final count = tester.widget<Text>(find.text('5 / 5 files')).style!;
+      expect(count.fontSize, 12);
+      expect(count.color, palette.inkMuted);
+      final size = tester.widget<Text>(find.text('2 KB').first).style!;
+      expect(size.fontSize, 12);
+      expect(size.fontFamily, isNot(contains('Mono')));
+    });
+
+    testWidgets('slash suggestions float in a frosted card above the pill', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        composer(
+          commands: const [
+            SlashCommand(name: '/model', description: 'Switch model'),
+          ],
+        ),
+      );
+      await tester.enterText(find.byType(EditableText), '/mo');
+      await tester.pump();
+      final card = find.ancestor(
+        of: find.text('/model'),
+        matching: find.byType(IrisGlassBox),
+      );
+      final glass = tester.widget<IrisGlassBox>(card);
+      expect(glass.frosted, isTrue);
+      expect(glass.borderRadius, BorderRadius.circular(20));
+      expect(
+        tester.getRect(card).bottom,
+        lessThanOrEqualTo(tester.getRect(pill).top),
+      );
+    });
+
+    testWidgets('offline: the pill dims; model, voice and mic need a server', (
+      tester,
+    ) async {
+      var opened = 0;
+      await tester.pumpWidget(
+        composer(offline: true, model: 'gpt-5', onModel: () => opened++),
+      );
+      final dim = tester.widget<Opacity>(
+        find.descendant(of: pill, matching: find.byType(Opacity)).first,
+      );
+      expect(dim.opacity, .6);
+      expect(find.byTooltip(Composer.needsServer), findsNWidgets(3));
+      await tester.tap(find.text('gpt-5'), warnIfMissed: false);
+      await tester.tap(
+        find.byKey(const ValueKey('voice')),
+        warnIfMissed: false,
+      );
+      expect(opened, 0);
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+    });
+
+    testWidgets('a long model name at 320 pt and 200% text keeps the ring', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        themed(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 640),
+              textScaler: TextScaler.linear(2),
+              disableAnimations: true,
+            ),
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Composer(
+                controller: text,
+                running: false,
+                onSend: () {},
+                onStop: () {},
+                model: 'claude-opus-with-a-very-long-name · medium',
+                onModel: () {},
+                contextUsage: const ContextUsage(percent: 100),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(find.byType(IrisRing)).right, 320 - 16 - 12);
+      expect(
+        tester.getRect(find.text('100%')).right,
+        lessThan(tester.getRect(find.byType(IrisRing)).left),
+      );
     });
 
     testWidgets('no accent anywhere in the composer', (tester) async {

@@ -26,7 +26,7 @@ class AttachmentChip extends StatelessWidget {
   /// kept after a restart, so it shows the glyph.
   final Uint8List? bytes;
 
-  /// Size in bytes, shown in mono.
+  /// Size in bytes.
   final int? size;
 
   /// Shows a remove button. Null in a sent message.
@@ -103,8 +103,8 @@ class AttachmentChip extends StatelessWidget {
                   if (size case final size?)
                     Text(
                       sizeLabel(size),
-                      style: theme.typography.codeSmall.copyWith(
-                        fontSize: 10.5,
+                      style: theme.typography.caption.copyWith(
+                        fontSize: 12,
                         color: palette.inkMuted,
                       ),
                     ),
