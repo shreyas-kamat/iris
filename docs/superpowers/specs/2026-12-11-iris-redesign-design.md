@@ -210,6 +210,50 @@ Archived entry at the end; the floating frosted composer.
 - Needs-you and failed cards keep their colour.
 - Composer: frosted, floating, rounded fully; the model chip and buttons inside it in quiet glass.
 
+**Approved in mockups (CH-mock, 2026-12-12, `chat-v1.html` and `chat-v3.html`).** Values for the 10.4 plan:
+
+- **Header:** a frosted pill floating over the transcript, 16 from the sides, 56 high: back (44 pt), the small orb
+  (unchanged, about 26), the title (15 medium, one line) over the state word (12 medium; grey when Ready, the state
+  colour when Working, Needs you, Starting, Failed or Offline), and the More button. The transcript scrolls under it. A
+  branched chat says "Branched from <parent>" in one grey 12 line under the pill, the parent's name underlined.
+- **Your bubble:** brighter glass (Graphite: fill and border white at 10%; light: white with the page-tinted shadow),
+  radius 22, 22, 8, 22, padding 12 by 16, at most 78% wide. A steer keeps its dashed outline with no fill; its tag
+  ("Steered", "From queue", "Waiting for next step") is Geist 12 grey in sentence case, not mono capitals.
+- **Iris's reply:** "Iris" (13 medium grey) then text on the page, 15 at about 90% ink. Links and inline code are ink,
+  not the accent: links underlined in a faint line, inline code mono on a faint grey chip. Code blocks are glass,
+  radius 20, the language and Copy in Geist 12 grey above mono 12.5. "Thought process ›" is a grey 13 link.
+- **Tool card:** glass, radius 28, padding 12 by 16; an 11-radius grey tile (32) holding the check, the scan (running)
+  or the cross; the tool name in mono 13 over its arguments in mono 11.5 grey, one line; the status word in Geist 12:
+  "Running", "Done" grey, "Failed" and the cross in the failed colour. Tap to open the output, as today.
+- **Thinking bubble:** B1's wave and scan unchanged, in a glass pill.
+- **Needs-you and failed cards** (the user's choice: coloured edge): glass, radius 28, padding 16 by 20, the edge in the
+  state colour at about 55% (home's lit edge without the breathing); the label ("Approval needed", "Needs you · sudo",
+  "The turn stopped" with its cross) in the state colour; the question 16 medium; a command in mono on a faint grey
+  chip; buttons in ink (primary near-white on Graphite, near-black on light; the rest grey glass).
+- **Offline marker:** a grey 12 line between two hairlines ("Server offline · 10:02").
+- **Composer** (the user's layout, replacing the two-row box):
+  - A frosted pill, fully rounded, 56 high, 16 from the sides: **+** (attach), the field ("Message Iris…"), the
+    **voice-mode button** (an equaliser icon; starts a call), and **one action button** (40 pt, near-white on Graphite,
+    near-black on light).
+  - The action button is **dictation (mic) while the field is empty and send once there is text**. There is no
+    separate mic button.
+  - **Under the pill**, outside the glass, one row 32 high: the **model selector** on the left (grey 13, the model name
+    and a chevron; taps open the model sheet) and the **context usage** on the right: the **percentage, then the ring**
+    (grey 12; taps open the context sheet).
+  - Typing: the voice-mode button steps aside and comes back when the field is empty. Long text: the pill grows into a
+    radius-28 box, the buttons stay on the last line. While Iris replies: the action is Stop; once you type, it is the
+    queue or steer glyph with its word ("Queue", "Steer", Geist 12 grey) before it. Dictating: the pill becomes the
+    recording bar (cancel, red dot, time, level, done). Attachments: glass chips just above the pill. Offline: the pill
+    dims; model, voice mode and dictation are disabled, as today. The queue tray is a frosted card above the composer.
+- **New chat:** the orb (unchanged, 110), the serif "What should we work on?" (about 30), three suggestions as glass
+  cards, radius 28.
+- **Motion:** send, think and arrive as in the Motion table, played in `chat-v1.html` and approved: the bubble rises
+  from 70 px below at 90%, anchored bottom right; the thinking pill pops from 60%; the reply's lines fade up 6 px about
+  90 ms apart; reduced motion cuts all of it.
+- **Carried from 10.3** (device-pass items for 10.4): re-measure card-to-chat open and Step back on the G45 (try a
+  `SnapshotWidget` over home while the route moves if still over 17.5 ms); measure the lit edge's repaint with a
+  running chat.
+
 ### Settings
 
 The root page: the serif title, the connection card (the orb and "Connected"), then section buttons in glass groups.

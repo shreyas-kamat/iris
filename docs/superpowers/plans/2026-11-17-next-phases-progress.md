@@ -32,7 +32,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | HM5 | Task 11: device pass | Sonnet | done | f62f578 |
 | HM6 | Task 12: final review, PR | Opus | done | fe9e057 |
 | 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
-| CH-mock | Browser mockups, approved | Opus | doing | |
+| CH-mock | Browser mockups, approved | Opus | done | see journal |
 | CH-plan | Implementation plan with segment table | Opus | todo | |
 | CH-build | Per the plan; its device pass re-measures 10.3's card open and Step back (deferred from HM6) | per plan | todo | |
 | 10.5 | Settings as pages (`feat/redesign-settings`) | | | |
@@ -584,3 +584,23 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
   motion.
 - Open calls put to the user: composer A or B; decision and failed cards as a coloured edge on glass.
 - Next: the user's verdict on the mockup, then write the approved values into the spec's Chat section.
+
+### CH-mock - Chat mockups - done - 2026-12-12 - Opus
+
+- Mockups: `chat-v1.html` (the chat in every state, motion player) and `chat-v3.html` (the composer in the user's
+  layout), in `.superpowers/brainstorm/1897-1797065937/content/` (local).
+- The user's calls: the composer is a fully round pill (+, field, voice-mode button, one action button that is
+  dictation when empty and send when typed), with the model selector and the context percentage then ring in a row
+  under the pill, not above it; needs-you and failed cards keep their colour as a coloured edge on glass. The rest of
+  `chat-v1.html` stands as shown.
+- Approved values written into the spec's Chat section ("Approved in mockups").
+- Deviations: the spec said the model chip sits inside the composer; the user moved it under the pill, and dictation
+  and send now share one button (today they are two).
+- Decisions for later tasks: 10.3's deferred device items (card open and Step back frame times, lit edge repaint) are
+  in the Chat section for the plan's device pass.
+- Next: CH-plan (Opus).
+
+### segment CH-mock complete
+
+- Next segment: CH-plan on **Opus**: `superpowers:writing-plans` for 10.4 from the spec's Chat section, ending in a
+  segment table that replaces the CH-build row.
