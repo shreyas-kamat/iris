@@ -61,6 +61,7 @@ final class ChatState {
     this.queuePaused = false,
     this.busyMode = BusyMode.interrupt,
     this.offline = false,
+    this.history = 0,
   });
 
   final ChatPhase phase;
@@ -80,6 +81,12 @@ final class ChatState {
   /// whole conversation is shown.
   final HistoryCursor? earlier;
   final bool loadingEarlier;
+
+  /// Counts the times stored history replaced or extended [items]: a page read
+  /// on open or reconnect, an earlier page, a resume's replayed events. The
+  /// screen draws whatever is present after a change of it at rest; only
+  /// entries that arrive between changes rise or fade in.
+  final int history;
 
   /// The model the conversation runs on, when known.
   final String? model;
@@ -170,6 +177,7 @@ final class ChatState {
     bool? queuePaused,
     BusyMode? busyMode,
     bool? offline,
+    int? history,
   }) => ChatState(
     phase: phase ?? this.phase,
     items: items ?? this.items,
@@ -196,6 +204,7 @@ final class ChatState {
     queuePaused: queuePaused ?? this.queuePaused,
     busyMode: busyMode ?? this.busyMode,
     offline: offline ?? this.offline,
+    history: history ?? this.history,
   );
 
   /// The state after [event].
@@ -279,6 +288,7 @@ final class ChatState {
         queuePaused: queuePaused,
         busyMode: busyMode,
         offline: offline,
+        history: history + 1,
       );
 
   /// An earlier page, above what is shown.
@@ -309,6 +319,7 @@ final class ChatState {
     queuePaused: queuePaused,
     busyMode: busyMode,
     offline: offline,
+    history: history + 1,
   );
 
   /// The id of the last turn the person started: where "the last exchange"

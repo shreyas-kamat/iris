@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:iris/design/components/glass.dart';
 import 'package:iris/design/components/iris_voice_orb.dart';
+import 'package:iris/design/theme/iris_theme.dart';
+import 'package:iris/design/tokens/palette.dart';
 import 'package:iris/features/chat/composer.dart';
 
 import '../support/harness.dart';
@@ -18,6 +21,7 @@ void main() {
     Duration maxRecording = const Duration(minutes: 2),
     double? width,
     bool animated = false,
+    double scale = 1,
   }) async {
     final composer = Composer(
       controller: TextEditingController(),
@@ -38,17 +42,26 @@ void main() {
     );
     // Under reduced motion (the harness default) the level is throttled to
     // four a second against the wall clock, so the level tests animate.
-    if (animated) {
+    if (animated || scale != 1) {
       sized = MediaQuery(
-        data: const MediaQueryData(size: Size(390, 844)),
+        data: MediaQueryData(
+          size: const Size(390, 844),
+          textScaler: TextScaler.linear(scale),
+          disableAnimations: !animated,
+        ),
         child: sized,
       );
     }
     await tester.pumpWidget(themed(sized));
   }
 
-  IrisVoiceOrb orb(WidgetTester tester) =>
-      tester.widget<IrisVoiceOrb>(find.byType(IrisVoiceOrb));
+  final meter = find.byKey(const ValueKey('recording-level'));
+
+  /// The painter is private; its levels are what it draws.
+  List<double> levels(WidgetTester tester) =>
+      // ignore: avoid_dynamic_calls
+      (tester.widget<CustomPaint>(meter).painter as dynamic).levels
+          as List<double>;
 
   testWidgets('the mic shows while the field is empty', (tester) async {
     final semantics = tester.ensureSemantics();
@@ -57,7 +70,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('recording shows the time, Cancel and Stop in a taller bar', (
+  testWidgets('dictating turns the pill into the recording bar', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
@@ -65,18 +78,43 @@ void main() {
     var cancelled = false;
     await pump(
       tester,
-      recording: const Duration(seconds: 75),
+      recording: const Duration(seconds: 7),
       onStop: () => stopped = true,
       onCancel: () => cancelled = true,
     );
-    expect(find.text('1:15 / 2:00'), findsOneWidget);
+    final bar = find.byKey(const ValueKey('recording-bar'));
+    final glass = tester.widget<IrisGlassBox>(bar);
+    expect(glass.frosted, isTrue);
+    expect(glass.borderRadius, BorderRadius.circular(28));
+    expect(tester.getSize(bar).height, 56);
+
+    final palette = tester.element(bar).palette;
+    final dot = find.byKey(const ValueKey('recording-dot'));
+    expect(tester.getSize(dot), const Size(8, 8));
+    final box = tester.widget<Container>(dot).decoration! as BoxDecoration;
+    expect(box.color, palette.colorFor(AgentState.failed));
+    final clock = tester.widget<Text>(find.text('0:07 / 2:00')).style!;
+    expect(clock.fontSize, 13);
+    expect(clock.color, palette.inkMuted);
+    expect(clock.fontFeatures, contains(const FontFeature.tabularFigures()));
+
+    double x(Finder f) => tester.getCenter(f).dx;
+    final order = [
+      find.bySemanticsLabel('Cancel recording'),
+      dot,
+      find.text('0:07 / 2:00'),
+      meter,
+      find.bySemanticsLabel('Stop recording'),
+    ];
+    for (var i = 1; i < order.length; i++) {
+      expect(x(order[i - 1]), lessThan(x(order[i])), reason: 'item $i');
+    }
+    expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(find.byType(IrisVoiceOrb), findsNothing);
+
     await tester.tap(find.bySemanticsLabel('Stop recording'));
     await tester.tap(find.bySemanticsLabel('Cancel recording'));
     expect(stopped && cancelled, isTrue);
-    expect(
-      tester.getSize(find.byKey(const ValueKey('recording-bar'))).height,
-      72,
-    );
     semantics.dispose();
   });
 
@@ -89,7 +127,7 @@ void main() {
     expect(find.text('0:07 / 1:30'), findsOneWidget);
   });
 
-  testWidgets('recording shows a 46 pt listening orb, not the strip', (
+  testWidgets('the level meter follows the level, held in range', (
     tester,
   ) async {
     final level = StreamController<double>();
@@ -100,59 +138,57 @@ void main() {
       level: level.stream,
       animated: true,
     );
-
-    expect(find.byType(IrisVoiceOrb), findsOneWidget);
-    expect(find.byKey(const ValueKey('level-orb')), findsNothing);
-    expect(tester.getSize(find.byType(IrisVoiceOrb)), const Size(46, 46));
-    expect(orb(tester).mode, VoiceOrbMode.listening);
-
-    level.add(.1);
+    for (final (sent, held) in [(.7, .7), (4.0, 1.0), (-2.0, 0.0)]) {
+      level.add(sent);
+      await tester.pump();
+      expect(levels(tester).last, held);
+    }
+    // Only as many as there are bars are kept.
+    for (var i = 0; i < 40; i++) {
+      level.add(.5);
+    }
     await tester.pump();
-    expect(orb(tester).mode, VoiceOrbMode.listening);
-
-    level.add(.7);
-    await tester.pump();
-    expect(orb(tester).mode, VoiceOrbMode.hearing);
-    expect(orb(tester).level?.value, closeTo(.7, 1e-9));
-
-    level.add(.1);
-    await tester.pump();
-    expect(orb(tester).mode, VoiceOrbMode.listening);
+    expect(levels(tester), hasLength(18));
   });
 
-  testWidgets('a level outside 0 to 1 is held in range', (tester) async {
+  testWidgets('under reduced motion the level changes four times a second', (
+    tester,
+  ) async {
     final level = StreamController<double>();
     addTearDown(level.close);
-    await pump(
-      tester,
-      recording: Duration.zero,
-      level: level.stream,
-      animated: true,
-    );
-    level.add(4);
+    await pump(tester, recording: Duration.zero, level: level.stream);
+    level
+      ..add(.2)
+      ..add(.9);
     await tester.pump();
-    expect(orb(tester).level?.value, 1);
-    level.add(-2);
-    await tester.pump();
-    expect(orb(tester).level?.value, 0);
+    expect(levels(tester), [.2]);
   });
 
-  testWidgets('320 pt keeps the orb at 46', (tester) async {
-    await pump(tester, recording: const Duration(seconds: 5), width: 320);
-    expect(tester.takeException(), isNull);
-    expect(tester.getSize(find.byType(IrisVoiceOrb)), const Size(46, 46));
-    expect(
-      tester.getSize(find.byKey(const ValueKey('recording-bar'))).width,
-      lessThanOrEqualTo(320),
-    );
-  });
-
-  testWidgets('transcribing keeps the Stop slot empty', (tester) async {
+  testWidgets('transcribing says so and leaves the done slot empty', (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     await pump(tester, transcribing: true);
+    expect(find.text('Transcribing…'), findsOneWidget);
     expect(find.bySemanticsLabel('Stop recording'), findsNothing);
-    expect(find.bySemanticsLabel('Transcribing'), findsOneWidget);
-    expect(orb(tester).mode, VoiceOrbMode.thinking);
+    expect(find.bySemanticsLabel('Cancel recording'), findsNothing);
+    expect(tester.getSize(find.byKey(const ValueKey('recording-bar'))).height, 56);
     semantics.dispose();
+  });
+
+  testWidgets('320 pt and 200% text: nothing overflows', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final transcribing in [false, true]) {
+      await pump(
+        tester,
+        recording: const Duration(seconds: 5),
+        transcribing: transcribing,
+        width: 320,
+        scale: 2,
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 }

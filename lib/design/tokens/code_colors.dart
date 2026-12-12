@@ -37,10 +37,10 @@ final class IrisCodeColors {
     Color legible(Color color) => _legible(color, toward: p.ink, on: well);
     return IrisCodeColors(
       plain: p.ink,
-      // Colour is state, so code is not a rainbow: keywords take the accent,
-      // comments step back, and every other token stays in ink. A diff keeps
+      // Colour is state, so code is not a rainbow: comments step back and every
+      // other token stays in ink (the accent is the orb's alone). A diff keeps
       // its colours because there they carry meaning.
-      keyword: legible(p.accent),
+      keyword: p.ink,
       string: p.ink,
       number: p.ink,
       comment: legible(p.inkMuted),

@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +17,7 @@ import '../../data/genui/signals.dart';
 import '../../data/offline/outbox_engine.dart';
 import '../../data/push/push_intents.dart';
 import '../../design/components/controls.dart';
+import '../../design/components/glass.dart';
 import '../../design/components/iris_orb.dart';
 import '../../design/components/media_image.dart';
 import '../../design/components/primitives.dart';
@@ -201,6 +203,10 @@ class _ChatScreenState extends State<ChatScreen> {
     live: widget.live,
   );
   final _text = TextEditingController();
+
+  /// The heights of the floating header and footer, which the transcript pads for.
+  final _headerExtent = ValueNotifier<double>(0);
+  final _footerExtent = ValueNotifier<double>(0);
   bool _unarchived = false;
 
   /// The open voice call, if there is one.
@@ -244,6 +250,8 @@ class _ChatScreenState extends State<ChatScreen> {
     unawaited(_call?.end());
     _chat.dispose();
     _text.dispose();
+    _headerExtent.dispose();
+    _footerExtent.dispose();
     super.dispose();
   }
 
@@ -762,6 +770,10 @@ class _ChatScreenState extends State<ChatScreen> {
     builder: (context, state, _) => ForegroundChatMarker(
       storedId: _chat.conversationId,
       child: IrisScaffold(
+        overlayHeader: true,
+        headerExtent: _headerExtent,
+        overlayFooter: true,
+        footerExtent: _footerExtent,
         header: _ChatHeader(
           title: state.title ?? 'New conversation',
           turn: state.turn,
@@ -771,7 +783,14 @@ class _ChatScreenState extends State<ChatScreen> {
           onOpenParent: widget.branch == null ? null : _openParent,
           onMenu: () => unawaited(_openMenu(state)),
         ),
-        body: _body(context, state),
+        body: Stack(
+          children: [
+            Positioned.fill(child: _body(context, state)),
+            // A new chat has no transcript to shade off, and a shade would
+            // ride up with the keyboard over the suggestions.
+            if (!_isNewChat(state)) _underShade(context),
+          ],
+        ),
         footer: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -989,31 +1008,123 @@ class _ChatScreenState extends State<ChatScreen> {
     return const SizedBox.shrink(key: ValueKey('none'));
   }
 
+  /// Ids drawn at rest: everything present when stored history last replaced
+  /// or extended the transcript, and every entry once its arrival was drawn.
+  final _settled = <String>{};
+
+  /// Replies that arrived while the screen was open; their blocks keep fading
+  /// up as they stream.
+  final _fresh = <String>{};
+
+  /// [ChatState.history] as last drawn; null before the first ready frame.
+  int? _history;
+
+  /// The ids of [items] to draw arriving. A change of [history] settles all of
+  /// them first, so opening, loading earlier and a re-resume never animate.
+  /// The rest arrive once: their ids settle after the frame that draws them.
+  Set<String> _arrivals(List<TranscriptItem> items, int history) {
+    final ids = {for (final item in items) item.id};
+    if (history != _history) {
+      _history = history;
+      _settled
+        ..clear()
+        ..addAll(ids);
+      _fresh.clear();
+    } else {
+      // An id that leaves (an undone exchange) may come back on a new entry.
+      _settled.retainAll(ids);
+      _fresh.retainAll(ids);
+    }
+    final fresh = ids.difference(_settled);
+    if (fresh.isNotEmpty) {
+      _fresh.addAll([
+        for (final item in items)
+          if (item is AssistantTurn && fresh.contains(item.id)) item.id,
+      ]);
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _settled.addAll(fresh),
+      );
+    }
+    return {...fresh, ..._fresh};
+  }
+
+  /// Behind the row under the composer, from the pill's middle down to the
+  /// screen edge, so transcript cards scrolling beneath never meet the model
+  /// name or the ring. The footer floats over it.
+  Widget _underShade(BuildContext context) {
+    final window = context.window;
+    final palette = context.palette;
+    final inset = window.keyboardVisible
+        ? window.keyboardInset
+        : window.safeArea.bottom;
+    // Half the one-line pill (56), then the 44 row, then the inset.
+    final height = 28 + 44 + inset;
+    return Positioned(
+      key: const ValueKey('under-shade'),
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: height,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0, 28 / height, 1],
+              colors: [
+                palette.canvas.withValues(alpha: 0),
+                palette.canvas,
+                palette.canvas,
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static bool _isNewChat(ChatState state) =>
+      state.phase == ChatPhase.ready &&
+      state.items.isEmpty &&
+      state.pendingMark == PendingMark.none;
+
   Widget _body(BuildContext context, ChatState state) {
     switch (state.phase) {
       case ChatPhase.loading:
-        return const Center(
-          child: IrisOrb(state: AgentState.loading, size: 32),
+        return _clear(
+          const Center(child: IrisOrb(state: AgentState.loading, size: 32)),
         );
       case ChatPhase.failed:
-        return IrisEmptyState(
-          title: 'Could not open this conversation',
-          message: state.failure?.message ?? 'The dashboard did not return it.',
-          action: IrisButton(
-            label: 'Try again',
-            tone: IrisButtonTone.primary,
-            onPressed: () => unawaited(_chat.open()),
+        return _clear(
+          IrisEmptyState(
+            title: 'Could not open this conversation',
+            message:
+                state.failure?.message ?? 'The dashboard did not return it.',
+            action: IrisButton(
+              label: 'Try again',
+              tone: IrisButtonTone.primary,
+              onPressed: () => unawaited(_chat.open()),
+            ),
           ),
         );
       case ChatPhase.ready:
         final items = state.items;
         final pending = state.pendingMark;
+        // Before the empty state, so a new chat's first message still rises.
+        final arriving = _arrivals(items, state.history);
         // A chat resumed mid-run may have nothing loaded yet; the bubble says
         // the agent is at work, which the empty state would deny.
-        if (items.isEmpty && pending == PendingMark.none) {
-          return _EmptyConversation(
-            onSuggestion: _sendSuggestion,
-            suggestions: widget.suggestions ?? _suggestions,
+        if (_isNewChat(state)) {
+          return _between(
+            (top, bottom) => Padding(
+              padding: EdgeInsets.only(top: top),
+              child: _EmptyConversation(
+                bottom: bottom,
+                onSuggestion: _sendSuggestion,
+                suggestions: widget.suggestions ?? _suggestions,
+              ),
+            ),
           );
         }
         final hasEarlier = state.earlier != null;
@@ -1026,97 +1137,117 @@ class _ChatScreenState extends State<ChatScreen> {
         // Reversed, so the newest entry sits at the bottom and new output
         // appears where the eye already is; the way to earlier messages is
         // therefore the last item, at the top.
-        return ListView.separated(
-          reverse: true,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
-          itemCount: lead + items.length + (hasEarlier ? 1 : 0),
-          separatorBuilder: (_, _) => const SizedBox(height: 22),
-          itemBuilder: (context, row) {
-            // The trailing bubble, when there is one, is the bottom row.
-            if (lead == 1 && row == 0) {
+        return _between(
+          (top, bottom) => ListView.separated(
+            reverse: true,
+            padding: EdgeInsets.fromLTRB(16, top + 12, 16, bottom + 12),
+            itemCount: lead + items.length + (hasEarlier ? 1 : 0),
+            separatorBuilder: (_, _) => const SizedBox(height: 24),
+            itemBuilder: (context, row) {
+              // The trailing bubble, when there is one, is the bottom row.
+              if (lead == 1 && row == 0) {
+                return ReadableColumn(
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: PendingTurn(pending),
+                  ),
+                );
+              }
+              final index = row - lead;
+              if (index == items.length) {
+                return Center(
+                  child: IrisButton(
+                    label: 'Show earlier messages',
+                    tone: IrisButtonTone.ghost,
+                    busy: state.loadingEarlier,
+                    onPressed: () => unawaited(_chat.loadEarlier()),
+                  ),
+                );
+              }
+              final at = items.length - 1 - index;
+              final item = items[at];
+              // Only the turn still arriving carries the live state. Every other
+              // entry is finished and rests.
+              final live = item is AssistantTurn && item.streaming
+                  ? liveState
+                  : null;
+              // Full readable width, so replies sit at the left edge and the
+              // person's bubbles at the right, instead of each entry shrinking
+              // to its own width inside the centred column.
               return ReadableColumn(
                 child: SizedBox(
                   width: double.infinity,
-                  child: PendingTurn(pending),
-                ),
-              );
-            }
-            final index = row - lead;
-            if (index == items.length) {
-              return Center(
-                child: IrisButton(
-                  label: 'Show earlier messages',
-                  tone: IrisButtonTone.ghost,
-                  busy: state.loadingEarlier,
-                  onPressed: () => unawaited(_chat.loadEarlier()),
-                ),
-              );
-            }
-            final at = items.length - 1 - index;
-            final item = items[at];
-            // Only the turn still arriving carries the live state. Every other
-            // entry is finished and rests.
-            final live = item is AssistantTurn && item.streaming
-                ? liveState
-                : null;
-            // Full readable width, so replies sit at the left edge and the
-            // person's bubbles at the right, instead of each entry shrinking
-            // to its own width inside the centred column.
-            return ReadableColumn(
-              child: SizedBox(
-                width: double.infinity,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Where a voice call began.
-                    if (calls.starts[at] case final span?)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 22),
-                        child: VoiceCallDivider.start(span),
-                      ),
-                    TranscriptEntry(
-                      item,
-                      loadMediaImage: _loadMediaImage,
-                      loadSurface: _loadSurface,
-                      onUiAction: (text, action) =>
-                          unawaited(_chat.sendUiAction(text, action)),
-                      onSignal: _signal,
-                      live: live,
-                      onRetry: _chat.isLive && !state.running
-                          ? () => unawaited(_chat.retry())
-                          : null,
-                      retrying: state.retrying,
-                      attempt: state.attempt,
-                      onStop: () => unawaited(_chat.stop()),
-                      collapsing: state.collapsing.contains(item.id),
-                      onHold: (rect) => unawaited(_hold(state, item, rect)),
-                      key: ValueKey(item.id),
-                    ),
-                    // Where the call ended.
-                    if (calls.ends[at] case final span?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 22),
-                        child: VoiceCallDivider.end(span),
-                      ),
-                    // Where the copy ended and this chat began.
-                    if (at == dividerAt)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 22),
-                        child: BranchedDivider(
-                          at: DateTime.fromMillisecondsSinceEpoch(
-                            widget.branch?.at ?? 0,
-                          ),
-                          known: (widget.branch?.at ?? 0) > 0,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Where a voice call began.
+                      if (calls.starts[at] case final span?)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 24),
+                          child: VoiceCallDivider.start(span),
                         ),
+                      TranscriptEntry(
+                        item,
+                        loadMediaImage: _loadMediaImage,
+                        loadSurface: _loadSurface,
+                        onUiAction: (text, action) =>
+                            unawaited(_chat.sendUiAction(text, action)),
+                        onSignal: _signal,
+                        live: live,
+                        onRetry: _chat.isLive && !state.running
+                            ? () => unawaited(_chat.retry())
+                            : null,
+                        retrying: state.retrying,
+                        attempt: state.attempt,
+                        onStop: () => unawaited(_chat.stop()),
+                        collapsing: state.collapsing.contains(item.id),
+                        arriving: arriving.contains(item.id),
+                        onHold: (rect) => unawaited(_hold(state, item, rect)),
+                        key: ValueKey(item.id),
                       ),
-                  ],
+                      // Where the call ended.
+                      if (calls.ends[at] case final span?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 24),
+                          child: VoiceCallDivider.end(span),
+                        ),
+                      // Where the copy ended and this chat began.
+                      if (at == dividerAt)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 24),
+                          child: BranchedDivider(
+                            at: DateTime.fromMillisecondsSinceEpoch(
+                              widget.branch?.at ?? 0,
+                            ),
+                            known: (widget.branch?.at ?? 0) > 0,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         );
     }
   }
+
+  /// Builds with the heights of the floating header and footer.
+  Widget _between(Widget Function(double top, double bottom) builder) =>
+      ValueListenableBuilder<double>(
+        valueListenable: _headerExtent,
+        builder: (_, top, _) => ValueListenableBuilder<double>(
+          valueListenable: _footerExtent,
+          builder: (_, bottom, _) => builder(top, bottom),
+        ),
+      );
+
+  Widget _clear(Widget child) => _between(
+    (top, bottom) => Padding(
+      padding: EdgeInsets.only(top: top, bottom: bottom),
+      child: child,
+    ),
+  );
 }
 
 /// The header: back, the orb in the turn's state, the title and the state's
@@ -1156,76 +1287,119 @@ class _ChatHeader extends StatelessWidget {
         : connecting
         ? AgentState.loading
         : agentStateFor(turn);
-    return Container(
-      padding: EdgeInsets.fromLTRB(14, IrisSpace.sm, 14, IrisSpace.md),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: palette.line, width: IrisStroke.hairline),
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              IrisCircleButton(
-                icon: Icons.arrow_back_ios_new,
-                semanticLabel: 'Back',
-                onPressed: () => unawaited(Navigator.of(context).maybePop()),
+    Widget target(IconData icon, String label, VoidCallback onTap) =>
+        IrisPressable(
+          onTap: onTap,
+          ensureTapTarget: false,
+          semanticLabel: label,
+          child: SizedBox.square(
+            dimension: 44,
+            child: Icon(icon, size: 18, color: palette.ink),
+          ),
+        );
+    final resting = state == AgentState.idle || state == AgentState.done;
+    final top = context.window.safeArea.top;
+    final header = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, top + 8, 16, 0),
+          child: IrisGlassBox(
+            key: const ValueKey('header-pill'),
+            frosted: true,
+            borderRadius: const BorderRadius.all(IrisRadius.full),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: Row(
+                children: [
+                  target(
+                    Icons.arrow_back_ios_new,
+                    'Back',
+                    () => unawaited(Navigator.of(context).maybePop()),
+                  ),
+                  const SizedBox(width: 4),
+                  IrisOrb(state: state),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: type.body.copyWith(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            color: palette.ink,
+                          ),
+                        ),
+                        // The colour animates with the state, so a change of
+                        // state is seen as a change rather than a jump.
+                        AnimatedDefaultTextStyle(
+                          duration: context.reduceMotion
+                              ? Duration.zero
+                              : const Duration(milliseconds: 400),
+                          curve: IrisCurves.standard,
+                          style: type.caption.copyWith(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: resting
+                                ? palette.inkMuted
+                                : palette.colorFor(state),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          child: Text(state.label),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (onMenu case final menu?)
+                    target(Icons.more_horiz, 'More', menu),
+                ],
               ),
-              const SizedBox(width: IrisSpace.md - 2),
-              IrisOrb(state: state, size: 34),
-              const SizedBox(width: IrisSpace.sm + 2),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.body.copyWith(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: palette.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    // The colour animates with the state, so a change of state is
-                    // seen as a change rather than a jump.
-                    AnimatedDefaultTextStyle(
-                      duration: context.reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 400),
-                      curve: IrisCurves.standard,
-                      style: type.caption.copyWith(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                        color: palette.colorFor(state),
-                      ),
-                      child: Text(state.label),
-                    ),
+            ),
+          ),
+        ),
+        if (branch case final record?)
+          BranchedHeader(
+            parentTitle: record.parentTitle,
+            onOpen: onOpenParent ?? () {},
+          ),
+      ],
+    );
+    return Stack(
+      children: [
+        // The transcript scrolls under the status bar; this keeps it from
+        // meeting the clock, fading out by the middle of the pill.
+        Positioned(
+          key: const ValueKey('status-shade'),
+          top: 0,
+          left: 0,
+          right: 0,
+          height: top + 36,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0, top / (top + 36), 1],
+                  colors: [
+                    palette.canvas,
+                    palette.canvas,
+                    palette.canvas.withValues(alpha: 0),
                   ],
                 ),
               ),
-              if (onMenu != null) ...[
-                const SizedBox(width: IrisSpace.sm),
-                IrisCircleButton(
-                  icon: Icons.more_horiz,
-                  semanticLabel: 'More',
-                  onPressed: onMenu,
-                ),
-              ],
-            ],
-          ),
-          if (branch case final record?)
-            BranchedHeader(
-              parentTitle: record.parentTitle,
-              onOpen: onOpenParent ?? () {},
             ),
-        ],
-      ),
+          ),
+        ),
+        header,
+      ],
     );
   }
 }
@@ -1233,10 +1407,14 @@ class _ChatHeader extends StatelessWidget {
 /// A new conversation: the orb, a prompt, and three things to ask.
 class _EmptyConversation extends StatelessWidget {
   const _EmptyConversation({
+    required this.bottom,
     required this.onSuggestion,
     required this.suggestions,
   });
 
+  /// The composer's height, keyboard included. Padded inside the scroll view,
+  /// so content runs on behind the composer instead of being cut at its edge.
+  final double bottom;
   final ValueChanged<String> onSuggestion;
   final List<String> suggestions;
 
@@ -1244,47 +1422,43 @@ class _EmptyConversation extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final type = context.type;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const IrisOrb(state: AgentState.idle, size: 110),
-            const SizedBox(height: 18),
-            Text(
-              'What should we\nwork on?',
-              textAlign: TextAlign.center,
-              style: type.serif.copyWith(fontSize: 30, height: 1.1),
-            ),
-            const SizedBox(height: IrisSpace.sm),
-            for (final text in suggestions)
-              Padding(
-                padding: const EdgeInsets.only(top: IrisSpace.sm),
-                child: IrisPressable(
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          IrisSpace.md,
+          IrisSpace.lg,
+          IrisSpace.md,
+          bottom + IrisSpace.lg,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: math.max(0, box.maxHeight - bottom - IrisSpace.lg * 2),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const IrisOrb(state: AgentState.idle, size: 110),
+              const SizedBox(height: 18),
+              Text(
+                'What should we\nwork on?',
+                textAlign: TextAlign.center,
+                style: type.serif.copyWith(fontSize: 30, height: 1.1),
+              ),
+              const SizedBox(height: 24),
+              for (final (i, text) in suggestions.indexed) ...[
+                if (i > 0) const SizedBox(height: 12),
+                IrisPressable(
                   onTap: () => onSuggestion(text),
+                  scale: .97,
                   ensureTapTarget: false,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: IrisSpace.lg,
-                      vertical: 13,
-                    ),
-                    decoration: BoxDecoration(
-                      color: palette.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: palette.line,
-                        width: IrisStroke.hairline,
-                      ),
-                    ),
+                  child: IrisCard(
                     child: Row(
                       children: [
                         Expanded(
                           child: Text(
                             text,
                             style: type.body.copyWith(
-                              fontSize: 14,
+                              fontSize: 15,
                               color: palette.ink,
                             ),
                           ),
@@ -1293,14 +1467,15 @@ class _EmptyConversation extends StatelessWidget {
                         Icon(
                           Icons.north_east,
                           size: IrisSize.iconSmall,
-                          color: palette.inkFaint,
+                          color: palette.inkMuted,
                         ),
                       ],
                     ),
                   ),
                 ),
-              ),
-          ],
+              ],
+            ],
+          ),
         ),
       ),
     );
@@ -1321,7 +1496,17 @@ class _Decision extends StatelessWidget {
       context.window.gutter,
       0,
     ),
-    child: child,
+    // The card floats over the transcript, so it frosts what is under it.
+    child: ClipRRect(
+      borderRadius: const BorderRadius.all(IrisRadius.card),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(
+          sigmaX: context.iris.glass.blur,
+          sigmaY: context.iris.glass.blur,
+        ),
+        child: child,
+      ),
+    ),
   );
 }
 
@@ -1391,8 +1576,8 @@ class _MissedNote extends StatelessWidget {
                 'Try again',
                 style: context.type.body.copyWith(
                   fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: palette.accent,
+                  fontWeight: FontWeight.w500,
+                  color: palette.ink,
                 ),
               ),
             ),

@@ -30,7 +30,9 @@ import '../../design/theme/iris_theme.dart';
 import '../../design/tokens/metrics.dart';
 import '../../design/tokens/oklch.dart';
 import '../../design/tokens/palette.dart';
+import '../chat/composer.dart';
 import '../chat/conversation_row.dart';
+import '../chat/transcript_view.dart';
 
 class DesignGallery extends ConsumerWidget {
   const DesignGallery({super.key});
@@ -40,6 +42,7 @@ class DesignGallery extends ConsumerWidget {
   static const List<(String, Widget)> _sections = [
     ('Iris orb', _OrbShowcase()),
     ('Thinking bubble', _BubbleShowcase()),
+    ('Chat', _ChatShowcase()),
     ('Glass', _GlassShowcase()),
     ('Home', _HomeShowcase()),
     ('Voice orb', _VoiceOrbShowcase()),
@@ -319,6 +322,87 @@ class _BubbleShowcase extends StatelessWidget {
           ),
     ],
   );
+}
+
+/// The chat in its states: your messages, a steer, a reply with code, tool
+/// cards and the composer empty, typed and running.
+class _ChatShowcase extends StatefulWidget {
+  const _ChatShowcase();
+
+  @override
+  State<_ChatShowcase> createState() => _ChatShowcaseState();
+}
+
+class _ChatShowcaseState extends State<_ChatShowcase> {
+  final _empty = TextEditingController();
+  final _typed = TextEditingController(text: 'Check the build before lunch');
+
+  @override
+  void dispose() {
+    _empty.dispose();
+    _typed.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const IrisLabel('Your message', small: true),
+        const SizedBox(height: IrisSpace.sm),
+        const TranscriptEntry(UserTurn(id: 'g1', text: 'Summarise the deploy log.')),
+        const SizedBox(height: IrisSpace.lg),
+        const IrisLabel('A steer', small: true),
+        const SizedBox(height: IrisSpace.sm),
+        const TranscriptEntry(UserTurn(
+          id: 'g2',
+          text: 'Keep it to the failures.',
+          steered: true,
+          steerStep: 3,
+        )),
+        const SizedBox(height: IrisSpace.lg),
+        const IrisLabel('A reply with code', small: true),
+        const SizedBox(height: IrisSpace.sm),
+        const TranscriptEntry(AssistantTurn(
+          id: 'g3',
+          text: 'Two steps failed:\n\n1. The migration timed out.\n2. The cache was cold.\n\n'
+              '```yaml\nretries: 3\n```',
+        )),
+        const SizedBox(height: IrisSpace.lg),
+        const IrisLabel('Tool cards: running, done, failed', small: true),
+        const SizedBox(height: IrisSpace.sm),
+        const TranscriptEntry(ToolCall(
+          id: 'g4',
+          name: 'terminal',
+          arguments: '{"command": "tail deploy.log"}',
+          status: ToolStatus.running,
+        )),
+        const SizedBox(height: IrisSpace.sm),
+        const TranscriptEntry(ToolCall(
+          id: 'g5',
+          name: 'read_file',
+          arguments: '{"path": "deploy.log"}',
+          output: 'ok',
+        )),
+        const SizedBox(height: IrisSpace.sm),
+        const TranscriptEntry(ToolCall(
+          id: 'g6',
+          name: 'git_push',
+          arguments: '{"remote": "origin"}',
+          status: ToolStatus.failed,
+        )),
+        const SizedBox(height: IrisSpace.lg),
+        const IrisLabel('The composer: empty, typed, running', small: true),
+        const SizedBox(height: IrisSpace.sm),
+        Composer(controller: _empty, running: false, onSend: () {}, onStop: () {}),
+        const SizedBox(height: IrisSpace.sm),
+        Composer(controller: _typed, running: false, onSend: () {}, onStop: () {}),
+        const SizedBox(height: IrisSpace.sm),
+        Composer(controller: _empty, running: true, onSend: () {}, onStop: () {}),
+      ],
+    );
+  }
 }
 
 /// O1: the voice orb in every mode, at the size a call opens on, and at the

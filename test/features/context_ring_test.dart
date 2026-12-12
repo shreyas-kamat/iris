@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iris/data/chat/chat_models.dart';
+import 'package:iris/design/components/controls.dart';
+import 'package:iris/design/components/primitives.dart';
+import 'package:iris/design/theme/iris_theme.dart';
+import 'package:iris/design/tokens/metrics.dart';
+import 'package:iris/design/tokens/palette.dart';
 import 'package:iris/features/chat/composer.dart';
 
 import '../support/harness.dart';
@@ -30,17 +35,27 @@ void main() {
     );
   }
 
-  testWidgets('the percentage stays hidden under 50%', (tester) async {
-    final semantics = tester.ensureSemantics();
-    await pump(tester, 49);
-    expect(find.text('49%'), findsNothing);
-    expect(find.bySemanticsLabel('Context window, 49 percent'), findsOneWidget);
-    semantics.dispose();
-  });
-
-  testWidgets('from 50% the label shows in mono', (tester) async {
-    await pump(tester, 62);
-    expect(find.text('62%'), findsOneWidget);
+  testWidgets('the percentage always shows; from 90% it needs you', (
+    tester,
+  ) async {
+    for (final percent in [18.0, 89.0, 90.0]) {
+      await pump(tester, percent);
+      await tester.pumpAndSettle();
+      final palette = tester.element(find.byType(Composer)).palette;
+      final expected = percent >= 90
+          ? palette.colorFor(AgentState.waiting)
+          : palette.inkMuted;
+      final text = tester.widget<Text>(find.text('${percent.round()}%'));
+      expect(text.style!.fontSize, 12);
+      expect(text.style!.color, expected);
+      final ring = tester.widget<IrisRing>(find.byType(IrisRing));
+      expect(ring.size, 20);
+      expect(ring.color, expected);
+      expect(
+        tester.getCenter(find.text('${percent.round()}%')).dx,
+        lessThan(tester.getCenter(find.byType(IrisRing)).dx),
+      );
+    }
   });
 
   testWidgets('the ring has a 44 point hit area', (tester) async {
@@ -65,5 +80,16 @@ void main() {
     );
     await tester.tap(find.text('Branch'));
     expect(branched, isTrue);
+  });
+
+  testWidgets('the strip is glass with a needs-you edge and Branch in ink', (
+    tester,
+  ) async {
+    await tester.pumpWidget(themed(ContextStrip(onBranch: () {})));
+    final palette = tester.element(find.text('Branch')).palette;
+    final card = tester.widget<IrisCard>(find.byType(IrisCard));
+    expect(card.accent, palette.colorFor(AgentState.waiting));
+    expect(card.radius, IrisRadius.full);
+    expect(tester.widget<Text>(find.text('Branch')).style!.color, palette.ink);
   });
 }

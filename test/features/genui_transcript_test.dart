@@ -13,6 +13,7 @@ import 'package:iris/data/chat/chat_event.dart';
 import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/data/chat/history_parser.dart';
 import 'package:iris/data/genui/genui_models.dart';
+import 'package:iris/design/components/glass.dart';
 import 'package:iris/features/chat/chat_export.dart';
 import 'package:iris/features/chat/chat_screen.dart';
 import 'package:iris/features/chat/chat_state.dart';
@@ -465,6 +466,38 @@ void main() {
         placement: placement,
       ),
     );
+
+    testWidgets('a display sits in a glass frame, radius 28', (tester) async {
+      await tester.pumpWidget(host(SurfaceBlock(item())));
+      final frame = find.ancestor(
+        of: find.text('All good'),
+        matching: find.byType(IrisGlassBox),
+      );
+      expect(
+        tester.widget<IrisGlassBox>(frame).borderRadius,
+        BorderRadius.circular(28),
+      );
+      // A display that is one card is its own frame, and the dock has none.
+      await tester.pumpWidget(
+        host(
+          SurfaceBlock(
+            item(code: 'root = Card([Text("Only a card")])'),
+            key: const Key('card'),
+          ),
+        ),
+      );
+      expect(
+        find.ancestor(
+          of: find.text('Only a card'),
+          matching: find.byType(IrisGlassBox),
+        ),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(
+        host(SurfaceBlock(item(), docked: true, key: const Key('dock'))),
+      );
+      expect(find.byType(IrisGlassBox), findsNothing);
+    });
 
     testWidgets('draws the program the call carried, without fetching', (
       tester,

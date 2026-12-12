@@ -24,6 +24,10 @@ room; this is the opening you watch it through.
   the finger left it. Continuous motion is allowed only for the orb, the thinking bubble and the
   lit edge of a running card. Home's launch (items rising in turn), a card growing into its chat and
   Step back are move and pop transitions, cut under reduced motion.
+- **The chat moves on arrival only.** On send, your message rises from the composer and the transcript
+  glides up to make room; a reply's blocks fade up 90 ms apart while the thinking pill fades out. History and
+  anything replayed on reconnect draw at rest. The composer's one action button is dictation when the field is
+  empty and send when it holds text.
 
 ## Load-bearing decisions
 

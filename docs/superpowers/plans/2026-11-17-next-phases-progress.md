@@ -32,9 +32,14 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | HM5 | Task 11: device pass | Sonnet | done | f62f578 |
 | HM6 | Task 12: final review, PR | Opus | done | fe9e057 |
 | 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
-| CH-mock | Browser mockups, approved | Opus | todo | |
-| CH-plan | Implementation plan with segment table | Opus | todo | |
-| CH-build | Per the plan; its device pass re-measures 10.3's card open and Step back (deferred from HM6) | per plan | todo | |
+| CH-mock | Browser mockups, approved | Opus | done | see journal |
+| CH-plan | Implementation plan with segment table (`2026-12-12-redesign-chat.md`) | Opus | done | see journal |
+| CH1 | Tasks 1 to 4: floating ends and header pill, bubbles and reply, tool cards and thinking pill, decision and failed cards | Sonnet | done | 17d9803 |
+| CH2 | Tasks 5 to 8: composer pill and one action, under-row and states, recording bar, new chat | Sonnet | done | 557e91f |
+| CH3 | Task 9: send, think, arrive | Opus | done | dfa2f2a |
+| CH4 | Task 10: goldens, gallery, design language (10.1's B2) | Haiku | done | ab6cbb1 |
+| CH5 | Task 11: device pass (10.1's B3; 10.3's card open, Step back and lit edge) | Sonnet | done | 8a51066 |
+| CH6 | Task 12: final review, PR | Opus | doing | 4a0daa2 |
 | 10.5 | Settings as pages (`feat/redesign-settings`) | | | |
 | ST-mock | Browser mockups of every section page, approved | Opus | todo | |
 | ST-plan | Implementation plan with segment table | Opus | todo | |
@@ -572,3 +577,288 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 ### segment HM6 complete
 
 - 10.3 Home is done. Next: 10.4 Chat, CH-mock on **Opus**, on `feat/redesign-chat` from `feat/redesign-home`.
+- PR #51 (`feat/redesign-home` into `feat/push`): CI passed (Analyze, Test, Android build, Gitleaks); merged at the user's word as 20c220e.
+
+### CH-mock - doing - 2026-12-12 - Opus
+
+- Branch `feat/redesign-chat` created from `feat/redesign-home` (6e09000; PR #51 merged into `feat/push` as 20c220e).
+- Mockup shown: `.superpowers/brainstorm/1897-1797065937/content/chat-v1.html` (local): chat at rest in Graphite and
+  light; the composer as two options (A glass box radius 28, B round pill with the model chip above); working (tool
+  running, tool failed, thinking pill, Stop), steer, queue tray and the busy mode word; approval, failed turn and
+  offline marker; new chat, attachment, dictation, branched; a motion player for send, think and arrive, with reduced
+  motion.
+- Open calls put to the user: composer A or B; decision and failed cards as a coloured edge on glass.
+- Next: the user's verdict on the mockup, then write the approved values into the spec's Chat section.
+
+### CH-mock - Chat mockups - done - 2026-12-12 - Opus
+
+- Mockups: `chat-v1.html` (the chat in every state, motion player) and `chat-v3.html` (the composer in the user's
+  layout), in `.superpowers/brainstorm/1897-1797065937/content/` (local).
+- The user's calls: the composer is a fully round pill (+, field, voice-mode button, one action button that is
+  dictation when empty and send when typed), with the model selector and the context percentage then ring in a row
+  under the pill, not above it; needs-you and failed cards keep their colour as a coloured edge on glass. The rest of
+  `chat-v1.html` stands as shown.
+- Approved values written into the spec's Chat section ("Approved in mockups").
+- Deviations: the spec said the model chip sits inside the composer; the user moved it under the pill, and dictation
+  and send now share one button (today they are two).
+- Decisions for later tasks: 10.3's deferred device items (card open and Step back frame times, lit edge repaint) are
+  in the Chat section for the plan's device pass.
+- Next: CH-plan (Opus).
+
+### segment CH-mock complete
+
+- Next segment: CH-plan on **Opus**: `superpowers:writing-plans` for 10.4 from the spec's Chat section, ending in a
+  segment table that replaces the CH-build row.
+
+### CH-plan - Chat implementation plan - done - 2026-12-12 - Opus
+
+- Plan: `docs/superpowers/plans/2026-12-12-redesign-chat.md`, 12 tasks in six segments (CH1 to CH6), from the spec's
+  Chat section and `chat-v1.html` / `chat-v3.html`.
+- Verified: plan self-review against the spec's Chat section (every approved value has a task); file paths checked.
+- Deviations: none from the spec. Calls made in the plan where the spec is silent (the user can overrule): the
+  composer pill keeps radius 28 at every height (round at one line, the approved box when it grows); deny on an
+  approval is a grey glass button, not red (the spec: buttons in ink); the needs-you and failed cards lose their small
+  orb (the mockup has none); the percentage under the composer always shows; slash suggestions float in a frosted card;
+  `IrisScaffold` grows `overlayFooter` so the transcript scrolls under the composer.
+- Decisions for later tasks: CH5 carries 10.1's device checks and 10.3's card open, Step back and lit-edge items; a
+  failing card open or Step back there is `blocked` and its fix (`SnapshotWidget`) is Opus.
+- Next: CH1 (Sonnet), Task 1.
+
+### segment CH-plan complete
+
+- Next segment: CH1 on **Sonnet**: Task 1 of `2026-12-12-redesign-chat.md` (floating ends and the header pill).
+
+### CH1 - doing - 2026-12-12 - Sonnet
+
+- Branch `feat/redesign-chat` at bae1f8a, matching the log. Next: Task 1 of `2026-12-12-redesign-chat.md`.
+- Task 1 done (faf3e72): 66 tests in the six touched files passed; analyze clean. Next: Task 2.
+- Task 2 done: markdown, chat widgets, chat screen, contrast and genui tests pass except 4 goldens
+  (`test/features/genui/open_ui_view_golden_test.dart`: data and more, dark and light), which Task 10 must regenerate
+  too (its file list in the plan may not name it). Ruling: code keywords are ink, not the accent (spec: the accent is
+  only in the orb), so highlighted code now has ink and muted comments only. Costs a revert of one line in
+  `code_colors.dart` if wrong. Next: Task 3.
+- Task 3 done: tests pass except the same 4 goldens; analyze clean. Ruling: `SurfaceBlock` had no outer decoration to
+  turn into glass, so the frame is added (`OpenUiView.framed`, not in the dock) and skipped when the display's root is
+  one Card, which is already glass. A root Stack of Cards still sits glass in glass; check it on the device pass.
+  Also: "Show all" under a display is grey, not the accent. Next: Task 4.
+- Task 4 done. Rulings: (1) the footer decision card is frosted by a blur in `_Decision` rather than by passing
+  `IrisPlane.overlay` through five cards; (2) a clarify card's one ink button is its first choice, and "Answer" is ink
+  only when there are no choices. Also: the settled line's detail and the secret note are Geist, not mono; "Try again"
+  on the missed-dictation note is ink. Next: the whole suite, then close CH1.
+
+### CH1 - Chat tasks 1 to 4 - done - 2026-12-12 - Sonnet
+
+- Commits: faf3e72 frosted header pill; 3fc01ae glass bubbles, reply in ink, glass code blocks; 80a392e glass tool
+  cards and thinking pill; 17d9803 decision and failed cards; plus this entry with a test fix in
+  `demo_flow_test.dart` (one more frame after the voice tags go).
+- Verified: `flutter analyze` No issues found.
+- Verified: `flutter test --exclude-tags live`: 2386 passed, 4 skipped, 31 failed: 30 goldens (gallery, screens,
+  welcome/demo, and `features/genui/open_ui_view_golden_test.dart` data and more) and the demo flow test, then fixed
+  (`demo_flow_test.dart` 10 passed). The goldens are Task 10's.
+- Packages: none
+- Deviations: the rulings in the CH1 doing entry above.
+- Decisions for later tasks: (1) `themed()` reports 390x844 while the test surface is 800x600; set `tester.view` when a
+  test taps something placed by MediaQuery. (2) The transcript's padding follows the footer one frame late; pump once
+  more in tests after the footer changes height. (3) Task 10 must also regenerate the GenUI goldens. (4) Do not run
+  `dart format` on whole folders; much of the repo is unformatted. (5) Device pass: look at a display whose root is a
+  Stack of Cards (glass in glass).
+
+### segment CH1 complete
+
+- Next segment: CH2 on **Sonnet**: Task 5 of `2026-12-12-redesign-chat.md` (composer pill and one action button).
+
+### CH2 - doing - 2026-12-12 - Sonnet
+
+- Branch `feat/redesign-chat` at 9cfe9a8, matching the log. Next: Task 5 of `2026-12-12-redesign-chat.md`.
+- Task 5 done: 181 tests in the seven touched and neighbouring files passed; analyze clean. Ruling: the chips, model and ring were moved out of the box already in this task (the pill has no row for them); Task 6 gives them their look. Next: Task 6.
+- Task 6 done: chat widget, ring, screen, attachment, offline, voice and demo tests passed; analyze clean. Rulings: (1) the under-row is 44 high, not 32, so model and ring are full-size targets; (2) offline dims the pill's contents, not the glass, which would lose its blur; (3) voice now stays, dimmed, while offline (it was hidden); (4) the chip's size line is Geist 12, not mono. Next: Task 7.
+- Task 7 done: dictation, voice, chat and demo tests passed (188); analyze clean. Next: Task 8.
+- Task 8 done: chat screen tests passed (48); analyze clean. Next: the whole suite, then close CH2.
+
+### CH2 - Chat tasks 5 to 8 - done - 2026-12-12 - Sonnet
+
+- Commits: f0025d7 feat(chat): the composer pill; one action button for dictation and send; 0de9eee feat(chat): model and context under the composer; chips, suggestions, offline; 6eb2a48 feat(chat): the recording bar in the pill; 557e91f feat(chat): a new chat in glass
+- Verified: `flutter analyze` No issues found.
+- Verified: `flutter test --exclude-tags live`: 2403 passed, 4 skipped, 30 failed, all 30 goldens (gallery 7, screens 16,
+  welcome/demo 3, GenUI data and more 4). They are Task 10's.
+- Packages: none
+- Deviations: the rulings in the CH2 doing entry above.
+- Decisions for later tasks: (1) the composer's keys are `composer-pill`, `recording-bar`, `recording-dot`,
+  `recording-level`, and `mic`/`send`/`stop`/`busy-<mode>`/`voice` for the buttons. (2) `Composer.state` is no
+  longer drawn (the border that used it is gone); the constructor was left unchanged as the plan says. (3) Device pass:
+  the offline pill (contents dimmed, glass blurred), the 44 under-row's spacing, and the level meter with a real voice.
+- Next: CH3 (Opus), Task 9.
+
+### segment CH2 complete
+
+- Next segment: CH3 on **Opus**: Task 9 of `2026-12-12-redesign-chat.md` (send, think, arrive).
+
+### CH3 - Chat task 9 - done - 2026-12-12 - Opus
+
+- Commits: dfa2f2a feat(chat): send rises, replies fade up
+- Verified: `flutter test test/design/arrive_test.dart test/design/markdown_test.dart test/features/chat_screen_test.dart`: 87 passed.
+- Verified: `flutter analyze` No issues found.
+- Verified: `flutter test --exclude-tags live`: 2411 passed, 4 skipped, 30 failed, the same 30 goldens as after CH2
+  (gallery 7, screens 16, welcome/demo 3, GenUI data and more 4). They are Task 10's.
+- Verified: the re-resume test fails with the resume's history bump removed and passes with it back.
+- Packages: none
+- Deviations (rulings): (1) `ChatState.history` counts the times stored history replaced or extended the items
+  (`withNewestPage`, `withEarlierPage`, and the controller's `_attach` and `_reattach` after replaying a resume's
+  events); the screen settles every id when it changes. The plan's "whenever loadEarlier, a re-resume or a reopen
+  replaces the items" needs a signal the screen can see. Costs one field. (2) `gpt_markdown` draws a text section
+  as one block, so with `riseIn` the text is cut into paragraphs (`paragraphs()` in `markdown.dart`: never inside a
+  fence, a list or an indent). History is not cut. If wrong, a live reply lays out a little differently from the same
+  reply reopened. (3) The thinking bubble's exit is an `AnimatedSwitcher` whose fading bubble sits over the text's
+  top left in a `Stack`, so the reply takes its place without the bubble holding height. (4) Settled ids follow the
+  items: an id that leaves (an undone exchange) can arrive again on a new entry. (5) `FakeChatBackend.resumeGate`
+  added so a test draws frames between history and resume, as a real network does.
+- Decisions for later tasks: (1) Device pass: a sent message rising from behind the composer; a long reply landing in
+  one event (blocks 90 ms apart); the bubble handing over to the text. (2) Device pass: a queued message's "From queue"
+  tag: the `SendRise` wrapper goes on the next rebuild, so the bubble remounts once and the tag's 2 s timer restarts.
+  Fix only if it is visible. (3) Task 10's goldens draw history, which is never animated, so no golden needs
+  `motion: true` for this.
+- Next: CH4 (Haiku), Task 10.
+
+### segment CH3 complete
+
+- Next segment: CH4 on **Haiku**: Task 10 of `2026-12-12-redesign-chat.md` (goldens, gallery, design language; 10.1's B2).
+
+### CH4 - Chat task 10: goldens, gallery, design language - done - 2026-12-12 - Haiku
+
+- Commits: ab6cbb1 test(chat): goldens, gallery and design language for the new chat
+- Verified: `flutter test --exclude-tags live` before the change: 2412 passed, 30 failed (all 30 goldens: gallery 7, screens 16, welcome/demo 3, GenUI data and more 4).
+- Verified: `flutter test --update-goldens` on those four files: 71 passed; then the full run: 2442 passed, 4 skipped, 0 failed.
+- Verified: `flutter analyze` No issues found.
+- Verified by eye against the approved values: the header pill frosted with grey "Ready" and "Needs you" in state colour; glass bubble and ink reply; glass code block with grey Geist labels; tool cards; the under-row (model left, percentage and ring right) and the needs-you card's coloured edge (dark, context golden); the new chat with the serif line and glass suggestions.
+- Packages: none
+- Deviations: (1) the gallery's Chat section has no approval card: there is no public approval TranscriptItem to build it from; (2) the plain-chat goldens set no model or context, so the row under the pill is empty in them; the context golden shows it.
+- Decisions for later tasks: (1) CH5 device pass: the CH1 to CH3 device items (the offline pill, the 44 under-row, the level meter, send rise, reply fade, the bubble handoff, a queued message's tag, a display whose root is a Stack of Cards, 10.3's card open and Step back). (2) In the needs-you golden the sudo password field's placeholder reads like mono; the plan limits mono to code, tool names, arguments and commands. Check on the device pass.
+- Next: CH5 (Sonnet), Task 11.
+
+### segment CH4 complete
+
+- Next segment: CH5 on **Sonnet**: Task 11 of `2026-12-12-redesign-chat.md` (device pass on the Moto G45, with the user).
+
+### CH5 - doing - 2026-12-12 - Sonnet
+
+- Branch `feat/redesign-chat` at a208e8b, matching the log. Moto G45 attached (ZN4226ZPW5).
+- Next: release build, install on the G45, run Task 11's checklist.
+
+### CH5 - blocked - 2026-12-12 16:20 - Sonnet
+
+- Commits: none (no code changed). Release build of a208e8b, debug re-signed, installed on the G45 with data kept.
+- Frame times from `SurfaceFlinger --latency`, over = above 17.5 ms. The buffer holds 127 frames (about 1 s at
+  120 Hz), so clear, act and dump in one `adb shell` command, dumping 0.5 to 0.6 s after the input. A longer wait
+  evicts the start of a transition and reads as a false pass.
+- **Fail: card open and Step back** (10.3's carried item), 5 runs each on one long chat: open had 1 to 14 frames over
+  per run (worst 33.5 to 33.8 ms), Step back 2 to 11 (worst 33.8 ms). Per Task 11 this is `blocked`: the next step is a
+  `SnapshotWidget` over home while the route moves, on **Opus**.
+- Pass: scrolling the long chat under the frosted header and composer, 6 runs, no frame over 17.5 ms; mic becomes send
+  as you type and back when cleared; voice mode steps aside and returns; long text grows the pill; the keyboard carries
+  it and the newest reply stays visible; light and dark; 200% text in the chat with no overflow (title ellipsised).
+- Seen, not fixed: (1) the transcript scrolls behind the status bar with nothing between them, so card text and the
+  clock overlap, dark and light; (2) on a reopened chat the model name appears only once the resume returns (absent for
+  more than 8 s) and no context percentage or ring showed at all, probably because the server sends no context until a
+  turn runs (not verified).
+- Not checked: send rise, reply fade and no replay on reopening; all of 10.1's checks; the recording bar and level; the
+  lit edge (no running chat); reduced motion; TalkBack. Sending needs a live turn on the user's server.
+- Phone restored: night mode on, font scale 1.0. No message was sent.
+- Next: Opus fixes card open and Step back (test first), then the rest of Task 11 with the user.
+
+### CH5 - blocked - 2026-12-12 17:05 - Opus
+
+- The user answered the 16:20 block in this chat: fix card open and Step back now, and fix the status-bar overlap too.
+- Commits: 6bb857f fix(home): hold home as a picture while a chat opens and steps back; e4acfc8 fix(chat): shade the
+  status bar so the transcript never meets the clock
+- Verified: tests that failed first, then passed: "home is held as a picture only while the chat moves"
+  (`conversation_list_screen_test.dart`), "the status bar is shaded so the transcript never meets the clock"
+  (`chat_screen_test.dart`). 18 chat goldens updated (top 60 px only, checked by eye). `flutter analyze` No issues
+  found. `flutter test --exclude-tags live`: 2444 passed, 4 skipped, 0 failed.
+- G45, release build of e4acfc8 (debug re-signed, data kept), `SurfaceFlinger --latency` as before, two long chats, 5
+  runs each: **open** 0 or 1 frames over 17.5 ms on most runs (was 1 to 14); **Step back** 0 to 2 (was 2 to 11),
+  nearly always exactly one, 25 to 34 ms, 65 to 90 ms after the input. `adb input` takes about that long to arrive,
+  so it is the transition's first frame: home comes back onstage and is drawn once, glass and all, for the snapshot.
+- Tried and reverted (no gain, measured): (1) reading home's list only after the Step back ends; (2) snapshotting the
+  stepping-back chat in `IrisPageRoute` (Step back got worse, up to 34 ms every run). Two attempts on the residue, so
+  stopped per rule 8.
+- Seen on the phone: the status shade works (clock clear over a scrolled card). **New, not fixed:** the row under the
+  composer (model name, context ring) has nothing behind it, so transcript cards scroll through it at the bottom.
+- The phone holds the build with attempt (2), now reverted; reinstall from HEAD before more checks.
+- Next: the user decides on the one first-frame drop per open and Step back (accept, or try keeping home's snapshot
+  from the open alive while the chat is up so Step back reuses it), and whether to shade the under-row. Then the rest
+  of Task 11 with the user (send, reply, 10.1's checks, recording bar, lit edge, reduced motion, TalkBack).
+
+### CH5 - doing - 2026-12-12 17:15 - Opus
+
+- The user's answers to the 17:05 block: **accept** the one first-frame drop per card open and Step back; **shade** the
+  row under the composer.
+- Commits: 07b1ade fix(chat): shade under the composer so cards never meet the model row
+- Verified: "the row under the composer is shaded down to the screen edge" (`chat_screen_test.dart`) failed first
+  (no shade), then passed. 18 chat goldens updated. `flutter test --exclude-tags live`: 2445 passed, 4 skipped, 0
+  failed. `flutter analyze` No issues found.
+- G45, release build of 07b1ade installed (debug re-signed, data kept; this replaces the reverted test build): the
+  model row sits on a clean strip and cards fade out behind the composer; the status shade still keeps the clock clear.
+  Dark only.
+- Card open and Step back: accepted as measured at 17:05 (open mostly 0 or 1 frames over 17.5 ms, Step back about 1).
+- Next: the rest of Task 11 with the user at the phone: send rise, reply fade and no replay on reopening; 10.1's checks;
+  the recording bar and level; the lit edge with a running chat; light mode for both shades; reduced motion; TalkBack.
+
+### CH5 - doing - 2026-12-12 17:20 - Sonnet
+
+- Branch `feat/redesign-chat` at 725fd21; the G45 still holds the 07b1ade release build.
+- Pass (G45, no message sent): light mode shows both shades (status bar and under-composer), checked by screenshot;
+  night mode restored. In the uiautomator tree the header (Back, More, title, state), the action button and the model
+  button are labelled.
+- Seen, not fixed (not in Task 11's TalkBack line; for CH6 or the user): a tool card's label carries its whole argument
+  text (up to 4000 characters) and repeats the name and state; "Thought process" is read twice.
+- Next, with the user at the phone: send rise, reply fade, no replay on reopening; 10.1's checks; the recording bar and
+  level; the lit edge with a running chat; reduced motion; TalkBack by ear. Needs a live turn on the user's server.
+
+### CH5 - doing - 2026-12-12 - Sonnet
+
+- The user: the rest passed (send, reply, reopen, lit edge, dictation, reduced motion, TalkBack, as listed in chat);
+  on a new chat with the keyboard up, a black block rose with the composer and cut off the suggestions. Seen on the G45.
+- Cause: the new chat was padded to end at the composer's top, and the under-composer shade filled below it.
+- Fixed: a new chat's content now runs on behind the composer (still scrollable clear of it) and draws no under-shade.
+  Long chats keep the shade. Tests: "a new chat with the keyboard up: only the composer rises over it" (failed first);
+  the 320 pt test now asks that the last card scrolls clear; the two empty-chat goldens updated.
+- Verified: `flutter analyze` clean; full suite had only those 3 failures, then the chat screen (56) and the two goldens
+  passed.
+- Next: install the built, debug-signed APK on the G45 (it dropped off adb) and check the keyboard on a new chat.
+
+### CH5 - doing - 2026-12-12 - Sonnet
+
+- Branch `feat/redesign-chat` at 8a51066, matching the log. The G45 is not visible to adb.
+- Correction: the 8a51066 release APK was signed with the personal release certificate, not the debug key. A debug
+  re-signed copy was made in the session scratchpad (`iris-8a51066-debugsigned.apk`), verified as Android Debug.
+- Next: with the G45 attached, `adb install -r` that copy (rebuild and re-sign if the scratchpad is gone), then check the
+  keyboard on a new chat. After it passes, mark CH5 done.
+
+### CH5 - Chat task 11: device pass - done - 2026-12-12 - Sonnet
+
+- The user deferred the last check ("defer the check, its fine"): the new-chat keyboard fix (8a51066) has **not** been
+  seen on a phone. It is covered by the test "a new chat with the keyboard up: only the composer rises over it".
+- Carried to CH6: that phone check, and the two seen at 17:20 (a tool card's label reads its whole argument text and
+  repeats name and state; "Thought process" is read twice).
+- Next: CH6 (Opus), Task 12.
+
+### segment CH5 complete
+
+- Next segment: CH6 on **Opus**: Task 12 of `2026-12-12-redesign-chat.md` (final review, then ask about the PR).
+
+### CH6 - doing - 2026-12-12 - Opus
+
+- Commits: 4a0daa2 fix(chat): TalkBack reads tool cards, Thought process and slash suggestions once
+- Review: self-review (no subagents, the user's rule) of `git diff origin/feat/push...HEAD -- lib` against the spec's
+  Chat section and the plan's Global Constraints and Review Focus. Fixed, each with a test that failed first: a tool
+  card's label read its name, arguments and state a second time (now "terminal, Done"; the arguments and output are
+  read only when the card is open); "Thought process" was read twice; a slash suggestion read its name and description
+  twice. Tests: "TalkBack reads a tool card once, without its arguments", "TalkBack reads "Thought process" once",
+  "TalkBack reads a slash suggestion once".
+- Checked, no change: mono only in code, tool names and arguments, commands, env var names and the code-entry cells;
+  no tracked capitals; no `palette.accent` in the chat's own widgets.
+- Deferred minor: `ConnectionCard` (the rare connect-a-service card in the chat footer) still uses `palette.accent`
+  for its Skip, Reopen and step marks; it was not in the 10.4 plan. For 10.6 or the user.
+- Still unseen on a phone: the new-chat keyboard fix (8a51066); covered by its test.
+- Verified: `flutter test --exclude-tags live` 2449 passed, 4 skipped, 0 failed; `flutter analyze` No issues found.
+- Next: the user decides whether to push `feat/redesign-chat` and open the PR into `feat/push`.

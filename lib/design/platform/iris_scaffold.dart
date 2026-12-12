@@ -28,6 +28,8 @@ class IrisScaffold extends StatelessWidget {
     this.showsOfflineLine = true,
     this.overlayHeader = false,
     this.headerExtent,
+    this.overlayFooter = false,
+    this.footerExtent,
     super.key,
   });
 
@@ -69,6 +71,14 @@ class IrisScaffold extends StatelessWidget {
   /// [overlayHeader].
   final ValueNotifier<double>? headerExtent;
 
+  /// Whether [footer] floats over a body that reaches the bottom of the screen,
+  /// the mirror of [overlayHeader]. The body pads for it with [footerExtent].
+  final bool overlayFooter;
+
+  /// Receives the height of the floating footer, the keyboard or home-indicator
+  /// inset included.
+  final ValueNotifier<double>? footerExtent;
+
   @override
   Widget build(BuildContext context) {
     final window = IrisWindow.of(context);
@@ -84,14 +94,19 @@ class IrisScaffold extends StatelessWidget {
                 removeTop: true,
                 // Only a footer consumes the bottom inset; without one the body needs it.
                 removeBottom: footer != null,
-                child: Column(
-                  children: [
-                    Expanded(child: body),
-                    if (footer case final footer?) _footer(context, footer),
-                  ],
-                ),
+                child: overlayFooter
+                    ? body
+                    : Column(
+                        children: [
+                          Expanded(child: body),
+                          if (footer case final footer?)
+                            _footer(context, footer),
+                        ],
+                      ),
               ),
             ),
+            if (overlayFooter && footer != null)
+              _floatingFooter(context, footer!),
             Positioned(
               top: 0,
               left: 0,
@@ -111,6 +126,16 @@ class IrisScaffold extends StatelessWidget {
       );
     }
 
+    final floating = overlayFooter && footer != null;
+    final area = MediaQuery.removePadding(
+      context: context,
+      // The header and footer have already accounted for these; leaving
+      // them in would pad the body a second time.
+      removeTop: header != null,
+      removeBottom: footer != null,
+      child: body,
+    );
+
     Widget content = Column(
       children: [
         if (header case final header?)
@@ -122,16 +147,16 @@ class IrisScaffold extends StatelessWidget {
           ),
         if (showsOfflineLine) const OfflineLine(),
         Expanded(
-          child: MediaQuery.removePadding(
-            context: context,
-            // The header and footer have already accounted for these; leaving
-            // them in would pad the body a second time.
-            removeTop: header != null,
-            removeBottom: footer != null,
-            child: body,
-          ),
+          child: floating
+              ? Stack(
+                  children: [
+                    Positioned.fill(child: area),
+                    _floatingFooter(context, footer!),
+                  ],
+                )
+              : area,
         ),
-        if (footer case final footer?) _footer(context, footer),
+        if (footer case final footer? when !floating) _footer(context, footer),
       ],
     );
 
@@ -144,6 +169,16 @@ class IrisScaffold extends StatelessWidget {
 
     return _scaffold(context, content);
   }
+
+  Widget _floatingFooter(BuildContext context, Widget footer) => Positioned(
+    left: 0,
+    right: 0,
+    bottom: 0,
+    child: _ExtentReporter(
+      extent: footerExtent,
+      child: _footer(context, footer),
+    ),
+  );
 
   Widget _footer(BuildContext context, Widget footer) {
     final window = IrisWindow.of(context);

@@ -12,8 +12,7 @@ import '../../design/theme/iris_theme.dart';
 import '../../design/tokens/metrics.dart';
 import '../../design/tokens/palette.dart';
 
-/// "Branched from ‹parent›", tappable. At least 44 high, inset to clear the back
-/// button and orb.
+/// "Branched from ‹parent›": one grey line under the header, at least 44 high.
 class BranchedHeader extends StatelessWidget {
   const BranchedHeader({
     required this.parentTitle,
@@ -25,49 +24,36 @@ class BranchedHeader extends StatelessWidget {
   final VoidCallback onOpen;
 
   @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final type = context.type;
-    return IrisPressable(
-      onTap: onOpen,
-      ensureTapTarget: false,
-      semanticLabel: 'Branched from $parentTitle. Open it',
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 44),
-        margin: const EdgeInsets.fromLTRB(64, 0, IrisSpace.lg, IrisSpace.xs),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: palette.surface,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
+  Widget build(BuildContext context) => IrisPressable(
+    onTap: onOpen,
+    ensureTapTarget: false,
+    semanticLabel: 'Branched from $parentTitle. Open it',
+    child: Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.symmetric(
+        horizontal: IrisSpace.lg,
+        vertical: IrisSpace.sm,
+      ),
+      alignment: Alignment.center,
+      child: Text.rich(
+        TextSpan(
           children: [
-            Icon(Icons.call_split, size: 16, color: palette.accent),
-            const SizedBox(width: IrisSpace.sm),
-            Flexible(
-              child: Text.rich(
-                TextSpan(
-                  style: type.codeSmall.copyWith(
-                    fontSize: 11.5,
-                    color: palette.inkMuted,
-                  ),
-                  children: [
-                    const TextSpan(text: 'Branched from '),
-                    TextSpan(
-                      text: parentTitle,
-                      style: TextStyle(color: palette.ink),
-                    ),
-                  ],
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
+            const TextSpan(text: 'Branched from '),
+            TextSpan(
+              text: parentTitle,
+              style: const TextStyle(decoration: TextDecoration.underline),
             ),
           ],
         ),
+        style: context.type.caption.copyWith(
+          fontSize: 12,
+          color: context.palette.inkMuted,
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// A mono divider: `BRANCHED HERE · 14:02`.
