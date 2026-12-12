@@ -39,7 +39,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | CH3 | Task 9: send, think, arrive | Opus | done | dfa2f2a |
 | CH4 | Task 10: goldens, gallery, design language (10.1's B2) | Haiku | done | ab6cbb1 |
 | CH5 | Task 11: device pass (10.1's B3; 10.3's card open, Step back and lit edge) | Sonnet | done | 8a51066 |
-| CH6 | Task 12: final review, PR | Opus | doing | 4a0daa2 |
+| CH6 | Task 12: final review, PR | Opus | done | 8557510 |
 | 10.5 | Settings as pages (`feat/redesign-settings`) | | | |
 | ST-mock | Browser mockups of every section page, approved | Opus | todo | |
 | ST-plan | Implementation plan with segment table | Opus | todo | |
@@ -862,3 +862,13 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 - Still unseen on a phone: the new-chat keyboard fix (8a51066); covered by its test.
 - Verified: `flutter test --exclude-tags live` 2449 passed, 4 skipped, 0 failed; `flutter analyze` No issues found.
 - Next: the user decides whether to push `feat/redesign-chat` and open the PR into `feat/push`.
+
+### CH6 - Chat task 12: final review and PR - done - 2026-12-12 - Opus
+
+- The user said "push and merge it". Pushed `feat/redesign-chat`; PR #52 into `feat/push`; CI passed (Analyze,
+  Test, Build Android, Gitleaks); merged as 8557510.
+- Next: 10.5 ST-mock (Opus) on `feat/redesign-settings`, branched from `feat/redesign-chat`.
+
+### segment CH6 complete
+
+- Subphase 10.4 done. Next: ST-mock on **Opus**: browser mockups of every Settings section page.
