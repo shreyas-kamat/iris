@@ -8,6 +8,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:openui_lang/openui_lang.dart' hide Element;
 
+import '../../../design/components/glass.dart';
 import '../../../design/components/markdown.dart';
 import '../../../design/components/primitives.dart';
 import '../../../design/theme/iris_theme.dart';
@@ -26,6 +27,7 @@ class OpenUiView extends StatefulWidget {
     this.maxHeight = 480,
     this.now,
     this.onExpanded,
+    this.framed = false,
     super.key,
   });
 
@@ -48,6 +50,10 @@ class OpenUiView extends StatefulWidget {
 
   /// The person opened a clamped display in full ("Show all"). Closing it again is not reported.
   final VoidCallback? onExpanded;
+
+  /// Sits the display in a glass frame, for the transcript. A display that is
+  /// one Card is its own frame.
+  final bool framed;
 
   /// The v1 library, built once.
   static final LibrarySpec library = IrisLibrary.toLibrarySpec();
@@ -132,7 +138,12 @@ class _OpenUiViewState extends State<OpenUiView> {
     final content = NodeBuilder(
       env: widget.env.copyWith(onAction: _run, store: _store),
     ).surface(context, root, pending: pending, errorCount: dropped);
-    return _clamped(context, content);
+    final clamped = _clamped(context, content);
+    if (!widget.framed || root.type == 'Card') return clamped;
+    return IrisGlassBox(
+      padding: const EdgeInsets.all(IrisSpace.lg),
+      child: clamped,
+    );
   }
 
   /// Runs the steps of an action in order. `@Set` and `@Reset` change this display's own variables; a question for the
@@ -240,7 +251,7 @@ class _OpenUiViewState extends State<OpenUiView> {
                     padding: const EdgeInsets.symmetric(vertical: IrisSpace.xs),
                     child: IrisLabel(
                       _expanded ? 'Show less' : 'Show all',
-                      color: palette.accent,
+                      color: palette.inkMuted,
                     ),
                   ),
                 ),

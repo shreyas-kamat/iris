@@ -5,7 +5,10 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:iris/design/components/glass.dart';
 import 'package:iris/design/components/iris_thinking_bubble.dart';
+import 'package:iris/design/tokens/metrics.dart';
+import 'package:iris/design/tokens/motion.dart';
 import 'package:iris/design/tokens/palette.dart';
 
 import '../support/harness.dart';
@@ -43,6 +46,37 @@ void main() {
   testWidgets('the pill is 30 high', (tester) async {
     await tester.pumpWidget(themed(const Center(child: IrisThinkingBubble())));
     expect(tester.getSize(find.byType(IrisThinkingBubble)).height, 30);
+  });
+
+  testWidgets('the pill is plain glass, fully round', (tester) async {
+    await tester.pumpWidget(themed(const Center(child: IrisThinkingBubble())));
+    final glass = tester.widget<IrisGlassBox>(find.byType(IrisGlassBox));
+    expect(glass.frosted, isFalse);
+    expect(glass.borderRadius, const BorderRadius.all(IrisRadius.full));
+  });
+
+  testWidgets('it pops in from .6 on the pop spring', (tester) async {
+    await tester.pumpWidget(
+      themed(const Center(child: IrisThinkingBubble()), motion: true),
+    );
+    double scale() => tester
+        .widget<Transform>(
+          find.descendant(
+            of: find.byType(IrisThinkingBubble),
+            matching: find.byType(Transform),
+          ),
+        )
+        .transform
+        .storage[0];
+    expect(scale(), closeTo(.6, .001));
+    expect(
+      tester.widget<SpringBuilder>(find.byType(SpringBuilder)).spring,
+      IrisSprings.pop,
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(scale(), closeTo(1, .02));
+    await tester.pumpWidget(themed(const SizedBox()));
   });
 
   testWidgets('under reduced motion it schedules nothing', (tester) async {

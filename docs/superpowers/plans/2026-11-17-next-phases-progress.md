@@ -637,3 +637,7 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
   too (its file list in the plan may not name it). Ruling: code keywords are ink, not the accent (spec: the accent is
   only in the orb), so highlighted code now has ink and muted comments only. Costs a revert of one line in
   `code_colors.dart` if wrong. Next: Task 3.
+- Task 3 done: tests pass except the same 4 goldens; analyze clean. Ruling: `SurfaceBlock` had no outer decoration to
+  turn into glass, so the frame is added (`OpenUiView.framed`, not in the dock) and skipped when the display's root is
+  one Card, which is already glass. A root Stack of Cards still sits glass in glass; check it on the device pass.
+  Also: "Show all" under a display is grey, not the accent. Next: Task 4.

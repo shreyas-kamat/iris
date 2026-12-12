@@ -41,8 +41,7 @@ void main() {
       ),
     );
     expect(find.text('terminal'), findsOneWidget);
-    // The status is written in lower case, under the tool's name.
-    expect(find.text('done'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
     // Output is held back until the card is opened, so a long list of tool
     // calls stays scannable.
     expect(find.text('a.txt'), findsNothing);
@@ -189,6 +188,7 @@ void main() {
         ThinkingBubbleMode.scan,
       );
       expect(find.byType(IrisOrb), findsNothing);
+      expect(find.text('Running'), findsOneWidget);
       await tester.pumpWidget(
         themed(
           const ToolCard(
@@ -198,6 +198,11 @@ void main() {
       );
       expect(bubble, findsNothing);
       expect(find.byIcon(Icons.close), findsOneWidget);
+      final failed = tester.widget<Text>(find.text('Failed'));
+      expect(
+        failed.style!.color,
+        tester.element(find.text('Failed')).palette.colorFor(AgentState.failed),
+      );
     });
 
     testWidgets('the trailing row is the name and a bubble', (tester) async {
@@ -888,5 +893,45 @@ void main() {
       expect(glass.borderRadius, BorderRadius.circular(16));
       expect(tester.widget<Text>(find.text('notes.txt')).style!.fontSize, 12);
     });
+  });
+
+  testWidgets('a tool card is glass with a grey tile, mono name and a word', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        const ToolCard(
+          ToolCall(id: 't', name: 'terminal', arguments: 'ls -la'),
+        ),
+      ),
+    );
+    final glass = tester.widget<IrisGlassBox>(find.byType(IrisGlassBox));
+    expect(glass.borderRadius, BorderRadius.circular(28));
+    expect(
+      glass.padding,
+      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    );
+    final tile = find
+        .ancestor(
+          of: find.byIcon(Icons.check),
+          matching: find.byType(Container),
+        )
+        .first;
+    expect(tester.getSize(tile), const Size(32, 32));
+    final palette = tester.element(find.byType(ToolCard)).palette;
+    final name = tester.widget<Text>(find.text('terminal')).style!;
+    expect(name.fontSize, 13);
+    expect(name.color, palette.ink);
+    expect(name.fontFamily, contains('Mono'));
+    final args = tester.widget<Text>(find.text('ls -la'));
+    expect(args.style!.fontSize, 11.5);
+    expect(args.style!.color, palette.inkMuted);
+    expect(args.maxLines, 1);
+    final word = tester.widget<Text>(find.text('Done')).style!;
+    expect(word.fontSize, 12);
+    expect(word.color, palette.inkMuted);
+    expect(find.bySemanticsLabel(RegExp('terminal, Done')), findsOneWidget);
+    semantics.dispose();
   });
 }

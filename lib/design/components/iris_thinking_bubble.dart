@@ -13,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import '../theme/iris_theme.dart';
 import '../tokens/metrics.dart';
 import '../tokens/motion.dart';
+import 'glass.dart';
 
 /// What the bubble is saying: thinking (dots wave) or using a tool (bar scans).
 enum ThinkingBubbleMode { wave, scan }
@@ -120,16 +121,13 @@ class _IrisThinkingBubbleState extends State<IrisThinkingBubble>
     );
 
     if (!widget.bare) {
-      mark = Container(
+      mark = SizedBox(
         height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: palette.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: palette.line, width: IrisStroke.hairline),
+        child: IrisGlassBox(
+          borderRadius: const BorderRadius.all(IrisRadius.full),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Center(widthFactor: 1, child: mark),
         ),
-        child: mark,
       );
     }
 
@@ -138,7 +136,7 @@ class _IrisThinkingBubbleState extends State<IrisThinkingBubble>
       mark = SpringBuilder(
         initial: 0,
         value: 1,
-        spring: IrisSprings.snappy,
+        // The default spring is the pop.
         child: child,
         builder: (context, v, child) => Opacity(
           opacity: v.clamp(0, 1).toDouble(),

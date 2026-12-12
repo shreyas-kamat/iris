@@ -982,9 +982,9 @@ class _ToolCardState extends State<ToolCard> {
     final arguments = call.arguments?.trim() ?? '';
     final output = call.output?.trim() ?? '';
     final (statusColor, statusText) = switch (call.status) {
-      ToolStatus.running => (palette.inkMuted, 'running'),
-      ToolStatus.done => (palette.inkFaint, 'done'),
-      ToolStatus.failed => (palette.colorFor(AgentState.failed), 'failed'),
+      ToolStatus.running => (palette.inkMuted, 'Running'),
+      ToolStatus.done => (palette.inkMuted, 'Done'),
+      ToolStatus.failed => (palette.colorFor(AgentState.failed), 'Failed'),
     };
     return IrisPressable(
       onTap: arguments.isEmpty && output.isEmpty
@@ -992,25 +992,20 @@ class _ToolCardState extends State<ToolCard> {
           : () => setState(() => _open = !_open),
       semanticLabel: '${call.name}, $statusText',
       ensureTapTarget: false,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: palette.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: palette.line, width: IrisStroke.hairline),
-        ),
+      child: IrisGlassBox(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Container(
-                  width: 28,
-                  height: 28,
+                  width: 32,
+                  height: 32,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: palette.surfaceRaised,
-                    borderRadius: BorderRadius.circular(9),
+                    color: palette.ink.withValues(alpha: .06),
+                    borderRadius: BorderRadius.circular(11),
                   ),
                   child: switch (call.status) {
                     ToolStatus.running => const IrisThinkingBubble(
@@ -1019,17 +1014,17 @@ class _ToolCardState extends State<ToolCard> {
                     ),
                     ToolStatus.done => Icon(
                       Icons.check,
-                      size: 14,
-                      color: palette.inkFaint,
+                      size: 16,
+                      color: palette.inkMuted,
                     ),
                     ToolStatus.failed => Icon(
                       Icons.close,
-                      size: 14,
-                      color: palette.colorFor(AgentState.failed),
+                      size: 16,
+                      color: statusColor,
                     ),
                   },
                 ),
-                const SizedBox(width: IrisSpace.sm + 2),
+                const SizedBox(width: IrisSpace.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1039,7 +1034,6 @@ class _ToolCardState extends State<ToolCard> {
                         call.name,
                         overflow: TextOverflow.ellipsis,
                         style: theme.typography.code.copyWith(
-                          fontSize: 12.5,
                           height: 1.3,
                           color: palette.ink,
                         ),
@@ -1050,8 +1044,7 @@ class _ToolCardState extends State<ToolCard> {
                           maxLines: _open ? null : 1,
                           overflow: _open ? null : TextOverflow.ellipsis,
                           style: theme.typography.codeSmall.copyWith(
-                            fontSize: 11,
-                            color: palette.inkFaint,
+                            color: palette.inkMuted,
                           ),
                         ),
                     ],
@@ -1061,7 +1054,7 @@ class _ToolCardState extends State<ToolCard> {
                 Text(
                   statusText,
                   style: theme.typography.caption.copyWith(
-                    fontSize: 11,
+                    fontSize: 12,
                     color: statusColor,
                   ),
                 ),
@@ -1071,10 +1064,7 @@ class _ToolCardState extends State<ToolCard> {
               const SizedBox(height: IrisSpace.sm),
               Text(
                 _clip(output),
-                style: theme.typography.codeSmall.copyWith(
-                  fontSize: 11.5,
-                  color: palette.ink,
-                ),
+                style: theme.typography.codeSmall.copyWith(color: palette.ink),
               ),
             ],
           ],
