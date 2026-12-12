@@ -35,7 +35,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | CH-mock | Browser mockups, approved | Opus | done | see journal |
 | CH-plan | Implementation plan with segment table (`2026-12-12-redesign-chat.md`) | Opus | done | see journal |
 | CH1 | Tasks 1 to 4: floating ends and header pill, bubbles and reply, tool cards and thinking pill, decision and failed cards | Sonnet | done | 17d9803 |
-| CH2 | Tasks 5 to 8: composer pill and one action, under-row and states, recording bar, new chat | Sonnet | doing | |
+| CH2 | Tasks 5 to 8: composer pill and one action, under-row and states, recording bar, new chat | Sonnet | done | 557e91f |
 | CH3 | Task 9: send, think, arrive | Opus | todo | |
 | CH4 | Task 10: goldens, gallery, design language (10.1's B2) | Haiku | todo | |
 | CH5 | Task 11: device pass (10.1's B3; 10.3's card open, Step back and lit edge) | Sonnet | todo | |
@@ -674,3 +674,21 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 - Task 6 done: chat widget, ring, screen, attachment, offline, voice and demo tests passed; analyze clean. Rulings: (1) the under-row is 44 high, not 32, so model and ring are full-size targets; (2) offline dims the pill's contents, not the glass, which would lose its blur; (3) voice now stays, dimmed, while offline (it was hidden); (4) the chip's size line is Geist 12, not mono. Next: Task 7.
 - Task 7 done: dictation, voice, chat and demo tests passed (188); analyze clean. Next: Task 8.
 - Task 8 done: chat screen tests passed (48); analyze clean. Next: the whole suite, then close CH2.
+
+### CH2 - Chat tasks 5 to 8 - done - 2026-12-12 - Sonnet
+
+- Commits: f0025d7 feat(chat): the composer pill; one action button for dictation and send; 0de9eee feat(chat): model and context under the composer; chips, suggestions, offline; 6eb2a48 feat(chat): the recording bar in the pill; 557e91f feat(chat): a new chat in glass
+- Verified: `flutter analyze` No issues found.
+- Verified: `flutter test --exclude-tags live`: 2403 passed, 4 skipped, 30 failed, all 30 goldens (gallery 7, screens 16,
+  welcome/demo 3, GenUI data and more 4). They are Task 10's.
+- Packages: none
+- Deviations: the rulings in the CH2 doing entry above.
+- Decisions for later tasks: (1) the composer's keys are `composer-pill`, `recording-bar`, `recording-dot`,
+  `recording-level`, and `mic`/`send`/`stop`/`busy-<mode>`/`voice` for the buttons. (2) `Composer.state` is no
+  longer drawn (the border that used it is gone); the constructor was left unchanged as the plan says. (3) Device pass:
+  the offline pill (contents dimmed, glass blurred), the 44 under-row's spacing, and the level meter with a real voice.
+- Next: CH3 (Opus), Task 9.
+
+### segment CH2 complete
+
+- Next segment: CH3 on **Opus**: Task 9 of `2026-12-12-redesign-chat.md` (send, think, arrive).
