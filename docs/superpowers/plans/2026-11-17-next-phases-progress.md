@@ -38,7 +38,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | CH2 | Tasks 5 to 8: composer pill and one action, under-row and states, recording bar, new chat | Sonnet | done | 557e91f |
 | CH3 | Task 9: send, think, arrive | Opus | done | dfa2f2a |
 | CH4 | Task 10: goldens, gallery, design language (10.1's B2) | Haiku | done | ab6cbb1 |
-| CH5 | Task 11: device pass (10.1's B3; 10.3's card open, Step back and lit edge) | Sonnet | doing | 07b1ade |
+| CH5 | Task 11: device pass (10.1's B3; 10.3's card open, Step back and lit edge) | Sonnet | done | 8a51066 |
 | CH6 | Task 12: final review, PR | Opus | todo | |
 | 10.5 | Settings as pages (`feat/redesign-settings`) | | | |
 | ST-mock | Browser mockups of every section page, approved | Opus | todo | |
@@ -833,3 +833,15 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
   re-signed copy was made in the session scratchpad (`iris-8a51066-debugsigned.apk`), verified as Android Debug.
 - Next: with the G45 attached, `adb install -r` that copy (rebuild and re-sign if the scratchpad is gone), then check the
   keyboard on a new chat. After it passes, mark CH5 done.
+
+### CH5 - Chat task 11: device pass - done - 2026-12-12 - Sonnet
+
+- The user deferred the last check ("defer the check, its fine"): the new-chat keyboard fix (8a51066) has **not** been
+  seen on a phone. It is covered by the test "a new chat with the keyboard up: only the composer rises over it".
+- Carried to CH6: that phone check, and the two seen at 17:20 (a tool card's label reads its whole argument text and
+  repeats name and state; "Thought process" is read twice).
+- Next: CH6 (Opus), Task 12.
+
+### segment CH5 complete
+
+- Next segment: CH6 on **Opus**: Task 12 of `2026-12-12-redesign-chat.md` (final review, then ask about the PR).
