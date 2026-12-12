@@ -43,6 +43,7 @@ import '../../design/theme/iris_theme.dart';
 import '../../design/tokens/metrics.dart';
 import '../../design/tokens/motion.dart';
 import '../../design/tokens/palette.dart';
+import '../home/home_entrance.dart';
 import '../home/link_status_screen.dart';
 import '../scheduled/scheduled_tab.dart';
 import '../settings/settings_screen.dart';
@@ -646,6 +647,7 @@ class _ConversationListScreenState
         // has nothing to pass under.
         builder: (context, extent, _) => _ConversationList(
           topInset: hasTabs ? 0 : extent,
+          stageLabel: !hasTabs,
           pins: pinnedIds,
           live: replying,
           lifted: _lifted,
@@ -709,110 +711,123 @@ class _ConversationListScreenState
     );
 
     // Back closes search before it leaves home.
-    return PopScope(
-      canPop: !_searchOpen,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _closeSearch();
-      },
-      child: IrisScaffold(
-        overlayHeader: true,
-        headerExtent: _barExtent,
-        header: _HomeBar(
-          demo: ref.watch(demoModeProvider),
-          collapse: _collapse,
-          profile: profile,
-          // The pill only opens something when there is a choice to make.
-          onProfile: profiles.length > 1
-              ? () => unawaited(showProfilePicker(context, ref))
-              : null,
-          onSettings: () => unawaited(
-            Navigator.of(
-              context,
-            ).push(IrisPageRoute<void>(builder: (_) => const SettingsScreen())),
-          ),
-          // Search lives on the Sessions tab only; it opens the field in the list.
-          onSearch: tab == HomeTab.sessions || !hasTabs ? _openSearch : null,
-          searchField: _searchOpen
-              ? SearchField(
-                  controller: _search,
-                  focusNode: _searchFocus,
-                  searching: serverHits?.isLoading ?? false,
-                  onCancel: _closeSearch,
-                )
-              : null,
-          linkState: linkState,
-          headline: headline,
-          onGateway: openGateway,
-        ),
-        body: Column(
-          children: [
-            // The bar floats over the body, so with tabs the column starts below it.
-            if (hasTabs)
-              ValueListenableBuilder<double>(
-                valueListenable: _barExtent,
-                builder: (context, extent, _) => SizedBox(height: extent),
-              ),
-            // The hero folds away as the Sessions rows scroll; the other tabs keep it
-            // open.
-            if (hasTabs && !_searchOpen)
-              ValueListenableBuilder<double>(
-                valueListenable: _collapse,
-                builder: (context, t, child) => ClipRect(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    heightFactor: 1 - t,
-                    child: Opacity(
-                      opacity: (1 - t * 1.4).clamp(0.0, 1.0),
-                      child: child,
-                    ),
-                  ),
-                ),
-                child: hero,
-              ),
-            if (hasTabs && !_searchOpen)
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  context.window.gutter,
-                  0,
-                  context.window.gutter,
-                  IrisSpace.sm,
-                ),
-                child: IrisSegmented<HomeTab>(
-                  values: tabs,
-                  selected: tab,
-                  labelOf: (value) => value.label,
-                  onChanged: (value) {
-                    unawaited(IrisHaptics.selection());
-                    _searchFocus.unfocus();
-                    // Each visit to a tab starts with the hero open.
-                    if (value != tab) _collapse.value = 0;
-                    ref.read(homeTabProvider.notifier).select(value);
-                  },
+    return HomeEntrance(
+      child: PopScope(
+        canPop: !_searchOpen,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _closeSearch();
+        },
+        child: IrisScaffold(
+          overlayHeader: true,
+          headerExtent: _barExtent,
+          header: EntranceRise(
+            index: 1,
+            child: _HomeBar(
+              demo: ref.watch(demoModeProvider),
+              collapse: _collapse,
+              profile: profile,
+              // The pill only opens something when there is a choice to make.
+              onProfile: profiles.length > 1
+                  ? () => unawaited(showProfilePicker(context, ref))
+                  : null,
+              onSettings: () => unawaited(
+                Navigator.of(context).push(
+                  IrisPageRoute<void>(builder: (_) => const SettingsScreen()),
                 ),
               ),
-            Expanded(
-              child: Stack(
-                children: [
-                  switch (tab) {
-                    HomeTab.sessions => sessions,
-                    HomeTab.scheduled => const ScheduledTab(),
-                    HomeTab.tasks => const TasksTab(),
-                  },
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: _NewChatBar(
-                      enabled: chat != null && canStartChat,
-                      onTap: chat == null || !canStartChat
-                          ? null
-                          : () => unawaited(_open(chat)),
-                    ),
-                  ),
-                ],
-              ),
+              // Search lives on the Sessions tab only; it opens the field in the list.
+              onSearch: tab == HomeTab.sessions || !hasTabs
+                  ? _openSearch
+                  : null,
+              searchField: _searchOpen
+                  ? SearchField(
+                      controller: _search,
+                      focusNode: _searchFocus,
+                      searching: serverHits?.isLoading ?? false,
+                      onCancel: _closeSearch,
+                    )
+                  : null,
+              linkState: linkState,
+              headline: headline,
+              onGateway: openGateway,
             ),
-          ],
+          ),
+          body: Column(
+            children: [
+              // The bar floats over the body, so with tabs the column starts below it.
+              if (hasTabs)
+                ValueListenableBuilder<double>(
+                  valueListenable: _barExtent,
+                  builder: (context, extent, _) => SizedBox(height: extent),
+                ),
+              // The hero folds away as the Sessions rows scroll; the other tabs keep it
+              // open.
+              if (hasTabs && !_searchOpen)
+                ValueListenableBuilder<double>(
+                  valueListenable: _collapse,
+                  builder: (context, t, child) => ClipRect(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      heightFactor: 1 - t,
+                      child: Opacity(
+                        opacity: (1 - t * 1.4).clamp(0.0, 1.0),
+                        child: child,
+                      ),
+                    ),
+                  ),
+                  child: hero,
+                ),
+              if (hasTabs && !_searchOpen)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    context.window.gutter,
+                    0,
+                    context.window.gutter,
+                    IrisSpace.sm,
+                  ),
+                  child: EntranceRise(
+                    index: 2,
+                    child: IrisSegmented<HomeTab>(
+                      values: tabs,
+                      selected: tab,
+                      labelOf: (value) => value.label,
+                      onChanged: (value) {
+                        unawaited(IrisHaptics.selection());
+                        _searchFocus.unfocus();
+                        // Each visit to a tab starts with the hero open.
+                        if (value != tab) _collapse.value = 0;
+                        ref.read(homeTabProvider.notifier).select(value);
+                      },
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: Stack(
+                  children: [
+                    switch (tab) {
+                      HomeTab.sessions => sessions,
+                      HomeTab.scheduled => const ScheduledTab(),
+                      HomeTab.tasks => const TasksTab(),
+                    },
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: EntranceRise(
+                        index: 7,
+                        child: _NewChatBar(
+                          enabled: chat != null && canStartChat,
+                          onTap: chat == null || !canStartChat
+                              ? null
+                              : () => unawaited(_open(chat)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1151,35 +1166,42 @@ class _Hero extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(gutter, IrisSpace.lg, gutter, 24),
       child: Row(
         children: [
-          IrisOrb(state: orbState, size: 84),
+          EntranceOrb(child: IrisOrb(state: orbState, size: 84)),
           const SizedBox(width: IrisSpace.lg),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(_greeting(now), style: type.serif.copyWith(fontSize: 34)),
-                const SizedBox(height: IrisSpace.xs),
-                IrisPressable(
-                  onTap: onGateway,
-                  semanticLabel: 'Connection: $headline',
-                  ensureTapTarget: false,
-                  // The label above already says the connection state, so the
-                  // text under it is excluded rather than read a second time.
-                  child: ExcludeSemantics(
-                    child: Text(
-                      line,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.caption.copyWith(
-                        color: _linkInTrouble(linkState)
-                            ? palette.colorFor(linkState)
-                            : palette.inkMuted,
+            child: EntranceRise(
+              index: 0,
+              distance: 14,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _greeting(now),
+                    style: type.serif.copyWith(fontSize: 34),
+                  ),
+                  const SizedBox(height: IrisSpace.xs),
+                  IrisPressable(
+                    onTap: onGateway,
+                    semanticLabel: 'Connection: $headline',
+                    ensureTapTarget: false,
+                    // The label above already says the connection state, so the
+                    // text under it is excluded rather than read a second time.
+                    child: ExcludeSemantics(
+                      child: Text(
+                        line,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.caption.copyWith(
+                          color: _linkInTrouble(linkState)
+                              ? palette.colorFor(linkState)
+                              : palette.inkMuted,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -1267,6 +1289,7 @@ class _NewChatBar extends StatelessWidget {
 class _ConversationList extends StatelessWidget {
   const _ConversationList({
     required this.topInset,
+    required this.stageLabel,
     required this.pins,
     required this.live,
     required this.lifted,
@@ -1300,6 +1323,9 @@ class _ConversationList extends StatelessWidget {
 
   /// How far the list starts below the top of its box: the floating bar.
   final double topInset;
+
+  /// The first section label takes launch slot 2 (with tabs, the tabs do).
+  final bool stageLabel;
 
   /// Pinned conversation ids, newest pin first.
   final List<String> pins;
@@ -1510,8 +1536,18 @@ class _ConversationList extends StatelessWidget {
           now,
           open,
           pinned: true,
+          firstLabel: stageLabel,
         ),
-        ..._section(context, gutter, 'Recent', recentRows, now, open),
+        ..._section(
+          context,
+          gutter,
+          'Recent',
+          recentRows,
+          now,
+          open,
+          cardsBefore: pinnedRows.length,
+          firstLabel: stageLabel && pinnedRows.isEmpty,
+        ),
         if (hasMore)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: IrisSpace.md),
@@ -1556,29 +1592,40 @@ class _ConversationList extends StatelessWidget {
     DateTime now,
     ValueChanged<ConversationSummary>? open, {
     bool pinned = false,
+    int cardsBefore = 0,
+    bool firstLabel = false,
   }) {
     if (rows.isEmpty) return const [];
+    // The first four cards on home rise in launch slots 3 to 6.
+    Widget staged(int card, Widget child) =>
+        card < 4 ? EntranceRise(index: 3 + card, child: child) : child;
+    final heading = Padding(
+      padding: EdgeInsets.fromLTRB(gutter, 24, gutter, 10),
+      child: IrisLabel(label, color: context.palette.inkMuted),
+    );
     return [
-      Padding(
-        padding: EdgeInsets.fromLTRB(gutter, 24, gutter, 10),
-        child: IrisLabel(label, color: context.palette.inkMuted),
-      ),
-      for (final conversation in rows)
-        Leaving(
+      if (firstLabel) EntranceRise(index: 2, child: heading) else heading,
+      for (final (i, conversation) in rows.indexed)
+        KeyedSubtree(
           key: ValueKey(conversation.id),
-          gone: gone.contains(conversation.id),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(gutter, 0, gutter, _cardGap),
-            child: ConversationRow(
-              title: titles[conversation.id] ?? conversation.title,
-              subtitle: _subtitle(conversation, now),
-              pinned: pinned,
-              lifted: lifted == conversation.id,
-              live: live[conversation.id],
-              onTap: open == null ? null : () => open(conversation),
-              onLongPress: onActions == null
-                  ? null
-                  : () => onActions!(conversation),
+          child: staged(
+            cardsBefore + i,
+            Leaving(
+              gone: gone.contains(conversation.id),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(gutter, 0, gutter, _cardGap),
+                child: ConversationRow(
+                  title: titles[conversation.id] ?? conversation.title,
+                  subtitle: _subtitle(conversation, now),
+                  pinned: pinned,
+                  lifted: lifted == conversation.id,
+                  live: live[conversation.id],
+                  onTap: open == null ? null : () => open(conversation),
+                  onLongPress: onActions == null
+                      ? null
+                      : () => onActions!(conversation),
+                ),
+              ),
             ),
           ),
         ),
