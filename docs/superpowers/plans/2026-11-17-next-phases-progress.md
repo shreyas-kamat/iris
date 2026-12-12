@@ -803,3 +803,13 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 - Next: the rest of Task 11 with the user at the phone: send rise, reply fade and no replay on reopening; 10.1's checks;
   the recording bar and level; the lit edge with a running chat; light mode for both shades; reduced motion; TalkBack.
 
+### CH5 - doing - 2026-12-12 17:20 - Sonnet
+
+- Branch `feat/redesign-chat` at 725fd21; the G45 still holds the 07b1ade release build.
+- Pass (G45, no message sent): light mode shows both shades (status bar and under-composer), checked by screenshot;
+  night mode restored. In the uiautomator tree the header (Back, More, title, state), the action button and the model
+  button are labelled.
+- Seen, not fixed (not in Task 11's TalkBack line; for CH6 or the user): a tool card's label carries its whole argument
+  text (up to 4000 characters) and repeats the name and state; "Thought process" is read twice.
+- Next, with the user at the phone: send rise, reply fade, no replay on reopening; 10.1's checks; the recording bar and
+  level; the lit edge with a running chat; reduced motion; TalkBack by ear. Needs a live turn on the user's server.
