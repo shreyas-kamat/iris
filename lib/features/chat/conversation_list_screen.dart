@@ -1240,10 +1240,10 @@ class _Hero extends StatelessWidget {
 }
 
 /// Home's layer while a chat grows out of one of its cards: it sinks to 94%,
-/// blurs and darkens, and comes back as the chat steps back.
+/// darkens, and comes back as the chat steps back.
 ///
 /// The tree is the same at rest, so home keeps its state; at rest the scale is
-/// 1 and the blur and shade are off, which costs nothing.
+/// 1 and the shade is clear, which costs nothing.
 class _HomeBehind extends StatelessWidget {
   const _HomeBehind({required this.route, required this.child});
 
@@ -1266,16 +1266,11 @@ class _HomeBehind extends StatelessWidget {
           key: const ValueKey('home-behind'),
           alignment: Alignment.center,
           transform: Matrix4.diagonal3Values(scale, scale, 1),
-          child: ImageFiltered(
-            enabled: t > 0,
-            imageFilter: ImageFilter.blur(sigmaX: 3 * t, sigmaY: 3 * t),
-            child: DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                color: Color.fromRGBO(0, 0, 0, .15 * t),
-              ),
-              child: child,
-            ),
+          // No blur: it dropped frames on the Moto G45 (scale and shade stay).
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(color: Color.fromRGBO(0, 0, 0, .15 * t)),
+            child: child,
           ),
         );
       },

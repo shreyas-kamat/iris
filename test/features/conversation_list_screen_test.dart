@@ -78,14 +78,6 @@ void main() {
   group('a chat opened from a card', () {
     Transform behind(WidgetTester tester) =>
         tester.widget<Transform>(find.byKey(const ValueKey('home-behind')));
-    ImageFiltered blur(WidgetTester tester) => tester.widget<ImageFiltered>(
-      find
-          .descendant(
-            of: find.byKey(const ValueKey('home-behind')),
-            matching: find.byType(ImageFiltered),
-          )
-          .first,
-    );
     Future<void> popChat(WidgetTester tester) async {
       unawaited(
         Navigator.of(tester.element(find.byType(ChatScreen))).maybePop(),
@@ -94,9 +86,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
     }
 
-    testWidgets('home shrinks and blurs behind it, and returns', (
-      tester,
-    ) async {
+    testWidgets('home shrinks behind it, and returns', (tester) async {
       await tester.pumpWidget(
         home(const [
           ConversationSummary(id: 'a', title: 'Fix the build'),
@@ -104,17 +94,14 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 1100));
       expect(behind(tester).transform.entry(0, 0), 1);
-      expect(blur(tester).enabled, isFalse);
 
       await tester.tap(find.text('Fix the build'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 550));
       expect(behind(tester).transform.entry(0, 0), closeTo(.94, 1e-6));
-      expect(blur(tester).enabled, isTrue);
 
       await popChat(tester);
       expect(behind(tester).transform.entry(0, 0), 1);
-      expect(blur(tester).enabled, isFalse);
     });
 
     testWidgets('archived from the chat menu, it still steps back cleanly', (
