@@ -783,7 +783,12 @@ class _ChatScreenState extends State<ChatScreen> {
           onOpenParent: widget.branch == null ? null : _openParent,
           onMenu: () => unawaited(_openMenu(state)),
         ),
-        body: _body(context, state),
+        body: Stack(
+          children: [
+            Positioned.fill(child: _body(context, state)),
+            _underShade(context),
+          ],
+        ),
         footer: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1039,6 +1044,42 @@ class _ChatScreenState extends State<ChatScreen> {
       );
     }
     return {...fresh, ..._fresh};
+  }
+
+  /// Behind the row under the composer, from the pill's middle down to the
+  /// screen edge, so transcript cards scrolling beneath never meet the model
+  /// name or the ring. The footer floats over it.
+  Widget _underShade(BuildContext context) {
+    final window = context.window;
+    final palette = context.palette;
+    final inset = window.keyboardVisible
+        ? window.keyboardInset
+        : window.safeArea.bottom;
+    // Half the one-line pill (56), then the 44 row, then the inset.
+    final height = 28 + 44 + inset;
+    return Positioned(
+      key: const ValueKey('under-shade'),
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: height,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0, 28 / height, 1],
+              colors: [
+                palette.canvas.withValues(alpha: 0),
+                palette.canvas,
+                palette.canvas,
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _body(BuildContext context, ChatState state) {

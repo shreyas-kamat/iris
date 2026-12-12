@@ -400,6 +400,32 @@ void main() {
     expect(shade.bottom, lessThanOrEqualTo(pill.center.dy));
   });
 
+  testWidgets('the row under the composer is shaded down to the screen edge', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      themed(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(390, 844),
+            padding: EdgeInsets.only(bottom: 24),
+            viewPadding: EdgeInsets.only(bottom: 24),
+            disableAnimations: true,
+          ),
+          child: ChatScreen(backend: backend),
+        ),
+      ),
+    );
+    await settle(tester);
+    final shade = tester.getRect(find.byKey(const ValueKey('under-shade')));
+    final pill = tester.getRect(find.byKey(const ValueKey('composer-pill')));
+    expect(shade.bottom, 844);
+    expect(shade.top, closeTo(pill.center.dy, 1));
+  });
+
   testWidgets('a new chat starts empty and is created on send', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(themed(ChatScreen(backend: backend)));
