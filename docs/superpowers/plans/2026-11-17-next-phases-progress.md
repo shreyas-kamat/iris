@@ -36,7 +36,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | CH-plan | Implementation plan with segment table (`2026-12-12-redesign-chat.md`) | Opus | done | see journal |
 | CH1 | Tasks 1 to 4: floating ends and header pill, bubbles and reply, tool cards and thinking pill, decision and failed cards | Sonnet | done | 17d9803 |
 | CH2 | Tasks 5 to 8: composer pill and one action, under-row and states, recording bar, new chat | Sonnet | done | 557e91f |
-| CH3 | Task 9: send, think, arrive | Opus | todo | |
+| CH3 | Task 9: send, think, arrive | Opus | done | dfa2f2a |
 | CH4 | Task 10: goldens, gallery, design language (10.1's B2) | Haiku | todo | |
 | CH5 | Task 11: device pass (10.1's B3; 10.3's card open, Step back and lit edge) | Sonnet | todo | |
 | CH6 | Task 12: final review, PR | Opus | todo | |
@@ -692,3 +692,33 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 ### segment CH2 complete
 
 - Next segment: CH3 on **Opus**: Task 9 of `2026-12-12-redesign-chat.md` (send, think, arrive).
+
+### CH3 - Chat task 9 - done - 2026-12-12 - Opus
+
+- Commits: dfa2f2a feat(chat): send rises, replies fade up
+- Verified: `flutter test test/design/arrive_test.dart test/design/markdown_test.dart test/features/chat_screen_test.dart`: 87 passed.
+- Verified: `flutter analyze` No issues found.
+- Verified: `flutter test --exclude-tags live`: 2411 passed, 4 skipped, 30 failed, the same 30 goldens as after CH2
+  (gallery 7, screens 16, welcome/demo 3, GenUI data and more 4). They are Task 10's.
+- Verified: the re-resume test fails with the resume's history bump removed and passes with it back.
+- Packages: none
+- Deviations (rulings): (1) `ChatState.history` counts the times stored history replaced or extended the items
+  (`withNewestPage`, `withEarlierPage`, and the controller's `_attach` and `_reattach` after replaying a resume's
+  events); the screen settles every id when it changes. The plan's "whenever loadEarlier, a re-resume or a reopen
+  replaces the items" needs a signal the screen can see. Costs one field. (2) `gpt_markdown` draws a text section
+  as one block, so with `riseIn` the text is cut into paragraphs (`paragraphs()` in `markdown.dart`: never inside a
+  fence, a list or an indent). History is not cut. If wrong, a live reply lays out a little differently from the same
+  reply reopened. (3) The thinking bubble's exit is an `AnimatedSwitcher` whose fading bubble sits over the text's
+  top left in a `Stack`, so the reply takes its place without the bubble holding height. (4) Settled ids follow the
+  items: an id that leaves (an undone exchange) can arrive again on a new entry. (5) `FakeChatBackend.resumeGate`
+  added so a test draws frames between history and resume, as a real network does.
+- Decisions for later tasks: (1) Device pass: a sent message rising from behind the composer; a long reply landing in
+  one event (blocks 90 ms apart); the bubble handing over to the text. (2) Device pass: a queued message's "From queue"
+  tag: the `SendRise` wrapper goes on the next rebuild, so the bubble remounts once and the tag's 2 s timer restarts.
+  Fix only if it is visible. (3) Task 10's goldens draw history, which is never animated, so no golden needs
+  `motion: true` for this.
+- Next: CH4 (Haiku), Task 10.
+
+### segment CH3 complete
+
+- Next segment: CH4 on **Haiku**: Task 10 of `2026-12-12-redesign-chat.md` (goldens, gallery, design language; 10.1's B2).
