@@ -813,3 +813,15 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
   text (up to 4000 characters) and repeats the name and state; "Thought process" is read twice.
 - Next, with the user at the phone: send rise, reply fade, no replay on reopening; 10.1's checks; the recording bar and
   level; the lit edge with a running chat; reduced motion; TalkBack by ear. Needs a live turn on the user's server.
+
+### CH5 - doing - 2026-12-12 - Sonnet
+
+- The user: the rest passed (send, reply, reopen, lit edge, dictation, reduced motion, TalkBack, as listed in chat);
+  on a new chat with the keyboard up, a black block rose with the composer and cut off the suggestions. Seen on the G45.
+- Cause: the new chat was padded to end at the composer's top, and the under-composer shade filled below it.
+- Fixed: a new chat's content now runs on behind the composer (still scrollable clear of it) and draws no under-shade.
+  Long chats keep the shade. Tests: "a new chat with the keyboard up: only the composer rises over it" (failed first);
+  the 320 pt test now asks that the last card scrolls clear; the two empty-chat goldens updated.
+- Verified: `flutter analyze` clean; full suite had only those 3 failures, then the chat screen (56) and the two goldens
+  passed.
+- Next: install the built, debug-signed APK on the G45 (it dropped off adb) and check the keyboard on a new chat.

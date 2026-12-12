@@ -361,44 +361,44 @@ void main() {
     await settle(tester);
     await settle(tester);
     expect(tester.takeException(), isNull);
-    final view = tester.getRect(
-      find.ancestor(
-        of: find.text('What should we\nwork on?'),
-        matching: find.byType(SingleChildScrollView),
-      ),
+    final view = find.ancestor(
+      of: find.text('What should we\nwork on?'),
+      matching: find.byType(SingleChildScrollView),
     );
+    expect(tester.getRect(view).top, greaterThan(0));
+    // The end of the content still scrolls clear of the composer.
+    await tester.drag(view, const Offset(0, -2000));
+    await tester.pumpAndSettle();
     expect(
-      view.bottom,
-      lessThanOrEqualTo(
-        tester.getRect(find.byKey(const ValueKey('composer-pill'))).top,
-      ),
+      tester.getRect(find.byIcon(Icons.north_east).last).bottom,
+      lessThan(tester.getRect(find.byKey(const ValueKey('composer-pill'))).top),
     );
-    expect(view.top, greaterThan(0));
   });
 
-  testWidgets('the status bar is shaded so the transcript never meets the clock', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      themed(
-        MediaQuery(
-          data: const MediaQueryData(
-            size: Size(390, 844),
-            padding: EdgeInsets.only(top: 40),
-            viewPadding: EdgeInsets.only(top: 40),
-            disableAnimations: true,
+  testWidgets(
+    'the status bar is shaded so the transcript never meets the clock',
+    (tester) async {
+      await tester.pumpWidget(
+        themed(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(390, 844),
+              padding: EdgeInsets.only(top: 40),
+              viewPadding: EdgeInsets.only(top: 40),
+              disableAnimations: true,
+            ),
+            child: ChatScreen(backend: backend),
           ),
-          child: ChatScreen(backend: backend),
         ),
-      ),
-    );
-    await settle(tester);
-    final shade = tester.getRect(find.byKey(const ValueKey('status-shade')));
-    expect(shade.top, 0);
-    expect(shade.bottom, greaterThanOrEqualTo(40));
-    final pill = tester.getRect(find.byKey(const ValueKey('header-pill')));
-    expect(shade.bottom, lessThanOrEqualTo(pill.center.dy));
-  });
+      );
+      await settle(tester);
+      final shade = tester.getRect(find.byKey(const ValueKey('status-shade')));
+      expect(shade.top, 0);
+      expect(shade.bottom, greaterThanOrEqualTo(40));
+      final pill = tester.getRect(find.byKey(const ValueKey('header-pill')));
+      expect(shade.bottom, lessThanOrEqualTo(pill.center.dy));
+    },
+  );
 
   testWidgets('the row under the composer is shaded down to the screen edge', (
     tester,
@@ -406,6 +406,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    backend.historyResult = const Ok([AssistantTurn(id: '1', text: 'hi')]);
     await tester.pumpWidget(
       themed(
         MediaQuery(
@@ -415,16 +416,57 @@ void main() {
             viewPadding: EdgeInsets.only(bottom: 24),
             disableAnimations: true,
           ),
-          child: ChatScreen(backend: backend),
+          child: ChatScreen(backend: backend, conversationId: 'stored-1'),
         ),
       ),
     );
+    await settle(tester);
     await settle(tester);
     final shade = tester.getRect(find.byKey(const ValueKey('under-shade')));
     final pill = tester.getRect(find.byKey(const ValueKey('composer-pill')));
     expect(shade.bottom, 844);
     expect(shade.top, closeTo(pill.center.dy, 1));
   });
+
+  testWidgets(
+    'a new chat with the keyboard up: only the composer rises over it',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        themed(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(390, 844),
+              viewInsets: EdgeInsets.only(bottom: 320),
+              disableAnimations: true,
+            ),
+            child: ChatScreen(backend: backend),
+          ),
+        ),
+      );
+      await settle(tester);
+      await settle(tester);
+      // No shade and no cut edge riding up with the pill.
+      expect(find.byKey(const ValueKey('under-shade')), findsNothing);
+      final view = find.ancestor(
+        of: find.text('What should we\nwork on?'),
+        matching: find.byType(SingleChildScrollView),
+      );
+      expect(tester.getRect(view).bottom, 844);
+      // The last suggestion can still be scrolled clear of the composer.
+      // From above the composer, which now lies over the view's middle.
+      await tester.dragFrom(const Offset(195, 300), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.byIcon(Icons.north_east).last).bottom,
+        lessThan(
+          tester.getRect(find.byKey(const ValueKey('composer-pill'))).top,
+        ),
+      );
+    },
+  );
 
   testWidgets('a new chat starts empty and is created on send', (tester) async {
     final semantics = tester.ensureSemantics();
@@ -504,22 +546,23 @@ void main() {
       await settle(tester);
     }
 
-    testWidgets('your sent message rises; the rest of the transcript does not', (
-      tester,
-    ) async {
-      backend.historyResult = const Ok([
-        UserTurn(id: '1', text: 'old'),
-        AssistantTurn(id: '2', text: 'answer'),
-      ]);
-      await openChat(tester);
-      expect(find.byType(SendRise), findsNothing);
-      await send(tester, 'hi');
-      expect(find.byType(SendRise), findsOneWidget);
-      expect(
-        find.ancestor(of: find.text('hi'), matching: find.byType(SendRise)),
-        findsOneWidget,
-      );
-    });
+    testWidgets(
+      'your sent message rises; the rest of the transcript does not',
+      (tester) async {
+        backend.historyResult = const Ok([
+          UserTurn(id: '1', text: 'old'),
+          AssistantTurn(id: '2', text: 'answer'),
+        ]);
+        await openChat(tester);
+        expect(find.byType(SendRise), findsNothing);
+        await send(tester, 'hi');
+        expect(find.byType(SendRise), findsOneWidget);
+        expect(
+          find.ancestor(of: find.text('hi'), matching: find.byType(SendRise)),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets(
       'opening a chat, Show earlier messages and a re-resume draw everything at rest',
@@ -531,7 +574,9 @@ void main() {
           ])
           ..historyEarlier = const HistoryCursor(offset: 64, fromNewest: false)
           ..earlierResult = const Ok(
-            HistoryPage(items: [UserTurn(id: '1', text: 'oldest')]),
+            HistoryPage(
+              items: [UserTurn(id: '1', text: 'oldest')],
+            ),
           );
         await openChat(tester);
         expect(find.byType(SendRise), findsNothing);
@@ -583,37 +628,38 @@ void main() {
       expect(find.byType(SendRise), findsNothing);
     });
 
-    testWidgets("the reply's blocks fade up 90 ms apart; the thinking pill fades out", (
-      tester,
-    ) async {
-      await openChat(tester, motion: true);
-      backend.emit(const MessageStarted('run-1'));
-      await settle(tester);
-      expect(find.byType(IrisThinkingBubble), findsOneWidget);
-      backend.emit(const TextDelta('run-1', 'First part.\n\nSecond part.'));
-      await tester.pump();
-      await tester.pump();
-      final rises = tester.widgetList<RiseIn>(find.byType(RiseIn)).toList();
-      expect(rises.map((r) => r.delay), const [
-        Duration.zero,
-        Duration(milliseconds: 90),
-      ]);
-      double bubbleOpacity() => tester
-          .widget<FadeTransition>(
-            find
-                .ancestor(
-                  of: find.byType(IrisThinkingBubble),
-                  matching: find.byType(FadeTransition),
-                )
-                .first,
-          )
-          .opacity
-          .value;
-      await tester.pump(const Duration(milliseconds: 110));
-      expect(bubbleOpacity(), inExclusiveRange(0, 1));
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(find.byType(IrisThinkingBubble), findsNothing);
-    });
+    testWidgets(
+      "the reply's blocks fade up 90 ms apart; the thinking pill fades out",
+      (tester) async {
+        await openChat(tester, motion: true);
+        backend.emit(const MessageStarted('run-1'));
+        await settle(tester);
+        expect(find.byType(IrisThinkingBubble), findsOneWidget);
+        backend.emit(const TextDelta('run-1', 'First part.\n\nSecond part.'));
+        await tester.pump();
+        await tester.pump();
+        final rises = tester.widgetList<RiseIn>(find.byType(RiseIn)).toList();
+        expect(rises.map((r) => r.delay), const [
+          Duration.zero,
+          Duration(milliseconds: 90),
+        ]);
+        double bubbleOpacity() => tester
+            .widget<FadeTransition>(
+              find
+                  .ancestor(
+                    of: find.byType(IrisThinkingBubble),
+                    matching: find.byType(FadeTransition),
+                  )
+                  .first,
+            )
+            .opacity
+            .value;
+        await tester.pump(const Duration(milliseconds: 110));
+        expect(bubbleOpacity(), inExclusiveRange(0, 1));
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(find.byType(IrisThinkingBubble), findsNothing);
+      },
+    );
 
     testWidgets("a streamed reply's later blocks fade up as they arrive", (
       tester,

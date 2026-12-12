@@ -786,7 +786,9 @@ class _ChatScreenState extends State<ChatScreen> {
         body: Stack(
           children: [
             Positioned.fill(child: _body(context, state)),
-            _underShade(context),
+            // A new chat has no transcript to shade off, and a shade would
+            // ride up with the keyboard over the suggestions.
+            if (!_isNewChat(state)) _underShade(context),
           ],
         ),
         footer: Column(
@@ -1082,6 +1084,11 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  static bool _isNewChat(ChatState state) =>
+      state.phase == ChatPhase.ready &&
+      state.items.isEmpty &&
+      state.pendingMark == PendingMark.none;
+
   Widget _body(BuildContext context, ChatState state) {
     switch (state.phase) {
       case ChatPhase.loading:
@@ -1108,11 +1115,15 @@ class _ChatScreenState extends State<ChatScreen> {
         final arriving = _arrivals(items, state.history);
         // A chat resumed mid-run may have nothing loaded yet; the bubble says
         // the agent is at work, which the empty state would deny.
-        if (items.isEmpty && pending == PendingMark.none) {
-          return _clear(
-            _EmptyConversation(
-              onSuggestion: _sendSuggestion,
-              suggestions: widget.suggestions ?? _suggestions,
+        if (_isNewChat(state)) {
+          return _between(
+            (top, bottom) => Padding(
+              padding: EdgeInsets.only(top: top),
+              child: _EmptyConversation(
+                bottom: bottom,
+                onSuggestion: _sendSuggestion,
+                suggestions: widget.suggestions ?? _suggestions,
+              ),
             ),
           );
         }
@@ -1396,10 +1407,14 @@ class _ChatHeader extends StatelessWidget {
 /// A new conversation: the orb, a prompt, and three things to ask.
 class _EmptyConversation extends StatelessWidget {
   const _EmptyConversation({
+    required this.bottom,
     required this.onSuggestion,
     required this.suggestions,
   });
 
+  /// The composer's height, keyboard included. Padded inside the scroll view,
+  /// so content runs on behind the composer instead of being cut at its edge.
+  final double bottom;
   final ValueChanged<String> onSuggestion;
   final List<String> suggestions;
 
@@ -1407,53 +1422,60 @@ class _EmptyConversation extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final type = context.type;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: IrisSpace.md,
-          vertical: IrisSpace.lg,
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          IrisSpace.md,
+          IrisSpace.lg,
+          IrisSpace.md,
+          bottom + IrisSpace.lg,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const IrisOrb(state: AgentState.idle, size: 110),
-            const SizedBox(height: 18),
-            Text(
-              'What should we\nwork on?',
-              textAlign: TextAlign.center,
-              style: type.serif.copyWith(fontSize: 30, height: 1.1),
-            ),
-            const SizedBox(height: 24),
-            for (final (i, text) in suggestions.indexed) ...[
-              if (i > 0) const SizedBox(height: 12),
-              IrisPressable(
-                onTap: () => onSuggestion(text),
-                scale: .97,
-                ensureTapTarget: false,
-                child: IrisCard(
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          text,
-                          style: type.body.copyWith(
-                            fontSize: 15,
-                            color: palette.ink,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: math.max(0, box.maxHeight - bottom - IrisSpace.lg * 2),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const IrisOrb(state: AgentState.idle, size: 110),
+              const SizedBox(height: 18),
+              Text(
+                'What should we\nwork on?',
+                textAlign: TextAlign.center,
+                style: type.serif.copyWith(fontSize: 30, height: 1.1),
+              ),
+              const SizedBox(height: 24),
+              for (final (i, text) in suggestions.indexed) ...[
+                if (i > 0) const SizedBox(height: 12),
+                IrisPressable(
+                  onTap: () => onSuggestion(text),
+                  scale: .97,
+                  ensureTapTarget: false,
+                  child: IrisCard(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            text,
+                            style: type.body.copyWith(
+                              fontSize: 15,
+                              color: palette.ink,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: IrisSpace.md),
-                      Icon(
-                        Icons.north_east,
-                        size: IrisSize.iconSmall,
-                        color: palette.inkMuted,
-                      ),
-                    ],
+                        const SizedBox(width: IrisSpace.md),
+                        Icon(
+                          Icons.north_east,
+                          size: IrisSize.iconSmall,
+                          color: palette.inkMuted,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
