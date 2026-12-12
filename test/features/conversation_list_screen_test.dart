@@ -104,6 +104,47 @@ void main() {
       expect(behind(tester).transform.entry(0, 0), 1);
     });
 
+    testWidgets('home is held as a picture only while the chat moves', (
+      tester,
+    ) async {
+      // Repainting home's glass every frame of the open and Step back dropped
+      // frames on the Moto G45.
+      bool frozen() => tester
+          .widget<SnapshotWidget>(
+            find.descendant(
+              // Home is offstage once the chat covers it.
+              of: find.byKey(const ValueKey('home-behind'), skipOffstage: false),
+              matching: find.byType(SnapshotWidget, skipOffstage: false),
+              skipOffstage: false,
+            ),
+          )
+          .controller
+          .allowSnapshotting;
+      await tester.pumpWidget(
+        home(const [
+          ConversationSummary(id: 'a', title: 'Fix the build'),
+        ], motion: true),
+      );
+      await tester.pump(const Duration(milliseconds: 1100));
+      expect(frozen(), isFalse);
+
+      await tester.tap(find.text('Fix the build'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(frozen(), isTrue);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(frozen(), isFalse);
+
+      unawaited(
+        Navigator.of(tester.element(find.byType(ChatScreen))).maybePop(),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(frozen(), isTrue);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(frozen(), isFalse);
+    });
+
     testWidgets('archived from the chat menu, it still steps back cleanly', (
       tester,
     ) async {

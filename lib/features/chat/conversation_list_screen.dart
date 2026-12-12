@@ -1244,18 +1244,35 @@ class _Hero extends StatelessWidget {
 ///
 /// The tree is the same at rest, so home keeps its state; at rest the scale is
 /// 1 and the shade is clear, which costs nothing.
-class _HomeBehind extends StatelessWidget {
+///
+/// While the chat moves, home is drawn once as a picture and that picture is
+/// scaled: repainting its glass every frame dropped frames on the Moto G45.
+class _HomeBehind extends StatefulWidget {
   const _HomeBehind({required this.route, required this.child});
 
   final Animation<double>? route;
   final Widget child;
 
   @override
+  State<_HomeBehind> createState() => _HomeBehindState();
+}
+
+class _HomeBehindState extends State<_HomeBehind> {
+  final _snapshot = SnapshotController();
+
+  @override
+  void dispose() {
+    _snapshot.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final route = this.route ?? kAlwaysDismissedAnimation;
+    final route = widget.route ?? kAlwaysDismissedAnimation;
     return AnimatedBuilder(
       animation: route,
       builder: (context, child) {
+        _snapshot.allowSnapshotting = route.isAnimating;
         // The same shape as the route: the Calm curve out, flipped back.
         final curve = route.status == AnimationStatus.reverse
             ? IrisPageRoute.calmCurve.flipped
@@ -1274,7 +1291,12 @@ class _HomeBehind extends StatelessWidget {
           ),
         );
       },
-      child: child,
+      child: SnapshotWidget(
+        controller: _snapshot,
+        // A platform view under home is drawn live rather than failing.
+        mode: SnapshotMode.permissive,
+        child: widget.child,
+      ),
     );
   }
 }
