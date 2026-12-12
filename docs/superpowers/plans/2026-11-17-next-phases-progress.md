@@ -631,3 +631,9 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 ### CH1 - doing - 2026-12-12 - Sonnet
 
 - Branch `feat/redesign-chat` at bae1f8a, matching the log. Next: Task 1 of `2026-12-12-redesign-chat.md`.
+- Task 1 done (faf3e72): 66 tests in the six touched files passed; analyze clean. Next: Task 2.
+- Task 2 done: markdown, chat widgets, chat screen, contrast and genui tests pass except 4 goldens
+  (`test/features/genui/open_ui_view_golden_test.dart`: data and more, dark and light), which Task 10 must regenerate
+  too (its file list in the plan may not name it). Ruling: code keywords are ink, not the accent (spec: the accent is
+  only in the orb), so highlighted code now has ink and muted comments only. Costs a revert of one line in
+  `code_colors.dart` if wrong. Next: Task 3.

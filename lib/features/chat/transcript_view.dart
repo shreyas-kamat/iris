@@ -12,6 +12,7 @@ import '../../data/genui/signals.dart';
 import '../../demo/demo_content.dart';
 import '../../demo/demo_mode.dart';
 import '../../design/components/dashed_border.dart';
+import '../../design/components/glass.dart';
 import '../../design/components/iris_orb.dart';
 import '../../design/components/iris_thinking_bubble.dart';
 import '../../design/components/markdown.dart';
@@ -179,32 +180,63 @@ class _UserBubble extends StatelessWidget {
 
   final UserTurn turn;
 
-  /// The design's bubble: a soft rounded shape with the bottom-right corner
-  /// pulled in, so the bubble reads as sent from the right.
+  /// A soft shape with the bottom-right corner pulled in, so the bubble reads
+  /// as sent from the right.
   static const _shape = BorderRadius.only(
-    topLeft: Radius.circular(20),
-    topRight: Radius.circular(20),
-    bottomRight: Radius.circular(6),
-    bottomLeft: Radius.circular(20),
+    topLeft: Radius.circular(22),
+    topRight: Radius.circular(22),
+    bottomRight: Radius.circular(8),
+    bottomLeft: Radius.circular(22),
   );
 
   /// A steer points back up into the turn it joins, so its pulled-in corner
   /// is the top right.
   static const _steerShape = BorderRadius.only(
-    topLeft: Radius.circular(18),
-    topRight: Radius.circular(6),
-    bottomRight: Radius.circular(18),
-    bottomLeft: Radius.circular(18),
+    topLeft: Radius.circular(22),
+    topRight: Radius.circular(8),
+    bottomRight: Radius.circular(22),
+    bottomLeft: Radius.circular(22),
   );
+
+  static const _padding = EdgeInsets.symmetric(horizontal: 16, vertical: 12);
 
   @override
   Widget build(BuildContext context) {
     final theme = context.iris;
+    final grey = theme.typography.caption.copyWith(
+      fontSize: 12,
+      color: theme.palette.inkMuted,
+    );
+    Widget bubble() {
+      final text = Text(
+        turn.text,
+        style: theme.typography.body.copyWith(
+          height: 1.45,
+          color: theme.palette.ink,
+        ),
+      );
+      if (!turn.steered) {
+        return IrisGlassBox(
+          bright: true,
+          borderRadius: _shape,
+          padding: _padding,
+          child: text,
+        );
+      }
+      return CustomPaint(
+        foregroundPainter: DashedRRectPainter(
+          color: theme.palette.inkMuted,
+          radius: _steerShape,
+        ),
+        child: Padding(padding: _padding, child: text),
+      );
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) => Align(
         alignment: Alignment.centerRight,
-        // Eighty-two percent of the column, so a short message stays short and
-        // a long one never runs the full width into the agent's replies.
+        // At most 78% of the column, so a short message stays short and a long
+        // one never runs the full width into the agent's replies.
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           mainAxisSize: MainAxisSize.min,
@@ -225,36 +257,9 @@ class _UserBubble extends StatelessWidget {
             if (turn.text.isNotEmpty)
               ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: constraints.maxWidth * .82,
+                  maxWidth: constraints.maxWidth * .78,
                 ),
-                child: CustomPaint(
-                  foregroundPainter: turn.steered
-                      ? DashedRRectPainter(
-                          color: theme.palette.accent,
-                          radius: _steerShape,
-                        )
-                      : null,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: theme.palette.accentQuiet,
-                      borderRadius: turn.steered ? _steerShape : _shape,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 15,
-                        vertical: 11,
-                      ),
-                      child: Text(
-                        turn.text,
-                        style: theme.typography.body.copyWith(
-                          fontSize: 15,
-                          height: 1.45,
-                          color: theme.palette.ink,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                child: bubble(),
               ),
             if (turn.steered) ...[
               const SizedBox(height: IrisSpace.xs),
@@ -263,20 +268,18 @@ class _UserBubble extends StatelessWidget {
                 children: [
                   SendGlyph(
                     SendKind.steer,
-                    color: theme.palette.accent,
+                    color: theme.palette.inkMuted,
                     size: 13,
                   ),
                   const SizedBox(width: IrisSpace.xxs),
-                  Text(
-                    turn.steerPending
-                        ? 'WAITING FOR NEXT STEP'
-                        : turn.steerStep != null
-                        ? 'STEER · PICKED UP AT STEP ${turn.steerStep}'
-                        : 'STEERED',
-                    style: theme.typography.codeSmall.copyWith(
-                      fontSize: 10.5,
-                      letterSpacing: .8,
-                      color: theme.palette.accent,
+                  Flexible(
+                    child: Text(
+                      turn.steerPending
+                          ? 'Waiting for next step'
+                          : turn.steerStep != null
+                          ? 'Steered · picked up at step ${turn.steerStep}'
+                          : 'Steered',
+                      style: grey,
                     ),
                   ),
                 ],
@@ -288,9 +291,7 @@ class _UserBubble extends StatelessWidget {
                 turn.sendState == SendState.retrying
                     ? 'Waiting to send · trying again'
                     : 'Waiting to send',
-                style: theme.typography.caption.copyWith(
-                  color: theme.palette.inkMuted,
-                ),
+                style: grey,
               ),
             ],
           ],
@@ -300,7 +301,7 @@ class _UserBubble extends StatelessWidget {
   }
 }
 
-/// "FROM QUEUE" in the accent colour, fading after two seconds (frame A4).
+/// "From queue" in grey, fading after two seconds (frame A4).
 class _FromQueueTag extends StatefulWidget {
   const _FromQueueTag();
 
@@ -335,11 +336,10 @@ class _FromQueueTagState extends State<_FromQueueTag> {
     child: Padding(
       padding: const EdgeInsets.only(bottom: IrisSpace.xs),
       child: Text(
-        'FROM QUEUE',
-        style: context.type.codeSmall.copyWith(
-          fontSize: 10.5,
-          letterSpacing: .8,
-          color: context.palette.accent,
+        'From queue',
+        style: context.type.caption.copyWith(
+          fontSize: 12,
+          color: context.palette.inkMuted,
         ),
       ),
     ),
@@ -357,6 +357,7 @@ class _IrisName extends StatelessWidget {
     style: context.iris.typography.heading.copyWith(
       fontSize: 13,
       fontWeight: FontWeight.w500,
+      color: context.palette.inkMuted,
     ),
   );
 }
@@ -429,9 +430,9 @@ class _AssistantBlockState extends State<_AssistantBlock> {
         if (turn.redirected) ...[
           const SizedBox(height: IrisSpace.xxs),
           Text(
-            'stopped · redirected',
-            style: theme.typography.codeSmall.copyWith(
-              fontSize: 11,
+            'Stopped · redirected',
+            style: theme.typography.caption.copyWith(
+              fontSize: 12,
               color: palette.inkMuted,
             ),
           ),
@@ -497,8 +498,8 @@ class _ThoughtsLink extends StatelessWidget {
           Text(
             'Thought process',
             style: context.type.body.copyWith(
-              fontSize: 12.5,
-              color: palette.inkFaint,
+              fontSize: 13,
+              color: palette.inkMuted,
             ),
           ),
           const SizedBox(width: IrisSpace.xxs),
@@ -511,7 +512,7 @@ class _ThoughtsLink extends StatelessWidget {
             child: Icon(
               Icons.keyboard_arrow_down,
               size: 14,
-              color: palette.inkFaint,
+              color: palette.inkMuted,
             ),
           ),
         ],

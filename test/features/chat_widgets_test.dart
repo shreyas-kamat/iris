@@ -5,9 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/design/components/controls.dart';
+import 'package:iris/design/components/dashed_border.dart';
+import 'package:iris/design/components/glass.dart';
 import 'package:iris/design/components/iris_orb.dart';
 import 'package:iris/design/components/iris_thinking_bubble.dart';
+import 'package:iris/design/theme/iris_theme.dart';
 import 'package:iris/design/tokens/palette.dart';
+import 'package:iris/features/chat/attachment_chip.dart';
 import 'package:iris/features/chat/chat_state.dart';
 import 'package:iris/features/chat/composer.dart';
 import 'package:iris/features/chat/context_sheet.dart';
@@ -616,7 +620,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('STEERED'), findsOneWidget);
+    expect(find.text('Steered'), findsOneWidget);
   });
 
   testWidgets('a steer waits for its step, then says which picked it up', (
@@ -631,7 +635,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('WAITING FOR NEXT STEP'), findsOneWidget);
+    expect(find.text('Waiting for next step'), findsOneWidget);
     await tester.pumpWidget(
       themed(
         const Center(
@@ -641,7 +645,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('STEER · PICKED UP AT STEP 2'), findsOneWidget);
+    expect(find.text('Steered · picked up at step 2'), findsOneWidget);
   });
 
   testWidgets('a message from the queue carries a tag, which fades', (
@@ -656,7 +660,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('FROM QUEUE'), findsOneWidget);
+    expect(find.text('From queue'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     final opacity = tester.widget<AnimatedOpacity>(
       find.byType(AnimatedOpacity),
@@ -678,7 +682,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('stopped · redirected'), findsOneWidget);
+    expect(find.text('Stopped · redirected'), findsOneWidget);
   });
 
   testWidgets('a user turn shows its files as chips', (tester) async {
@@ -784,5 +788,105 @@ void main() {
       greaterThan(411 - 40),
     );
     semantics.dispose();
+  });
+
+  group('the glass transcript', () {
+    Future<void> show(WidgetTester tester, Widget child) => tester.pumpWidget(
+      themed(Center(child: SizedBox(width: 358, child: child))),
+    );
+    IrisPalette paletteOf(WidgetTester tester) =>
+        tester.element(find.byType(TranscriptEntry)).palette;
+    void isGreyTag(WidgetTester tester, String text) {
+      final style = tester.widget<Text>(find.text(text)).style!;
+      expect(style.fontSize, 12, reason: text);
+      expect(style.color, paletteOf(tester).inkMuted, reason: text);
+      expect(style.fontFamily, isNot(contains('Mono')), reason: text);
+      expect(style.letterSpacing ?? 0, lessThan(.5), reason: text);
+    }
+
+    testWidgets('your message is bright glass, 22 22 8 22, at most 78% wide', (
+      tester,
+    ) async {
+      final long = 'a long message ' * 20;
+      await show(tester, TranscriptEntry(UserTurn(id: 'u', text: long)));
+      final box = find.ancestor(
+        of: find.text(long),
+        matching: find.byType(IrisGlassBox),
+      );
+      final glass = tester.widget<IrisGlassBox>(box);
+      expect(glass.bright, isTrue);
+      expect(
+        glass.borderRadius,
+        const BorderRadius.only(
+          topLeft: Radius.circular(22),
+          topRight: Radius.circular(22),
+          bottomRight: Radius.circular(8),
+          bottomLeft: Radius.circular(22),
+        ),
+      );
+      expect(
+        glass.padding,
+        const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      );
+      expect(tester.getSize(box).width, lessThanOrEqualTo(358 * .78 + .1));
+    });
+
+    testWidgets('a steer is a dashed outline with no fill and a grey tag', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        const TranscriptEntry(UserTurn(id: 'u', text: 'also', steered: true)),
+      );
+      expect(find.byType(IrisGlassBox), findsNothing);
+      final painter = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((p) => p.foregroundPainter)
+          .whereType<DashedRRectPainter>()
+          .single;
+      expect(painter.color, paletteOf(tester).inkMuted);
+      isGreyTag(tester, 'Steered');
+    });
+
+    testWidgets('a queued message says From queue in grey', (tester) async {
+      await show(
+        tester,
+        const TranscriptEntry(UserTurn(id: 'u', text: 'q', fromQueue: true)),
+      );
+      isGreyTag(tester, 'From queue');
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('Iris is named in grey and replies sit on the page', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        const TranscriptEntry(
+          AssistantTurn(
+            id: 'a',
+            text: 'Hello there',
+            reasoning: 'r',
+            redirected: true,
+          ),
+        ),
+      );
+      final name = tester.widget<Text>(find.text('Iris')).style!;
+      expect(name.fontSize, 13);
+      expect(name.fontWeight, FontWeight.w500);
+      expect(name.color, paletteOf(tester).inkMuted);
+      expect(find.byType(IrisGlassBox), findsNothing);
+      final link = tester.widget<Text>(find.text('Thought process')).style!;
+      expect(link.fontSize, 13);
+      expect(link.color, paletteOf(tester).inkMuted);
+      isGreyTag(tester, 'Stopped · redirected');
+    });
+
+    testWidgets('attachment chips are glass', (tester) async {
+      await show(tester, const AttachmentChip(name: 'notes.txt'));
+      final glass = tester.widget<IrisGlassBox>(find.byType(IrisGlassBox));
+      expect(glass.borderRadius, BorderRadius.circular(16));
+      expect(tester.widget<Text>(find.text('notes.txt')).style!.fontSize, 12);
+    });
   });
 }
