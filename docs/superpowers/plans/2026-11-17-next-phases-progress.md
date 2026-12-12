@@ -35,7 +35,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | CH-mock | Browser mockups, approved | Opus | done | see journal |
 | CH-plan | Implementation plan with segment table (`2026-12-12-redesign-chat.md`) | Opus | done | see journal |
 | CH1 | Tasks 1 to 4: floating ends and header pill, bubbles and reply, tool cards and thinking pill, decision and failed cards | Sonnet | done | 17d9803 |
-| CH2 | Tasks 5 to 8: composer pill and one action, under-row and states, recording bar, new chat | Sonnet | todo | |
+| CH2 | Tasks 5 to 8: composer pill and one action, under-row and states, recording bar, new chat | Sonnet | doing | |
 | CH3 | Task 9: send, think, arrive | Opus | todo | |
 | CH4 | Task 10: goldens, gallery, design language (10.1's B2) | Haiku | todo | |
 | CH5 | Task 11: device pass (10.1's B3; 10.3's card open, Step back and lit edge) | Sonnet | todo | |
@@ -667,3 +667,7 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 
 - Next segment: CH2 on **Sonnet**: Task 5 of `2026-12-12-redesign-chat.md` (composer pill and one action button).
 
+### CH2 - doing - 2026-12-12 - Sonnet
+
+- Branch `feat/redesign-chat` at 9cfe9a8, matching the log. Next: Task 5 of `2026-12-12-redesign-chat.md`.
+- Task 5 done: 181 tests in the seven touched and neighbouring files passed; analyze clean. Ruling: the chips, model and ring were moved out of the box already in this task (the pill has no row for them); Task 6 gives them their look. Next: Task 6.

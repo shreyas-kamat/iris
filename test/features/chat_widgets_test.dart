@@ -9,6 +9,8 @@ import 'package:iris/design/components/dashed_border.dart';
 import 'package:iris/design/components/glass.dart';
 import 'package:iris/design/components/iris_orb.dart';
 import 'package:iris/design/components/iris_thinking_bubble.dart';
+import 'package:iris/design/components/primitives.dart';
+import 'package:iris/design/components/send_glyph.dart';
 import 'package:iris/design/theme/iris_theme.dart';
 import 'package:iris/design/tokens/palette.dart';
 import 'package:iris/features/chat/attachment_chip.dart';
@@ -334,9 +336,10 @@ void main() {
     await tester.pump();
     final button = find.byKey(const ValueKey('busy-queue'));
     expect(button, findsOneWidget);
+    // A 40 circle inside a 44 hit area.
     expect(
       tester.getSize(
-        find.descendant(of: button, matching: find.byType(Container)).last,
+        find.descendant(of: button, matching: find.byType(IrisPressable)),
       ),
       const Size(44, 44),
     );
@@ -411,9 +414,9 @@ void main() {
     });
 
     for (final (mode, label, tag) in [
-      (BusyMode.queue, 'Queue', 'QUEUE'),
-      (BusyMode.steer, 'Steer', 'STEER'),
-      (BusyMode.interrupt, 'Interrupt', 'INTERRUPT'),
+      (BusyMode.queue, 'Queue', 'Queue'),
+      (BusyMode.steer, 'Steer', 'Steer'),
+      (BusyMode.interrupt, 'Interrupt', 'Interrupt'),
     ]) {
       testWidgets('typed text shows the $label glyph and tag', (tester) async {
         var sent = 0;
@@ -443,7 +446,7 @@ void main() {
           mode: BusyMode.steer,
         ),
       );
-      expect(find.text('QUEUE'), findsOneWidget);
+      expect(find.text('Queue'), findsOneWidget);
     });
 
     testWidgets('another slash command keeps Stop', (tester) async {
@@ -466,7 +469,7 @@ void main() {
         ),
       );
       expect(find.bySemanticsLabel('Send'), findsOneWidget);
-      expect(find.text('QUEUE'), findsNothing);
+      expect(find.text('Queue'), findsNothing);
     });
 
     testWidgets('the context ring shows once known and opens its sheet', (
@@ -793,6 +796,235 @@ void main() {
       greaterThan(411 - 40),
     );
     semantics.dispose();
+  });
+
+  test('the action follows the field and the turn', () {
+    ComposerAction of({
+      bool running = false,
+      bool canSend = false,
+      bool busy = false,
+      bool mic = true,
+    }) => composerActionFor(
+      running: running,
+      canSend: canSend,
+      busyGlyph: busy,
+      hasMic: mic,
+    );
+    expect(of(), ComposerAction.mic);
+    expect(of(mic: false), ComposerAction.send);
+    expect(of(canSend: true), ComposerAction.send);
+    expect(of(running: true), ComposerAction.stop);
+    expect(of(running: true, canSend: true), ComposerAction.stop);
+    expect(
+      of(running: true, canSend: true, busy: true),
+      ComposerAction.busy,
+    );
+  });
+
+  group('the composer pill', () {
+    late TextEditingController text;
+    setUp(() => text = TextEditingController());
+    tearDown(() => text.dispose());
+
+    Widget composer({
+      bool running = false,
+      bool dictation = true,
+      bool offline = false,
+      BusyMode mode = BusyMode.queue,
+      VoidCallback? onSend,
+    }) => themed(
+      Align(
+        alignment: Alignment.bottomCenter,
+        child: Composer(
+          controller: text,
+          running: running,
+          busyMode: mode,
+          offline: offline,
+          onSend: onSend ?? () {},
+          onStop: () {},
+          onMic: dictation ? () {} : null,
+          voiceMode: true,
+          onVoice: () {},
+          onAttach: (_) {},
+        ),
+      ),
+    );
+
+    final palette = IrisThemeData(skin: IrisSkin.graphite, isDark: true).palette;
+
+    /// The colour of the 40 circle behind the action.
+    Color circle(WidgetTester tester, String label) {
+      final box = tester.widget<Container>(
+        find
+            .descendant(
+              of: find.bySemanticsLabel(label),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      return (box.decoration! as BoxDecoration).color!;
+    }
+
+    testWidgets('frosted, 56 high, radius 28, plus, field, voice, action', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(composer());
+
+      final pill = find.byKey(const ValueKey('composer-pill'));
+      final glass = tester.widget<IrisGlassBox>(pill);
+      expect(glass.frosted, isTrue);
+      expect(glass.borderRadius, BorderRadius.circular(28));
+      final rect = tester.getRect(pill);
+      expect(rect.height, 56);
+      expect(rect.left, 16);
+      expect(rect.right, 390 - 16);
+
+      double x(Finder f) => tester.getCenter(f).dx;
+      final field = find.byType(EditableText);
+      expect(x(find.bySemanticsLabel('Attach')), lessThan(x(field)));
+      expect(x(field), lessThan(x(find.bySemanticsLabel('Talk hands-free'))));
+      expect(
+        x(find.bySemanticsLabel('Talk hands-free')),
+        lessThan(x(find.bySemanticsLabel('Dictate'))),
+      );
+      final hint = tester.widget<Text>(find.text('Message Iris…'));
+      expect(hint.style!.fontSize, 15);
+      expect(hint.style!.color, palette.inkMuted);
+      semantics.dispose();
+    });
+
+    testWidgets('the empty action is the mic; typing makes it send', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(composer());
+      expect(circle(tester, 'Dictate'), palette.ink);
+      expect(find.bySemanticsLabel('Send'), findsNothing);
+
+      await tester.enterText(find.byType(EditableText), 'hi');
+      await tester.pumpAndSettle();
+      expect(circle(tester, 'Send'), palette.ink);
+      expect(find.bySemanticsLabel('Dictate'), findsNothing);
+      expect(find.bySemanticsLabel('Talk hands-free'), findsNothing);
+
+      await tester.enterText(find.byType(EditableText), '');
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Dictate'), findsOneWidget);
+      expect(find.bySemanticsLabel('Talk hands-free'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('a dictated result shows send; sending clears to the mic', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(composer(onSend: text.clear));
+      text.text = 'dictated words';
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Send'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Dictate'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('offline and empty: a disabled mic that needs the server', (
+      tester,
+    ) async {
+      await tester.pumpWidget(composer(offline: true));
+      final mic = find.byKey(const ValueKey('mic'));
+      expect(mic, findsOneWidget);
+      expect(find.byKey(const ValueKey('send')), findsNothing);
+      expect(
+        tester
+            .widget<IrisPressable>(
+              find.descendant(of: mic, matching: find.byType(IrisPressable)),
+            )
+            .onTap,
+        isNull,
+      );
+      expect(
+        find.ancestor(
+          of: mic,
+          matching: find.byTooltip(Composer.needsServer),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('without dictation the empty action is a disabled send', (
+      tester,
+    ) async {
+      await tester.pumpWidget(composer(dictation: false));
+      final send = find.byKey(const ValueKey('send'));
+      expect(
+        tester
+            .widget<IrisPressable>(
+              find.descendant(of: send, matching: find.byType(IrisPressable)),
+            )
+            .onTap,
+        isNull,
+      );
+    });
+
+    testWidgets('running: Stop, then the mode glyph with its word in grey', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(composer(running: true));
+      expect(circle(tester, 'Stop'), palette.ink);
+
+      await tester.enterText(find.byType(EditableText), 'also this');
+      await tester.pumpAndSettle();
+      final word = tester.widget<Text>(find.text('Queue'));
+      expect(word.style!.fontSize, 12);
+      expect(word.style!.color, palette.inkMuted);
+      expect(word.style!.fontFamily, isNot(contains('Mono')));
+      expect(
+        circle(tester, 'Queue, sends after the running reply'),
+        palette.ink,
+      );
+      expect(
+        tester.widget<SendGlyph>(find.byType(SendGlyph)).color,
+        palette.inkInverse,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('no accent anywhere in the composer', (tester) async {
+      void check() {
+        for (final w in tester.allWidgets) {
+          final color = switch (w) {
+            Icon(:final color) => color,
+            SendGlyph(:final color) => color,
+            Text(:final style) => style?.color,
+            Container(:final BoxDecoration decoration) => decoration.color,
+            DecoratedBox(:final BoxDecoration decoration) => decoration.color,
+            _ => null,
+          };
+          expect(color, isNot(palette.accent), reason: '$w');
+        }
+      }
+
+      await tester.pumpWidget(composer());
+      check();
+      text.text = 'hi';
+      await tester.pumpAndSettle();
+      check();
+      await tester.pumpWidget(composer(running: true));
+      await tester.pumpAndSettle();
+      check();
+      text.clear();
+      await tester.pumpAndSettle();
+      check();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).cursorColor,
+        palette.ink,
+      );
+    });
   });
 
   group('the glass transcript', () {

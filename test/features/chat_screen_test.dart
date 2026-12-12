@@ -157,7 +157,7 @@ void main() {
       await settle(tester);
       await tester.enterText(find.byType(EditableText), 'Also check node-4');
       await tester.pump();
-      expect(find.text('QUEUE'), findsOneWidget);
+      expect(find.text('Queue'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel(RegExp('^Queue')));
       await tester.pump(const Duration(milliseconds: 400));
       expect(backend.submits, isEmpty);
