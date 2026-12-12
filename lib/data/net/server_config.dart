@@ -19,6 +19,7 @@ final class ServerConfig {
     this.usesAccessToken = false,
     this.allowSelfSignedCertificate = false,
     this.mode,
+    this.browserProvider,
   });
 
   factory ServerConfig.fromJson(Json json) => ServerConfig(
@@ -29,6 +30,7 @@ final class ServerConfig {
     usesAccessToken: json['uses_access_token'].boolean(),
     allowSelfSignedCertificate: json['allow_self_signed'].boolean(),
     mode: ConnectionMode.fromStoredName(json['connection_mode'].stringOrNull),
+    browserProvider: json['browser_provider'].stringOrNull,
   );
 
   /// Stable local identifier. Also the secure-storage key for this server's
@@ -57,6 +59,11 @@ final class ServerConfig {
   /// How the user said this phone reaches the server, or null for a server
   /// added before modes existed.
   final ConnectionMode? mode;
+
+  /// The dashboard provider this server signs in with through the browser
+  /// (`nous`, `oidc`), or null for a password or open server. Kept after a
+  /// sign-in lapses, so "Sign in" knows which provider to open.
+  final String? browserProvider;
 
   Uri get uri => Uri.parse(baseUrl);
 
@@ -91,6 +98,7 @@ final class ServerConfig {
     'uses_access_token': usesAccessToken,
     'allow_self_signed': allowSelfSignedCertificate,
     'connection_mode': mode?.storedName,
+    'browser_provider': browserProvider,
   };
 
   ServerConfig copyWith({
@@ -100,6 +108,7 @@ final class ServerConfig {
     bool? usesAccessToken,
     bool? allowSelfSignedCertificate,
     ConnectionMode? mode,
+    String? browserProvider,
   }) => ServerConfig(
     id: id,
     baseUrl: baseUrl ?? this.baseUrl,
@@ -109,6 +118,7 @@ final class ServerConfig {
     allowSelfSignedCertificate:
         allowSelfSignedCertificate ?? this.allowSelfSignedCertificate,
     mode: mode ?? this.mode,
+    browserProvider: browserProvider ?? this.browserProvider,
   );
 
   @override

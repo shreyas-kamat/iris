@@ -1,11 +1,12 @@
-/// A row of equal segments with a thumb that slides to the selected one.
+/// A row of equal segments on glass, with a thumb that springs to the selected
+/// one.
 library;
 
 import 'package:flutter/widgets.dart';
 
 import '../theme/iris_theme.dart';
-import '../tokens/metrics.dart';
 import '../tokens/motion.dart';
+import 'glass.dart';
 
 /// Home's Sessions | Scheduled | Tasks, the model sheet's effort track, and the
 /// New task column choice.
@@ -34,15 +35,22 @@ class IrisSegmented<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final type = context.type;
-    final reduced = context.reduceMotion;
     final wide = MediaQuery.textScalerOf(context).scale(1) > 1.4;
     final index = values.indexWhere((value) => value == selected);
 
+    final theme = context.iris;
+    final pill = BorderRadius.circular(999);
     final thumb = BoxDecoration(
-      color: palette.surfaceRaised,
-      borderRadius: BorderRadius.circular(11),
-      border: Border.all(color: palette.lineStrong, width: IrisStroke.hairline),
+      color: const Color(0xFFFFFFFF).withValues(alpha: theme.isDark ? 0.14 : 1),
+      borderRadius: pill,
+      boxShadow: theme.isDark ? null : theme.glass.shadow,
     );
+    Widget lit(Widget child) => theme.isDark
+        ? CustomPaint(
+            foregroundPainter: IrisTopLight(pill, theme.glass.highlight),
+            child: child,
+          )
+        : child;
 
     Widget segment(T value) {
       final on = value == selected;
@@ -64,8 +72,8 @@ class IrisSegmented<T> extends StatelessWidget {
               label,
               textAlign: TextAlign.center,
               style: type.body.copyWith(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w500,
+                fontSize: 14,
+                fontWeight: on ? FontWeight.w500 : FontWeight.w400,
                 color: on ? palette.ink : palette.inkMuted,
               ),
             ),
@@ -87,19 +95,24 @@ class IrisSegmented<T> extends StatelessWidget {
         children: [
           if (index >= 0)
             Positioned.fill(
-              child: AnimatedAlign(
-                duration: reduced ? Duration.zero : IrisDurations.normal,
-                curve: IrisCurves.standard,
-                alignment: Alignment(
-                  count == 1 ? 0 : -1 + 2 * index / (count - 1),
-                  0,
+              child: SpringBuilder(
+                value: index.toDouble(),
+                spring: IrisSprings.move,
+                builder: (context, at, child) => Align(
+                  alignment: Alignment(
+                    count == 1 ? 0 : -1 + 2 * at / (count - 1),
+                    0,
+                  ),
+                  child: child,
                 ),
                 child: FractionallySizedBox(
                   widthFactor: 1 / count,
                   heightFactor: 1,
-                  child: DecoratedBox(
-                    key: const Key('segmented-thumb'),
-                    decoration: thumb,
+                  child: lit(
+                    DecoratedBox(
+                      key: const Key('segmented-thumb'),
+                      decoration: thumb,
+                    ),
                   ),
                 ),
               ),
@@ -113,13 +126,10 @@ class IrisSegmented<T> extends StatelessWidget {
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: palette.surfaceSunken,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: palette.line, width: IrisStroke.hairline),
-      ),
+    return IrisGlassBox(
+      // Wrapped rows are too tall for a pill: its ends would cut the corners.
+      borderRadius: wide ? BorderRadius.circular(26) : pill,
+      padding: const EdgeInsets.all(4),
       child: content,
     );
   }

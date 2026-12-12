@@ -4,15 +4,13 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../data/chat/chat_models.dart';
-import '../../design/components/iris_orb.dart';
 import '../../design/components/primitives.dart';
 import '../../design/theme/iris_theme.dart';
 import '../../design/tokens/metrics.dart';
 import '../../design/tokens/motion.dart';
 import '../../design/tokens/palette.dart';
 
-/// One conversation: a tile holding the resting orb, the title and its
-/// metadata. Rows carry no fill at rest, so the list reads as text on the page.
+/// One conversation as a glass card: the title, a grey line, and a lit edge with a state word while it runs.
 class ConversationRow extends StatelessWidget {
   const ConversationRow({
     required this.title,
@@ -49,47 +47,21 @@ class ConversationRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final type = context.type;
+    final word = liveWordOf(live);
     return IrisPressable(
       onTap: onTap,
       onLongPress: onLongPress,
       ensureTapTarget: false,
-      semanticLabel: title,
+      scale: 0.965,
+      semanticLabel: word == null ? title : '$title, ${word.word}',
       child: AnimatedScale(
         scale: lifted ? 1.015 : 1,
         duration: context.reduceMotion ? Duration.zero : IrisDurations.quick,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
-          decoration: lifted
-              ? BoxDecoration(
-                  color: palette.surfaceRaised,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: palette.lineStrong,
-                    width: IrisStroke.hairline,
-                  ),
-                )
-              : null,
+        child: IrisCard(
+          live: word?.state,
+          bright: lifted,
           child: Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: palette.surfaceSunken,
-                  borderRadius: const BorderRadius.all(IrisRadius.md),
-                ),
-                child: IrisOrb(
-                  state: live == null
-                      ? AgentState.rest
-                      : (live!.waiting
-                            ? AgentState.waiting
-                            : AgentState.thinking),
-                  size: 30,
-                  glow: live != null,
-                ),
-              ),
-              const SizedBox(width: IrisSpace.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -100,48 +72,45 @@ class ConversationRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: type.body.copyWith(
-                        fontSize: 14,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
                         height: 1.25,
                         color: palette.ink,
                       ),
                     ),
                     if (subtitle != null) ...[
-                      const SizedBox(height: IrisSpace.xs - 1),
+                      const SizedBox(height: IrisSpace.xs),
                       Text(
                         subtitle!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: type.codeSmall.copyWith(
-                          fontSize: 11,
-                          color: palette.inkFaint,
-                        ),
-                      ),
-                    ],
-                    if (live case final status?) ...[
-                      const SizedBox(height: IrisSpace.xs),
-                      IrisChip.state(
-                        status.waiting ? 'Needs you' : 'Replying',
-                        status.waiting
-                            ? AgentState.waiting
-                            : AgentState.thinking,
-                        palette,
+                        style: type.caption.copyWith(color: palette.inkMuted),
                       ),
                     ],
                   ],
                 ),
               ),
+              if (word != null) ...[
+                const SizedBox(width: IrisSpace.sm),
+                Text(
+                  word.word,
+                  style: type.labelSmall.copyWith(
+                    color: palette.colorFor(word.state),
+                  ),
+                ),
+              ],
               const SizedBox(width: IrisSpace.sm),
               trailing ??
                   (pinned
                       ? Icon(
                           Icons.push_pin_outlined,
-                          size: 14,
+                          size: 16,
                           color: palette.inkMuted,
                         )
                       : Icon(
                           Icons.chevron_right,
-                          size: 16,
-                          color: palette.lineStrong,
+                          size: 18,
+                          color: palette.inkMuted,
                         )),
             ],
           ),
@@ -150,6 +119,15 @@ class ConversationRow extends StatelessWidget {
     );
   }
 }
+
+/// The state word and colour a running chat shows, or null when it is not running.
+({String word, AgentState state})? liveWordOf(LiveStatus? status) =>
+    switch (status?.status) {
+      'working' => (word: 'Working', state: AgentState.working),
+      'waiting' => (word: 'Needs you', state: AgentState.waiting),
+      'starting' => (word: 'Starting', state: AgentState.loading),
+      _ => null,
+    };
 
 /// A row that slides out to the leading edge and folds its height when
 /// [gone], and springs back when it is not, as it does when an archive is

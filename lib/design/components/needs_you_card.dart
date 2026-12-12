@@ -1,9 +1,8 @@
 /// The card every prompt that needs the person shares: the password
 /// manager's unlock, code and save-login, sudo, and secrets.
 ///
-/// One card, so the whole family reads as one thing: the needs-you colour
-/// at 45% on the border, a mono eyebrow, the orb in the needs-you state. Once
-/// answered, skipped or withdrawn it collapses to a [SettledLine] that never
+/// One card, so the whole family reads as one thing: glass with a needs-you
+/// edge and a label in the same colour. Once answered, skipped or withdrawn it collapses to a [SettledLine] that never
 /// shows what was typed.
 library;
 
@@ -13,7 +12,7 @@ import '../theme/iris_theme.dart';
 import '../tokens/metrics.dart';
 import '../tokens/palette.dart';
 import 'dashed_border.dart';
-import 'iris_orb.dart';
+import 'glass.dart';
 import 'primitives.dart';
 
 class NeedsYouCard extends StatelessWidget {
@@ -26,7 +25,7 @@ class NeedsYouCard extends StatelessWidget {
     super.key,
   });
 
-  /// Mono caps above the title, such as `Needs you · unlock`.
+  /// The label above the title, such as `Needs you · unlock`.
   final String eyebrow;
   final String title;
   final String? subtitle;
@@ -42,63 +41,33 @@ class NeedsYouCard extends StatelessWidget {
     final palette = context.palette;
     final type = context.type;
     final needs = palette.colorFor(AgentState.waiting);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: needs.withValues(alpha: .45),
-          width: IrisStroke.hairline,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const IrisOrb(state: AgentState.waiting, size: 28),
-                const SizedBox(width: IrisSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      IrisLabel(eyebrow, color: needs, small: true),
-                      const SizedBox(height: 2),
-                      Text(
-                        title,
-                        style: type.body.copyWith(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w500,
-                          color: palette.ink,
-                        ),
-                      ),
-                      if (subtitle case final text?) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          text,
-                          style: type.body.copyWith(
-                            fontSize: 13.5,
-                            color: palette.inkMuted,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
+    return IrisCard(
+      accent: needs,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IrisLabel(eyebrow, color: needs),
+          const SizedBox(height: IrisSpace.xs),
+          Text(
+            title,
+            style: type.body.copyWith(
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+              color: palette.ink,
             ),
-            const SizedBox(height: 14),
-            child,
-            if (actions case final buttons?) ...[
-              const SizedBox(height: 14),
-              buttons,
-            ],
+          ),
+          if (subtitle case final text?) ...[
+            const SizedBox(height: IrisSpace.xxs),
+            Text(text, style: type.body.copyWith(color: palette.inkMuted)),
           ],
-        ),
+          const SizedBox(height: IrisSpace.lg),
+          child,
+          if (actions case final buttons?) ...[
+            const SizedBox(height: IrisSpace.lg),
+            buttons,
+          ],
+        ],
       ),
     );
   }
@@ -168,8 +137,8 @@ class SettledLine extends StatelessWidget {
                     detail,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: type.codeSmall.copyWith(
-                      fontSize: 11,
+                    style: type.caption.copyWith(
+                      fontSize: 12,
                       color: palette.inkMuted,
                     ),
                   ),
@@ -229,7 +198,6 @@ class NeedsYouActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final type = context.type;
-    final needs = palette.colorFor(AgentState.waiting);
     return Row(
       children: [
         Expanded(
@@ -240,21 +208,18 @@ class NeedsYouActions extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: busy ? null : onSkip,
-              child: Container(
+              child: SizedBox(
                 height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: palette.lineStrong,
-                    width: IrisStroke.hairline,
-                  ),
-                ),
-                child: Text(
-                  skipLabel,
-                  style: type.body.copyWith(
-                    fontWeight: FontWeight.w500,
-                    color: palette.inkMuted,
+                child: IrisGlassBox(
+                  borderRadius: const BorderRadius.all(IrisRadius.full),
+                  child: Center(
+                    child: Text(
+                      skipLabel,
+                      style: type.body.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: palette.inkMuted,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -276,8 +241,10 @@ class NeedsYouActions extends StatelessWidget {
                 height: 48,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: onPrimary == null ? palette.lineStrong : needs,
-                  borderRadius: BorderRadius.circular(16),
+                  color: onPrimary == null
+                      ? palette.ink.withValues(alpha: .12)
+                      : palette.ink,
+                  borderRadius: const BorderRadius.all(IrisRadius.full),
                 ),
                 child: Text(
                   primaryLabel,
@@ -285,7 +252,7 @@ class NeedsYouActions extends StatelessWidget {
                     fontWeight: FontWeight.w500,
                     color: onPrimary == null
                         ? palette.inkMuted
-                        : palette.accentInk,
+                        : palette.inkInverse,
                   ),
                 ),
               ),

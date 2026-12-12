@@ -15,10 +15,19 @@ import 'package:iris/data/chat/chat_backend.dart';
 import 'package:iris/data/chat/chat_event.dart';
 import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/data/chat/connection_models.dart';
+import 'package:iris/design/components/arrive.dart';
+import 'package:iris/design/components/glass.dart';
+import 'package:iris/design/components/iris_orb.dart';
+import 'package:iris/design/components/iris_thinking_bubble.dart';
+import 'package:iris/design/components/primitives.dart';
+import 'package:iris/design/theme/iris_theme.dart';
+import 'package:iris/design/tokens/palette.dart';
 import 'package:iris/features/chat/attachment_picker.dart';
+import 'package:iris/features/chat/branched_header.dart';
 import 'package:iris/features/chat/chat_screen.dart';
 import 'package:iris/features/chat/composer.dart';
 import 'package:iris/features/chat/decision_cards.dart';
+import 'package:iris/features/chat/transcript_view.dart';
 import 'package:iris/features/chat/voice_recorder.dart';
 
 import '../support/fake_chat_backend.dart';
@@ -54,6 +63,29 @@ void main() {
     expect(find.text('Greetings'), findsOneWidget);
     expect(find.text('hi'), findsOneWidget);
     expect(find.text('hello'), findsOneWidget);
+  });
+
+  testWidgets('five lines of text: the newest entry stays above the pill', (
+    tester,
+  ) async {
+    backend.historyResult = Ok([
+      for (var i = 0; i < 12; i++) AssistantTurn(id: '$i', text: 'reply $i'),
+    ]);
+    await tester.pumpWidget(
+      themed(ChatScreen(backend: backend, conversationId: 'stored-1')),
+    );
+    await settle(tester);
+    await settle(tester);
+    final pill = find.byKey(const ValueKey('composer-pill'));
+    final before = tester.getSize(pill).height;
+    await tester.enterText(find.byType(EditableText), 'a\nb\nc\nd\ne');
+    await settle(tester);
+    await settle(tester);
+    expect(tester.getSize(pill).height, greaterThan(before));
+    expect(
+      tester.getRect(find.text('reply 11')).bottom,
+      lessThanOrEqualTo(tester.getRect(pill).top),
+    );
   });
 
   testWidgets('a streamed reply appears as it arrives', (tester) async {
@@ -93,6 +125,50 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('after sending, a bubble waits where the reply will be', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(ChatScreen(backend: backend, conversationId: 'stored-1')),
+    );
+    await settle(tester);
+    await tester.enterText(find.byType(EditableText), 'Run the tests');
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Send'));
+    await settle(tester);
+    expect(find.byType(PendingTurn), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('the waiting bubble goes once the reply starts', (tester) async {
+    await tester.pumpWidget(
+      themed(ChatScreen(backend: backend, conversationId: 'stored-1')),
+    );
+    await settle(tester);
+    backend
+      ..emit(const MessageStarted('run-1'))
+      ..emit(const TextDelta('run-1', 'Hel'));
+    await settle(tester);
+    expect(find.text('Hel'), findsOneWidget);
+    expect(find.byType(PendingTurn), findsNothing);
+  });
+
+  testWidgets(
+    'a chat resumed mid-run with nothing loaded shows the bubble, not the empty state',
+    (tester) async {
+      backend.resumeResult = const Ok(
+        ResumedConversation(runtimeId: 'run-1', running: true),
+      );
+      await tester.pumpWidget(
+        themed(ChatScreen(backend: backend, conversationId: 'stored-1')),
+      );
+      await settle(tester);
+      await settle(tester);
+      expect(find.byType(PendingTurn), findsOneWidget);
+    },
+  );
+
   testWidgets(
     'in queue mode, sending mid-reply fills the tray, which can be emptied',
     (tester) async {
@@ -107,7 +183,7 @@ void main() {
       await settle(tester);
       await tester.enterText(find.byType(EditableText), 'Also check node-4');
       await tester.pump();
-      expect(find.text('QUEUE'), findsOneWidget);
+      expect(find.text('Queue'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel(RegExp('^Queue')));
       await tester.pump(const Duration(milliseconds: 400));
       expect(backend.submits, isEmpty);
@@ -169,7 +245,7 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 500));
         expect(tester.takeException(), isNull);
-        expect(find.text('CONNECT · 8 ITEMS'), findsOneWidget);
+        expect(find.text('Connect · 8 items'), findsOneWidget);
         final composer = tester.getRect(find.byType(Composer));
         expect(composer.bottom, lessThanOrEqualTo(568));
         expect(composer.top, lessThan(568));
@@ -228,6 +304,169 @@ void main() {
     await settle(tester);
     expect(find.text('back'), findsOneWidget);
   });
+
+  testWidgets('a new chat: the orb, the serif line, three glass suggestions', (
+    tester,
+  ) async {
+    await tester.pumpWidget(themed(ChatScreen(backend: backend)));
+    await settle(tester);
+    await settle(tester);
+    expect(
+      tester.widgetList<IrisOrb>(find.byType(IrisOrb)).map((o) => o.size),
+      contains(110),
+    );
+    final line = tester.widget<Text>(find.text('What should we\nwork on?'));
+    expect(line.style!.fontSize, 30);
+    final palette = tester.element(find.byType(ChatScreen)).palette;
+    final cards = find.ancestor(
+      of: find.byIcon(Icons.north_east),
+      matching: find.byType(IrisCard),
+    );
+    expect(cards, findsNWidgets(3));
+    for (final card in tester.widgetList<IrisCard>(cards)) {
+      expect(card.radius, const Radius.circular(28));
+    }
+    for (final icon in tester.widgetList<Icon>(find.byIcon(Icons.north_east))) {
+      expect(icon.color, palette.inkMuted);
+    }
+    final label = tester.widget<Text>(
+      find.descendant(of: cards.first, matching: find.byType(Text)),
+    );
+    expect(label.style!.fontSize, 15);
+    expect(label.style!.color, palette.ink);
+    expect(
+      tester.getRect(cards.at(1)).top - tester.getRect(cards.at(0)).bottom,
+      12,
+    );
+  });
+
+  testWidgets('a new chat at 320 pt and 200% text stays between the ends', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      themed(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 640),
+            textScaler: TextScaler.linear(2),
+            disableAnimations: true,
+          ),
+          child: ChatScreen(backend: backend),
+        ),
+      ),
+    );
+    await settle(tester);
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    final view = find.ancestor(
+      of: find.text('What should we\nwork on?'),
+      matching: find.byType(SingleChildScrollView),
+    );
+    expect(tester.getRect(view).top, greaterThan(0));
+    // The end of the content still scrolls clear of the composer.
+    await tester.drag(view, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.byIcon(Icons.north_east).last).bottom,
+      lessThan(tester.getRect(find.byKey(const ValueKey('composer-pill'))).top),
+    );
+  });
+
+  testWidgets(
+    'the status bar is shaded so the transcript never meets the clock',
+    (tester) async {
+      await tester.pumpWidget(
+        themed(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(390, 844),
+              padding: EdgeInsets.only(top: 40),
+              viewPadding: EdgeInsets.only(top: 40),
+              disableAnimations: true,
+            ),
+            child: ChatScreen(backend: backend),
+          ),
+        ),
+      );
+      await settle(tester);
+      final shade = tester.getRect(find.byKey(const ValueKey('status-shade')));
+      expect(shade.top, 0);
+      expect(shade.bottom, greaterThanOrEqualTo(40));
+      final pill = tester.getRect(find.byKey(const ValueKey('header-pill')));
+      expect(shade.bottom, lessThanOrEqualTo(pill.center.dy));
+    },
+  );
+
+  testWidgets('the row under the composer is shaded down to the screen edge', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    backend.historyResult = const Ok([AssistantTurn(id: '1', text: 'hi')]);
+    await tester.pumpWidget(
+      themed(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(390, 844),
+            padding: EdgeInsets.only(bottom: 24),
+            viewPadding: EdgeInsets.only(bottom: 24),
+            disableAnimations: true,
+          ),
+          child: ChatScreen(backend: backend, conversationId: 'stored-1'),
+        ),
+      ),
+    );
+    await settle(tester);
+    await settle(tester);
+    final shade = tester.getRect(find.byKey(const ValueKey('under-shade')));
+    final pill = tester.getRect(find.byKey(const ValueKey('composer-pill')));
+    expect(shade.bottom, 844);
+    expect(shade.top, closeTo(pill.center.dy, 1));
+  });
+
+  testWidgets(
+    'a new chat with the keyboard up: only the composer rises over it',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        themed(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(390, 844),
+              viewInsets: EdgeInsets.only(bottom: 320),
+              disableAnimations: true,
+            ),
+            child: ChatScreen(backend: backend),
+          ),
+        ),
+      );
+      await settle(tester);
+      await settle(tester);
+      // No shade and no cut edge riding up with the pill.
+      expect(find.byKey(const ValueKey('under-shade')), findsNothing);
+      final view = find.ancestor(
+        of: find.text('What should we\nwork on?'),
+        matching: find.byType(SingleChildScrollView),
+      );
+      expect(tester.getRect(view).bottom, 844);
+      // The last suggestion can still be scrolled clear of the composer.
+      // From above the composer, which now lies over the view's middle.
+      await tester.dragFrom(const Offset(195, 300), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.byIcon(Icons.north_east).last).bottom,
+        lessThan(
+          tester.getRect(find.byKey(const ValueKey('composer-pill'))).top,
+        ),
+      );
+    },
+  );
 
   testWidgets('a new chat starts empty and is created on send', (tester) async {
     final semantics = tester.ensureSemantics();
@@ -288,6 +527,159 @@ void main() {
     expect(find.text('Show earlier messages'), findsNothing);
   });
 
+  group('send, think, arrive', () {
+    Future<void> openChat(WidgetTester tester, {bool motion = false}) async {
+      await tester.pumpWidget(
+        themed(
+          ChatScreen(backend: backend, conversationId: 'stored-1'),
+          motion: motion,
+        ),
+      );
+      await settle(tester);
+      await settle(tester);
+    }
+
+    Future<void> send(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(EditableText), text);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('send')));
+      await settle(tester);
+    }
+
+    testWidgets(
+      'your sent message rises; the rest of the transcript does not',
+      (tester) async {
+        backend.historyResult = const Ok([
+          UserTurn(id: '1', text: 'old'),
+          AssistantTurn(id: '2', text: 'answer'),
+        ]);
+        await openChat(tester);
+        expect(find.byType(SendRise), findsNothing);
+        await send(tester, 'hi');
+        expect(find.byType(SendRise), findsOneWidget);
+        expect(
+          find.ancestor(of: find.text('hi'), matching: find.byType(SendRise)),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'opening a chat, Show earlier messages and a re-resume draw everything at rest',
+      (tester) async {
+        backend
+          ..historyResult = const Ok([
+            UserTurn(id: '65', text: 'newest'),
+            AssistantTurn(id: '66', text: 'reply'),
+          ])
+          ..historyEarlier = const HistoryCursor(offset: 64, fromNewest: false)
+          ..earlierResult = const Ok(
+            HistoryPage(
+              items: [UserTurn(id: '1', text: 'oldest')],
+            ),
+          );
+        await openChat(tester);
+        expect(find.byType(SendRise), findsNothing);
+        expect(find.byType(RiseIn), findsNothing);
+        await tester.tap(find.text('Show earlier messages'));
+        await settle(tester);
+        await settle(tester);
+        expect(find.text('oldest'), findsOneWidget);
+        expect(find.byType(SendRise), findsNothing);
+        expect(find.byType(RiseIn), findsNothing);
+        backend
+          ..historyResult = const Ok([
+            UserTurn(id: '65', text: 'newest'),
+            AssistantTurn(id: '66', text: 'reply'),
+            UserTurn(id: '67', text: 'while away'),
+          ])
+          ..resumeResult = const Ok(
+            ResumedConversation(
+              runtimeId: 'run-2',
+              running: true,
+              pending: [
+                MessageStarted('run-2'),
+                TextDelta('run-2', 'still going'),
+              ],
+            ),
+          );
+        // History is drawn before the resume answers, as on a real network.
+        final gate = backend.resumeGate = Completer<void>();
+        backend.reconnect();
+        await settle(tester);
+        expect(find.text('while away'), findsOneWidget);
+        gate.complete();
+        await settle(tester);
+        await settle(tester);
+        expect(find.text('while away'), findsOneWidget);
+        expect(find.text('still going'), findsOneWidget);
+        expect(find.byType(SendRise), findsNothing);
+        expect(find.byType(RiseIn), findsNothing);
+      },
+    );
+
+    testWidgets('a rebuild does not replay an arrival', (tester) async {
+      await openChat(tester);
+      await send(tester, 'hi');
+      expect(find.byType(SendRise), findsOneWidget);
+      backend.emit(const MessageStarted('run-1'));
+      await settle(tester);
+      expect(find.text('hi'), findsOneWidget);
+      expect(find.byType(SendRise), findsNothing);
+    });
+
+    testWidgets(
+      "the reply's blocks fade up 90 ms apart; the thinking pill fades out",
+      (tester) async {
+        await openChat(tester, motion: true);
+        backend.emit(const MessageStarted('run-1'));
+        await settle(tester);
+        expect(find.byType(IrisThinkingBubble), findsOneWidget);
+        backend.emit(const TextDelta('run-1', 'First part.\n\nSecond part.'));
+        await tester.pump();
+        await tester.pump();
+        final rises = tester.widgetList<RiseIn>(find.byType(RiseIn)).toList();
+        expect(rises.map((r) => r.delay), const [
+          Duration.zero,
+          Duration(milliseconds: 90),
+        ]);
+        double bubbleOpacity() => tester
+            .widget<FadeTransition>(
+              find
+                  .ancestor(
+                    of: find.byType(IrisThinkingBubble),
+                    matching: find.byType(FadeTransition),
+                  )
+                  .first,
+            )
+            .opacity
+            .value;
+        await tester.pump(const Duration(milliseconds: 110));
+        expect(bubbleOpacity(), inExclusiveRange(0, 1));
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(find.byType(IrisThinkingBubble), findsNothing);
+      },
+    );
+
+    testWidgets("a streamed reply's later blocks fade up as they arrive", (
+      tester,
+    ) async {
+      await openChat(tester, motion: true);
+      backend
+        ..emit(const MessageStarted('run-1'))
+        ..emit(const TextDelta('run-1', 'First part.'));
+      await settle(tester);
+      expect(find.byType(RiseIn), findsOneWidget);
+      backend.emit(const TextDelta('run-1', '\n\nSecond part.'));
+      await settle(tester);
+      final rises = tester.widgetList<RiseIn>(find.byType(RiseIn)).toList();
+      expect(rises, hasLength(2));
+      expect(rises.last.delay, Duration.zero);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Second part.'), findsOneWidget);
+    });
+  });
+
   group('the model', () {
     void scriptModels() {
       backend
@@ -322,7 +714,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await settle(tester);
       // IrisLabel upper-cases its text.
-      expect(find.text('OPENAI CODEX'), findsOneWidget);
+      expect(find.text('OpenAI Codex'), findsOneWidget);
       await tester.tap(find.text('gpt-6-luna'));
       await tester.pump(const Duration(milliseconds: 400));
       await settle(tester);
@@ -613,6 +1005,11 @@ void main() {
   });
 
   Future<void> pumpChat(WidgetTester tester, {BranchRecord? branch}) async {
+    // The surface the harness's MediaQuery describes, so a menu placed by one
+    // can be tapped on the other.
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     backend.historyResult = const Ok([
       UserTurn(id: '1', text: 'Why?'),
       AssistantTurn(id: '2', text: 'Because.'),
@@ -750,7 +1147,7 @@ void main() {
         find.textContaining('Parent chat', findRichText: true),
         findsOneWidget,
       );
-      expect(find.text('BRANCHED HERE · 14:02'), findsOneWidget);
+      expect(find.text('Branched here · 14:02'), findsOneWidget);
     },
   );
 
@@ -816,7 +1213,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(find.text('Up to 5 files per message.'), findsOneWidget);
-    expect(find.text('5 / 5 FILES'), findsOneWidget);
+    expect(find.text('5 / 5 files'), findsOneWidget);
     semantics.dispose();
   });
 
@@ -896,6 +1293,220 @@ void main() {
     await tester.pump(const Duration(seconds: 7));
     expect(find.text("Didn't catch that."), findsNothing);
     semantics.dispose();
+  });
+
+  testWidgets('a decision card above the composer frosts what is under it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(ChatScreen(backend: backend, conversationId: 'stored-1')),
+    );
+    await settle(tester);
+    backend.emit(
+      ApprovalAsked(
+        const ApprovalRequest(
+          sessionId: 'run-1',
+          command: 'ls',
+          description: 'List files',
+          choices: ['once', 'deny'],
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(
+      find.ancestor(
+        of: find.byType(ApprovalCard),
+        matching: find.byType(BackdropFilter),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  group('the redesigned header', () {
+    Finder pill(String title) => find.ancestor(
+      of: find.text(title),
+      matching: find.byWidgetPredicate((w) => w is IrisGlassBox && w.frosted),
+    );
+
+    testWidgets('is a frosted pill: back, a 26 orb, title over state, More', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpChat(tester);
+      expect(pill('Greetings'), findsOneWidget);
+      final rect = tester.getRect(pill('Greetings'));
+      final width =
+          tester.view.physicalSize.width / tester.view.devicePixelRatio;
+      expect(rect.left, 16);
+      expect(rect.right, width - 16);
+      expect(rect.height, 56);
+      expect(tester.widget<IrisOrb>(find.byType(IrisOrb)).size, 26);
+      final title = tester.widget<Text>(find.text('Greetings'));
+      expect(title.style!.fontSize, 15);
+      expect(title.style!.fontWeight, FontWeight.w500);
+      expect(title.maxLines, 1);
+      final ready = tester.widget<AnimatedDefaultTextStyle>(
+        find
+            .ancestor(
+              of: find.text('Ready'),
+              matching: find.byType(AnimatedDefaultTextStyle),
+            )
+            .first,
+      );
+      final palette = tester.element(find.text('Ready')).palette;
+      expect(ready.style.fontSize, 12);
+      expect(ready.style.color, palette.inkMuted);
+      for (final label in ['Back', 'More']) {
+        final size = tester.getSize(find.bySemanticsLabel(label));
+        expect(size.width, greaterThanOrEqualTo(44), reason: label);
+        expect(size.height, greaterThanOrEqualTo(44), reason: label);
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('the state word takes the state colour when not ready', (
+      tester,
+    ) async {
+      await pumpChat(tester);
+      backend
+        ..emit(const MessageStarted('run-1'))
+        ..emit(const TextDelta('run-1', 'typing'));
+      await settle(tester);
+      final style = tester.widget<AnimatedDefaultTextStyle>(
+        find
+            .ancestor(
+              of: find.text('Writing'),
+              matching: find.byType(AnimatedDefaultTextStyle),
+            )
+            .first,
+      );
+      final palette = tester.element(find.text('Writing')).palette;
+      expect(style.style.color, palette.colorFor(AgentState.streaming));
+    });
+
+    testWidgets(
+      'the transcript scrolls under it and stops above the composer',
+      (tester) async {
+        backend.historyResult = Ok([
+          for (var i = 0; i < 30; i++) UserTurn(id: '$i', text: 'message $i'),
+        ]);
+        await tester.pumpWidget(
+          themed(
+            ChatScreen(
+              backend: backend,
+              conversationId: 'stored-1',
+              title: 'Greetings',
+            ),
+          ),
+        );
+        await settle(tester);
+        await settle(tester);
+        final list = find.byType(ListView);
+        expect(tester.getTopLeft(list).dy, 0);
+        expect(
+          tester.getBottomLeft(find.text('message 29')).dy,
+          lessThanOrEqualTo(tester.getTopLeft(find.byType(Composer)).dy - 12),
+        );
+        await tester.drag(list, const Offset(0, 6000));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(find.text('message 0')).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(pill('Greetings')).dy + 12),
+        );
+      },
+    );
+
+    testWidgets(
+      'with the keyboard up the newest entry stays above the composer',
+      (tester) async {
+        backend.historyResult = Ok([
+          for (var i = 0; i < 30; i++) UserTurn(id: '$i', text: 'message $i'),
+        ]);
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          themed(
+            MediaQuery(
+              data: const MediaQueryData(
+                size: Size(390, 844),
+                viewInsets: EdgeInsets.only(bottom: 300),
+                disableAnimations: true,
+              ),
+              child: ChatScreen(backend: backend, conversationId: 'stored-1'),
+            ),
+          ),
+        );
+        await settle(tester);
+        await settle(tester);
+        final composerTop = tester.getTopLeft(find.byType(Composer)).dy;
+        expect(composerTop, lessThan(844 - 300));
+        expect(
+          tester.getBottomLeft(find.text('message 29')).dy,
+          lessThanOrEqualTo(composerTop - 12),
+        );
+      },
+    );
+
+    testWidgets('a branched chat says so in one grey line under the pill', (
+      tester,
+    ) async {
+      await pumpChat(
+        tester,
+        branch: const BranchRecord(
+          parentId: 'p',
+          parentTitle: 'The parent',
+          count: 2,
+        ),
+      );
+      final line = find.textContaining('Branched from');
+      expect(
+        tester.getTopLeft(line).dy,
+        greaterThan(tester.getBottomLeft(pill('Greetings')).dy),
+      );
+      final text = tester.widget<Text>(line);
+      final palette = tester.element(line).palette;
+      expect(text.style!.fontSize, 12);
+      expect(text.style!.color, palette.inkMuted);
+      expect(text.style!.fontFamily, isNot(contains('Mono')));
+      expect(text.maxLines, 1);
+      final parent = (text.textSpan! as TextSpan).children!.last as TextSpan;
+      expect(parent.style!.decoration, TextDecoration.underline);
+      expect(
+        tester.getSize(find.byType(BranchedHeader)).height,
+        greaterThanOrEqualTo(44),
+      );
+    });
+
+    testWidgets('a long title at 320 pt and 200% text stays on one line', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const long = 'Investigate the worker heartbeat gaps from last night';
+      await tester.pumpWidget(
+        themed(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 700),
+              textScaler: TextScaler.linear(2),
+              disableAnimations: true,
+            ),
+            child: ChatScreen(
+              backend: backend,
+              conversationId: 'stored-1',
+              title: long,
+            ),
+          ),
+        ),
+      );
+      await settle(tester);
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(tester.widget<Text>(find.text(long)).maxLines, 1);
+      expect(tester.getRect(pill(long)).right, 304);
+    });
   });
 }
 

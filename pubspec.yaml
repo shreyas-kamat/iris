@@ -49,6 +49,7 @@ dependencies:
   flutter_secure_storage: ^11.0.0
   go_router: ^17.5.0
   collection: ^1.19.1
+  crypto: 3.0.7
   sqlite3: ^3.5.2
   url_launcher: ^6.3.3
   re_highlight: 0.0.3
@@ -63,6 +64,11 @@ dependencies:
   flutter_foreground_task: 10.0.0
   wakelock_plus: 1.7.0
   gpt_markdown: ^1.3.4
+  # Android only (Iris posts push notices itself; iOS gets them from APNs). No Google services: its Android side
+  # needs androidx core/media and gson only. Pinned like the service plugin it works beside.
+  flutter_local_notifications: 22.3.3
+  # Hands the usage snapshot to the Android and iOS home-screen widgets (shared prefs / App Group). Pinned.
+  home_widget: 0.10.0
 
 dev_dependencies:
   flutter_test:

@@ -10,6 +10,7 @@ import 'package:iris/core/result.dart';
 import 'package:iris/data/automation/cron_models.dart';
 import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/design/components/controls.dart';
+import 'package:iris/design/components/offline_line.dart';
 import 'package:iris/features/scheduled/job_detail_screen.dart';
 import 'package:iris/features/scheduled/scheduled_tab.dart';
 
@@ -46,16 +47,36 @@ void main() {
     fakeJob('e', name: 'Audit', schedule: 'every 5m', state: CronState.running),
   ];
 
-  Widget tab({List<CronJob>? list, Widget child = const ScheduledTab()}) =>
-      ProviderScope(
-        overrides: [
-          cronRepositoryProvider.overrideWith((ref) async => cron),
-          cronJobsProvider.overrideWith((ref) => Stream.value(list ?? jobs())),
-          activeChatProvider.overrideWith((ref) async => chat),
-          clockProvider.overrideWithValue(() => now),
-        ],
-        child: themed(child),
-      );
+  Widget tab({
+    List<CronJob>? list,
+    Widget child = const ScheduledTab(),
+    bool offline = false,
+  }) => ProviderScope(
+    overrides: [
+      cronRepositoryProvider.overrideWith((ref) async => cron),
+      cronJobsProvider.overrideWith((ref) => Stream.value(list ?? jobs())),
+      activeChatProvider.overrideWith((ref) async => chat),
+      clockProvider.overrideWithValue(() => now),
+    ],
+    child: themed(child, offline: offline),
+  );
+
+  testWidgets('offline, the switches and New job need the server', (
+    tester,
+  ) async {
+    await tester.pumpWidget(tab(offline: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(IrisSwitch).first, warnIfMissed: false);
+    await tester.pump();
+    expect(cron.calls, isNot(contains('setEnabled a false')));
+    expect(
+      find.ancestor(
+        of: find.widgetWithText(IrisButton, 'New job'),
+        matching: find.byType(NeedsServer),
+      ),
+      findsWidgets,
+    );
+  });
 
   testWidgets('a card shows the name, the schedule verbatim and the status', (
     tester,
@@ -225,6 +246,38 @@ void main() {
       await tester.tap(find.widgetWithText(IrisButton, 'Delete').last);
       await tester.pumpAndSettle();
       expect(cron.calls, contains('delete b'));
+    });
+
+    testWidgets('offline, nothing on it changes the job', (tester) async {
+      tall(tester);
+      await tester.pumpWidget(
+        tab(
+          list: [failing()],
+          child: JobDetailScreen(initial: failing()),
+          offline: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final label in ['Run now', 'Edit', 'Delete']) {
+        await tester.tap(
+          find.widgetWithText(IrisButton, label),
+          warnIfMissed: false,
+        );
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byType(IrisSwitch), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(
+        cron.calls.where(
+          (c) =>
+              c.startsWith('trigger') ||
+              c.startsWith('delete') ||
+              c.startsWith('setEnabled'),
+        ),
+        isEmpty,
+      );
+      expect(find.textContaining('Chats from past runs stay'), findsNothing);
+      expect(find.byType(JobDetailScreen), findsOneWidget, reason: 'no form');
     });
 
     testWidgets('past runs list the run chats', (tester) async {

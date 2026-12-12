@@ -53,6 +53,7 @@ class WelcomeScreen extends ConsumerWidget {
     );
 
     return IrisScaffold(
+      showsOfflineLine: false,
       body: SingleChildScrollView(
         padding: EdgeInsets.symmetric(horizontal: window.gutter),
         child: ReadableColumn(

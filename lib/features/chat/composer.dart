@@ -1,9 +1,7 @@
 /// Where the person writes to the agent, stops it, and finds slash commands.
 ///
-/// The box is one rounded surface holding the field and a row beneath it: the
-/// model the turn will use, and the one action, send or stop. While a turn is
-/// running the box's border takes the agent's state colour, so the composer
-/// itself says what the agent is doing.
+/// A frosted pill holds "+", the field, voice and the one action (dictate, send,
+/// stop or what sending will do); the model and the context sit under it.
 library;
 
 import 'dart:async';
@@ -15,8 +13,7 @@ import '../../data/chat/attachment.dart';
 import '../../data/chat/chat_models.dart';
 import '../../data/prefs/preferences_store.dart';
 import '../../design/components/controls.dart';
-import '../../design/components/iris_orb.dart';
-import '../../design/components/iris_voice_orb.dart';
+import '../../design/components/glass.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/send_glyph.dart';
 import '../../design/platform/platform_feel.dart';
@@ -27,6 +24,20 @@ import '../../design/tokens/palette.dart';
 import 'attachment_chip.dart';
 import 'attachment_menu.dart';
 import 'attachment_picker.dart';
+
+/// What the one action button does.
+enum ComposerAction { mic, send, stop, busy }
+
+/// [busyGlyph] is true when the typed text would queue, steer or interrupt.
+ComposerAction composerActionFor({
+  required bool running,
+  required bool canSend,
+  required bool busyGlyph,
+  required bool hasMic,
+}) {
+  if (running) return busyGlyph ? ComposerAction.busy : ComposerAction.stop;
+  return canSend || !hasMic ? ComposerAction.send : ComposerAction.mic;
+}
 
 class Composer extends StatelessWidget {
   const Composer({
@@ -54,8 +65,16 @@ class Composer extends StatelessWidget {
     this.onVoice,
     this.onContext,
     this.busyMode = BusyMode.interrupt,
+    this.offline = false,
     super.key,
   });
+
+  /// The server is away: typing still works (messages wait), but the model
+  /// chip, dictation and calls need the server and say so.
+  final bool offline;
+
+  /// What a control that needs the server says while it is away.
+  static const needsServer = 'Needs your server';
 
   final TextEditingController controller;
 
@@ -80,7 +99,7 @@ class Composer extends StatelessWidget {
   /// Opens the model picker. Null shows the chip as read-only.
   final VoidCallback? onModel;
 
-  /// The turn's current state. Tints the border and the stop orb while running.
+  /// The turn's current state.
   final AgentState state;
 
   /// How full the context window is; null hides the ring until the gateway
@@ -168,63 +187,168 @@ class Composer extends StatelessWidget {
             : typed.startsWith('/')
             ? null
             : SendKind.forMode(busyMode);
-        final border = running
-            ? palette.colorFor(state).withValues(alpha: .33)
-            : palette.line;
         final showVoice =
             voiceMode &&
             onVoice != null &&
             !running &&
             !canSend &&
             attachments.isEmpty;
-        // Dictation sits left of the action, whatever the action is. It
-        // steps aside while a reply runs, where the action is Stop.
-        final showMic = onMic != null && !running && recording == null;
+        final action = composerActionFor(
+          running: running,
+          canSend: canSend,
+          busyGlyph: busyKind != null,
+          hasMic: onMic != null,
+        );
+        final motion = context.reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 220);
+        final fieldStyle = theme.typography.body.copyWith(
+          fontSize: 15,
+          height: 1.45,
+          color: palette.ink,
+        );
+        final button = switch (action) {
+          ComposerAction.mic => _ActionButton(
+            key: const ValueKey('mic'),
+            label: 'Dictate',
+            onTap: offline || !enabled ? null : onMic,
+            child: Icon(Icons.mic_none, size: 20, color: palette.inkInverse),
+          ),
+          ComposerAction.send => _ActionButton(
+            key: const ValueKey('send'),
+            label: 'Send',
+            onTap: canSend ? onSend : null,
+            child: SendGlyph(
+              SendKind.send,
+              color: palette.inkInverse,
+              size: 20,
+            ),
+          ),
+          ComposerAction.stop => _ActionButton(
+            key: const ValueKey('stop'),
+            label: 'Stop',
+            onTap: onStop,
+            child: SendGlyph(
+              SendKind.stop,
+              color: palette.inkInverse,
+              size: 20,
+            ),
+          ),
+          ComposerAction.busy => Row(
+            key: ValueKey('busy-${busyKind!.name}'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(right: IrisSpace.xs),
+                // The button's hint already says it.
+                child: ExcludeSemantics(
+                  child: Text(
+                    busyKind.semanticLabel,
+                    style: theme.typography.body.copyWith(
+                      fontSize: 12,
+                      color: palette.inkMuted,
+                    ),
+                  ),
+                ),
+              ),
+              _ActionButton(
+                label: _busyHint(busyKind),
+                onTap: () {
+                  unawaited(IrisHaptics.commit());
+                  onSend();
+                },
+                child: SendGlyph(busyKind, color: palette.inkInverse, size: 20),
+              ),
+            ],
+          ),
+        };
         return Padding(
           // The scaffold already clears the home indicator and the keyboard,
           // so only the gutter and a little air are added here.
-          padding: EdgeInsets.fromLTRB(
-            IrisSpace.md,
-            IrisSpace.sm,
-            IrisSpace.md,
-            IrisSpace.md,
-          ),
+          padding: const EdgeInsets.fromLTRB(16, IrisSpace.sm, 16, 0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final command in matching)
-                IrisPressable(
-                  onTap: () => _choose(command),
-                  semanticLabel: '${command.name}, ${command.description}',
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: IrisSpace.xs),
-                    child: Row(
-                      children: [
-                        Text(
-                          command.name,
-                          style: theme.typography.code.copyWith(
-                            color: palette.ink,
-                          ),
-                        ),
-                        const SizedBox(width: IrisSpace.sm),
-                        Expanded(
-                          child: Text(
-                            command.description,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.typography.caption.copyWith(
-                              color: palette.inkMuted,
+              if (matching.isNotEmpty) ...[
+                IrisGlassBox(
+                  frosted: true,
+                  borderRadius: BorderRadius.circular(20),
+                  padding: const EdgeInsets.symmetric(horizontal: IrisSpace.md),
+                  child: Column(
+                    children: [
+                      for (final command in matching)
+                        IrisPressable(
+                          onTap: () => _choose(command),
+                          semanticLabel:
+                              '${command.name}, ${command.description}',
+                          child: ExcludeSemantics(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: IrisSpace.xs,
+                              ),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    command.name,
+                                    style: theme.typography.code.copyWith(
+                                      color: palette.ink,
+                                    ),
+                                  ),
+                                  const SizedBox(width: IrisSpace.sm),
+                                  Expanded(
+                                    child: Text(
+                                      command.description,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.typography.caption.copyWith(
+                                        color: palette.inkMuted,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: IrisSpace.sm),
+              ],
+              if (attachments.isNotEmpty) ...[
+                SizedBox(
+                  height: 52,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: attachments.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(width: IrisSpace.xs),
+                    itemBuilder: (context, i) => AttachmentChip(
+                      name: attachments[i].name,
+                      bytes: attachments[i].bytes,
+                      size: attachments[i].bytes.length,
+                      onRemove: onRemoveAttachment == null
+                          ? null
+                          : () => onRemoveAttachment!(i),
                     ),
                   ),
                 ),
-              if (matching.isNotEmpty) const SizedBox(height: IrisSpace.xs),
-              if (showVoice && showMic && !transcribing)
-                _VoiceTags(key: const ValueKey('voice-tags')),
+                if (attachments.length >= Attachment.maxPerMessage)
+                  Text(
+                    '5 / 5 files',
+                    style: theme.typography.body.copyWith(
+                      fontSize: 12,
+                      color: palette.inkMuted,
+                    ),
+                  ),
+                const SizedBox(height: IrisSpace.sm),
+              ],
+              if (showVoice &&
+                  !offline &&
+                  action == ComposerAction.mic &&
+                  !transcribing)
+                const _VoiceTags(key: ValueKey('voice-tags')),
               if (recording != null || transcribing)
                 _RecordingBar(
                   elapsed: recording,
@@ -235,191 +359,161 @@ class Composer extends StatelessWidget {
                   onCancel: onCancelRecording ?? () {},
                 )
               else
-                AnimatedContainer(
-                  duration: context.reduceMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 400),
-                  curve: IrisCurves.standard,
-                  padding: const EdgeInsets.fromLTRB(14, 10, 8, 8),
-                  decoration: BoxDecoration(
-                    color: palette.surfaceRaised,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                      color: border,
-                      width: IrisStroke.hairline,
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (attachments.isNotEmpty) ...[
-                        SizedBox(
-                          height: 52,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: attachments.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(width: IrisSpace.xs),
-                            itemBuilder: (context, i) => AttachmentChip(
-                              name: attachments[i].name,
-                              bytes: attachments[i].bytes,
-                              size: attachments[i].bytes.length,
-                              onRemove: onRemoveAttachment == null
-                                  ? null
-                                  : () => onRemoveAttachment!(i),
+                IrisGlassBox(
+                  key: const ValueKey('composer-pill'),
+                  frosted: true,
+                  // Round at one line, a rounded box once the field grows.
+                  borderRadius: BorderRadius.circular(28),
+                  padding: const EdgeInsets.all(6),
+                  // The contents dim, not the glass: an Opacity around a
+                  // BackdropFilter would lose the blur.
+                  child: Opacity(
+                    opacity: offline ? .6 : 1,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (onAttach != null && !running)
+                          SizedBox.square(
+                            dimension: 44,
+                            child: _AttachButton(
+                              enabled: enabled,
+                              full:
+                                  attachments.length >=
+                                  Attachment.maxPerMessage,
+                              onPick: onAttach!,
+                            ),
+                          )
+                        else
+                          const SizedBox(width: IrisSpace.sm),
+                        Expanded(
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 44),
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: IrisSpace.xs,
+                              vertical: IrisSpace.xs,
+                            ),
+                            // Borderless: the pill is the chrome.
+                            child: TextField(
+                              controller: controller,
+                              minLines: 1,
+                              maxLines: 5,
+                              keyboardType: TextInputType.multiline,
+                              cursorColor: palette.ink,
+                              style: fieldStyle,
+                              decoration: InputDecoration(
+                                isCollapsed: true,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
+                                contentPadding: EdgeInsets.zero,
+                                hintText: 'Message Iris…',
+                                hintStyle: fieldStyle.copyWith(
+                                  color: palette.inkMuted,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                        const SizedBox(height: IrisSpace.sm),
-                      ],
-                      // Borderless: the box is the chrome, so the field inside
-                      // it must not draw its own.
-                      TextField(
-                        controller: controller,
-                        minLines: 1,
-                        maxLines: 5,
-                        keyboardType: TextInputType.multiline,
-                        cursorColor: palette.accent,
-                        style: theme.typography.body.copyWith(
-                          fontSize: 15,
-                          height: 1.45,
-                          color: palette.ink,
-                        ),
-                        decoration: InputDecoration(
-                          isCollapsed: true,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          disabledBorder: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 2,
-                          ),
-                          hintText: 'Message Iris…',
-                          hintStyle: theme.typography.body.copyWith(
-                            fontSize: 15,
-                            height: 1.45,
-                            color: palette.inkFaint,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: IrisSpace.xs),
-                      Row(
-                        children: [
-                          // Everything left of the action shares one row, so a
-                          // long model name shrinks to fit and the action keeps
-                          // its place at the right edge.
-                          Expanded(
-                            child: Row(
-                              children: [
-                                if (onAttach != null &&
-                                    !running &&
-                                    recording == null) ...[
-                                  _AttachButton(
-                                    enabled: enabled,
-                                    full:
-                                        attachments.length >=
-                                        Attachment.maxPerMessage,
-                                    onPick: onAttach!,
-                                  ),
-                                  if (attachments.length >=
-                                      Attachment.maxPerMessage)
-                                    const IrisLabel('5 / 5 files', small: true),
-                                  const SizedBox(width: IrisSpace.xs),
-                                ],
-                                if (model case final model?
-                                    when recording == null) ...[
-                                  Flexible(
-                                    child: _ModelChip(
-                                      model: model,
-                                      onTap: onModel,
+                        AnimatedSwitcher(
+                          duration: motion,
+                          child: showVoice
+                              ? _needsServer(
+                                  key: const ValueKey('voice'),
+                                  child: IrisPressable(
+                                    onTap: offline || !enabled ? null : onVoice,
+                                    semanticLabel: 'Talk hands-free',
+                                    ensureTapTarget: false,
+                                    child: SizedBox.square(
+                                      dimension: 44,
+                                      child: ExcludeSemantics(
+                                        child: Icon(
+                                          Icons.graphic_eq,
+                                          size: 20,
+                                          color: palette.inkMuted,
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                  const SizedBox(width: IrisSpace.xs),
-                                ],
-                                if (contextUsage case final usage?)
-                                  _ContextRing(usage: usage, onTap: onContext),
-                              ],
-                            ),
-                          ),
-                          if (showMic) ...[
-                            _MicButton(
-                              key: const ValueKey('mic'),
-                              onTap: enabled ? onMic : null,
-                            ),
-                            const SizedBox(width: IrisSpace.xs),
-                          ],
-                          // Send, Stop and Talk share one slot, so the action
-                          // changes in place rather than the row reflowing.
-                          AnimatedSwitcher(
-                            duration: context.reduceMotion
-                                ? Duration.zero
-                                : const Duration(milliseconds: 250),
-                            switchInCurve: IrisCurves.standard,
-                            transitionBuilder: (child, animation) =>
-                                FadeTransition(
-                                  opacity: animation,
-                                  child: ScaleTransition(
-                                    scale: Tween(
-                                      begin: .9,
-                                      end: 1.0,
-                                    ).animate(animation),
-                                    child: child,
-                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                        AnimatedSwitcher(
+                          duration: motion,
+                          switchInCurve: IrisCurves.standard,
+                          transitionBuilder: (child, animation) =>
+                              FadeTransition(
+                                opacity: animation,
+                                child: ScaleTransition(
+                                  scale: Tween(
+                                    begin: .9,
+                                    end: 1.0,
+                                  ).animate(animation),
+                                  child: child,
                                 ),
-                            child: busyKind != null
-                                ? Row(
-                                    key: ValueKey('busy-${busyKind.name}'),
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          right: IrisSpace.sm,
-                                        ),
-                                        child: Text(
-                                          busyKind.semanticLabel.toUpperCase(),
-                                          style: theme.typography.codeSmall
-                                              .copyWith(
-                                                fontSize: 10.5,
-                                                letterSpacing: 1,
-                                                color: palette.inkMuted,
-                                              ),
-                                        ),
-                                      ),
-                                      _ModeButton(
-                                        kind: busyKind,
-                                        onTap: onSend,
-                                      ),
-                                    ],
-                                  )
-                                : running
-                                ? _StopButton(
-                                    key: const ValueKey('stop'),
-                                    state: state,
-                                    onTap: onStop,
-                                  )
-                                : showVoice
-                                ? _VoiceButton(
-                                    key: const ValueKey('voice'),
-                                    onTap: enabled ? onVoice : null,
-                                  )
-                                : _SendButton(
-                                    key: const ValueKey('send'),
-                                    enabled: canSend,
-                                    onTap: onSend,
-                                  ),
-                          ),
-                        ],
+                              ),
+                          child: action == ComposerAction.mic
+                              ? _needsServer(
+                                  key: const ValueKey('mic-slot'),
+                                  child: button,
+                                )
+                              : button,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              // The model and the context, under the pill. 44 high, not the
+              // mockup's 32, so both are full-size targets.
+              SizedBox(
+                height: 44,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: switch (model) {
+                            null => null,
+                            final model => _needsServer(
+                              child: _ModelChip(
+                                model: model,
+                                onTap: offline ? null : onModel,
+                              ),
+                            ),
+                          },
+                        ),
                       ),
+                      if (contextUsage case final usage?)
+                        _ContextRing(usage: usage, onTap: onContext),
                     ],
                   ),
                 ),
+              ),
             ],
           ),
         );
       },
     );
   }
+
+  /// Says why [child] is off while the server is away.
+  Widget _needsServer({required Widget child, Key? key}) => offline
+      ? Tooltip(
+          key: key,
+          message: needsServer,
+          child: Semantics(hint: needsServer, child: child),
+        )
+      : KeyedSubtree(key: key, child: child);
+
+  static String _busyHint(SendKind kind) => switch (kind) {
+    SendKind.queue => 'Queue, sends after the running reply',
+    SendKind.steer => 'Steer, joins the running reply at its next step',
+    SendKind.interrupt => 'Interrupt, stops the running reply and sends this',
+    _ => 'Send',
+  };
 }
 
 /// The model the next turn will use. Tapping it opens the picker; when there is
@@ -433,118 +527,32 @@ class _ModelChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final type = context.type;
     return IrisPressable(
       onTap: onTap,
       semanticLabel: 'Model: $model',
-      ensureTapTarget: false,
-      child: Container(
-        height: IrisSize.controlSmall,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          borderRadius: const BorderRadius.all(IrisRadius.full),
-          border: Border.all(color: palette.line, width: IrisStroke.hairline),
-        ),
-        child: ExcludeSemantics(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  model,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.codeSmall.copyWith(
-                    fontSize: 12,
-                    color: palette.inkMuted,
-                  ),
-                ),
-              ),
-              if (onTap != null) ...[
-                const SizedBox(width: IrisSpace.xs),
-                Icon(
-                  Icons.keyboard_arrow_down,
-                  size: 12,
+      child: ExcludeSemantics(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                model,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.type.body.copyWith(
+                  fontSize: 13,
                   color: palette.inkMuted,
                 ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Send: the accent circle with an up arrow. Faded when there is nothing to
-/// send, so it never looks live when it is not.
-class _SendButton extends StatelessWidget {
-  const _SendButton({required this.enabled, required this.onTap, super.key});
-
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Opacity(
-      opacity: enabled ? 1 : .4,
-      child: IrisPressable(
-        onTap: enabled ? onTap : null,
-        semanticLabel: 'Send',
-        ensureTapTarget: false,
-        child: Container(
-          width: 40,
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: palette.accent,
-            shape: BoxShape.circle,
-          ),
-          child: SendGlyph(SendKind.send, color: palette.accentInk, size: 22),
-        ),
-      ),
-    );
-  }
-}
-
-/// Stop: a dark circle holding the agent's own orb with a square in its
-/// middle. The orb shows which state is being stopped.
-class _StopButton extends StatelessWidget {
-  const _StopButton({required this.state, required this.onTap, super.key});
-
-  final AgentState state;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return IrisPressable(
-      onTap: onTap,
-      semanticLabel: 'Stop',
-      ensureTapTarget: false,
-      child: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: palette.surface,
-          shape: BoxShape.circle,
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            ExcludeSemantics(
-              child: IrisOrb(state: state, size: 40, glow: false),
-            ),
-            Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                color: palette.ink,
-                borderRadius: BorderRadius.circular(2),
               ),
             ),
+            if (onTap != null) ...[
+              const SizedBox(width: IrisSpace.xs),
+              Icon(
+                Icons.keyboard_arrow_down,
+                size: 14,
+                color: palette.inkMuted,
+              ),
+            ],
           ],
         ),
       ),
@@ -552,49 +560,48 @@ class _StopButton extends StatelessWidget {
   }
 }
 
-/// The action while a reply runs and text is typed: an accent button with
-/// the glyph of what sending will do (frame A4).
-class _ModeButton extends StatelessWidget {
-  const _ModeButton({required this.kind, required this.onTap});
+/// The one action: a 40 ink circle inside a 44 hit area, faded when off.
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.label,
+    required this.onTap,
+    required this.child,
+    super.key,
+  });
 
-  final SendKind kind;
-  final VoidCallback onTap;
-
-  static String _hint(SendKind kind) => switch (kind) {
-    SendKind.queue => 'Queue, sends after the running reply',
-    SendKind.steer => 'Steer, joins the running reply at its next step',
-    SendKind.interrupt => 'Interrupt, stops the running reply and sends this',
-    _ => 'Send',
-  };
+  final String label;
+  final VoidCallback? onTap;
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return IrisPressable(
-      onTap: () {
-        unawaited(IrisHaptics.commit());
-        onTap();
-      },
-      semanticLabel: _hint(kind),
+  Widget build(BuildContext context) => Opacity(
+    opacity: onTap == null ? .4 : 1,
+    child: IrisPressable(
+      onTap: onTap,
+      semanticLabel: label,
       scale: .92,
       ensureTapTarget: false,
-      // 44, as frame A4 draws it and as every new target is.
-      child: Container(
-        width: 44,
-        height: 44,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: palette.accent,
-          shape: BoxShape.circle,
+      child: SizedBox.square(
+        dimension: 44,
+        child: Center(
+          child: Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: context.palette.ink,
+              shape: BoxShape.circle,
+            ),
+            child: ExcludeSemantics(child: child),
+          ),
         ),
-        child: SendGlyph(kind, color: palette.accentInk, size: 22),
       ),
-    );
-  }
+    ),
+  );
 }
 
-/// The context window as a ring beside the model chip. Tapping it opens the
-/// numbers.
+/// The context window as a percentage and a ring under the pill. Tapping it
+/// opens the numbers.
 class _ContextRing extends StatelessWidget {
   const _ContextRing({required this.usage, this.onTap});
 
@@ -605,11 +612,11 @@ class _ContextRing extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final percent = usage.percent.round();
-    // Accent until the window is nearly full, then needs-you: the one moment
+    // Grey until the window is nearly full, then needs-you: the one moment
     // the ring asks anything of the person.
     final tint = percent >= 90
         ? palette.colorFor(AgentState.waiting)
-        : palette.accent;
+        : palette.inkMuted;
     return IrisPressable(
       onTap: onTap,
       semanticLabel: 'Context window, $percent percent',
@@ -617,22 +624,16 @@ class _ContextRing extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Text(
+              '$percent%',
+              style: context.type.body.copyWith(fontSize: 12, color: tint),
+            ),
+            const SizedBox(width: 6),
             IrisRing(
               value: usage.percent / 100,
               semanticLabel: 'Context window, $percent percent',
-              size: 26,
               color: tint,
             ),
-            if (percent >= 50) ...[
-              const SizedBox(width: IrisSpace.xs),
-              Text(
-                '$percent%',
-                style: context.type.codeSmall.copyWith(
-                  fontSize: 11.5,
-                  color: percent >= 90 ? tint : palette.inkMuted,
-                ),
-              ),
-            ],
           ],
         ),
       ),
@@ -700,55 +701,49 @@ class ContextStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final needs = palette.colorFor(AgentState.waiting);
-    return Container(
-      constraints: const BoxConstraints(minHeight: 44),
-      padding: const EdgeInsets.only(left: IrisSpace.md),
-      decoration: BoxDecoration(
-        color: needs.withValues(alpha: .10),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: needs.withValues(alpha: .32),
-          width: IrisStroke.hairline,
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Context is nearly full. Older turns will be summarised.',
-              style: context.type.body.copyWith(
-                fontSize: 13,
-                color: palette.ink,
-              ),
-            ),
-          ),
-          IrisPressable(
-            onTap: onBranch,
-            semanticLabel: 'Branch with a summary',
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: IrisSpace.md),
+    return IrisCard(
+      accent: needs,
+      radius: IrisRadius.full,
+      padding: const EdgeInsets.only(left: IrisSpace.lg),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(
+          children: [
+            Expanded(
               child: Text(
-                'Branch',
+                'Context is nearly full. Older turns will be summarised.',
                 style: context.type.body.copyWith(
                   fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: palette.accent,
+                  color: palette.ink,
                 ),
               ),
             ),
-          ),
-        ],
+            IrisPressable(
+              onTap: onBranch,
+              semanticLabel: 'Branch with a summary',
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: IrisSpace.md),
+                child: Text(
+                  'Branch',
+                  style: context.type.body.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: palette.ink,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// The composer while dictating (frame B9): a 72 high bar. Cancel on the left,
-/// the voice orb in listening (pink) that turns to hearing as the level rises,
-/// the clock against the server's cap, and Stop. While the clip is being turned
-/// into text the orb thinks and the Stop slot stays empty, so nothing shifts.
-/// Reduced motion: the orb draws its still outlines, which follow the level in
-/// three bands, at most four times a second.
+/// The composer while dictating: the pill holds Cancel, a red dot, the clock
+/// against the server's cap, a level meter and Done. While the clip is turned
+/// into text it says so and the Done slot stays empty, so nothing shifts.
+/// Reduced motion: the meter moves at most four times a second.
 class _RecordingBar extends StatefulWidget {
   const _RecordingBar({
     required this.elapsed,
@@ -771,11 +766,8 @@ class _RecordingBar extends StatefulWidget {
 }
 
 class _RecordingBarState extends State<_RecordingBar> {
-  /// Above this the person is taken to be speaking (frame B9: listening
-  /// below, hearing above).
-  static const _speaking = .3;
-
-  final _level = ValueNotifier<double>(0);
+  /// The newest levels, oldest first; one per bar of the meter.
+  final _level = ValueNotifier<List<double>>(const []);
   StreamSubscription<double>? _sub;
   DateTime _last = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -804,7 +796,10 @@ class _RecordingBarState extends State<_RecordingBar> {
         return;
       }
       _last = now;
-      _level.value = value.clamp(0.0, 1.0);
+      final levels = [..._level.value, value.clamp(0.0, 1.0)];
+      _level.value = levels.length > _LevelPainter.bars
+          ? levels.sublist(levels.length - _LevelPainter.bars)
+          : levels;
     });
   }
 
@@ -822,180 +817,133 @@ class _RecordingBarState extends State<_RecordingBar> {
   Widget build(BuildContext context) {
     final theme = context.iris;
     final palette = theme.palette;
-    final listening = palette.voiceOrbColor(VoiceOrbMode.listening);
     _reduced = context.reduceMotion;
-    final clock =
-        '${_clock(widget.elapsed ?? Duration.zero)} / '
-        '${_clock(widget.maxRecording)}';
-    return Container(
+    final text = theme.typography.body.copyWith(
+      fontSize: 13,
+      color: palette.inkMuted,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return IrisGlassBox(
       key: const ValueKey('recording-bar'),
-      height: 72,
-      padding: const EdgeInsets.symmetric(horizontal: IrisSpace.sm),
-      decoration: BoxDecoration(
-        color: palette.surfaceRaised,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: listening.withValues(alpha: .33),
-          width: IrisStroke.hairline,
-        ),
-      ),
-      child: Row(
-        children: [
-          if (widget.transcribing)
-            const SizedBox(width: 44)
-          else
-            Flexible(
-              child: IrisPressable(
-                onTap: widget.onCancel,
-                semanticLabel: 'Cancel recording',
-                child: SizedBox(
-                  height: 44,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: ExcludeSemantics(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: IrisSpace.sm,
-                        ),
-                        child: Text(
-                          'Cancel',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.typography.label.copyWith(
-                            color: palette.inkMuted,
-                          ),
+      frosted: true,
+      borderRadius: BorderRadius.circular(28),
+      padding: const EdgeInsets.all(6),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(
+          children: widget.transcribing
+              ? [
+                  const SizedBox(width: 44, height: 44),
+                  Expanded(
+                    child: Text(
+                      'Transcribing…',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: text,
+                    ),
+                  ),
+                  const SizedBox(width: 44, height: 44),
+                ]
+              : [
+                  IrisPressable(
+                    onTap: widget.onCancel,
+                    semanticLabel: 'Cancel recording',
+                    ensureTapTarget: false,
+                    child: SizedBox.square(
+                      dimension: 44,
+                      child: Icon(
+                        Icons.close,
+                        size: 20,
+                        color: palette.inkMuted,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: IrisSpace.xs),
+                  Container(
+                    key: const ValueKey('recording-dot'),
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: palette.colorFor(AgentState.failed),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: IrisSpace.sm),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 140),
+                    child: Text(
+                      '${_clock(widget.elapsed ?? Duration.zero)} / '
+                      '${_clock(widget.maxRecording)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text,
+                    ),
+                  ),
+                  const SizedBox(width: IrisSpace.sm),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          key: const ValueKey('recording-level'),
+                          size: const Size(_LevelPainter.width, 20),
+                          painter: _LevelPainter(_level, palette.inkMuted),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-            ),
-          const Spacer(),
-          if (widget.transcribing)
-            const IrisVoiceOrb(
-              mode: VoiceOrbMode.thinking,
-              size: 46,
-              semanticLabel: 'Transcribing',
-            )
-          else
-            ValueListenableBuilder<double>(
-              valueListenable: _level,
-              builder: (context, level, _) => IrisVoiceOrb(
-                mode: level >= _speaking
-                    ? VoiceOrbMode.hearing
-                    : VoiceOrbMode.listening,
-                size: 46,
-                level: _level,
-                semanticLabel: 'Recording',
-              ),
-            ),
-          if (!widget.transcribing) ...[
-            const SizedBox(width: IrisSpace.sm),
-            Flexible(
-              flex: 2,
-              child: Text(
-                clock,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.codeSmall.copyWith(
-                  fontSize: 12,
-                  color: listening,
-                ),
-              ),
-            ),
-          ],
-          const Spacer(),
-          if (widget.transcribing)
-            const SizedBox(width: 44, height: 44)
-          else
-            IrisPressable(
-              onTap: widget.onStop,
-              semanticLabel: 'Stop recording',
-              ensureTapTarget: false,
-              child: Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: palette.accent,
-                  shape: BoxShape.circle,
-                ),
-                child: ExcludeSemantics(
-                  child: SendGlyph(
-                    SendKind.stop,
-                    color: palette.accentInk,
-                    size: 20,
+                  const SizedBox(width: IrisSpace.sm),
+                  _ActionButton(
+                    label: 'Stop recording',
+                    onTap: widget.onStop,
+                    child: Icon(
+                      Icons.check,
+                      size: 20,
+                      color: palette.inkInverse,
+                    ),
                   ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Dictate (frame A2): an outlined mic on a tinted rounded square.
-class _MicButton extends StatelessWidget {
-  const _MicButton({required this.onTap, super.key});
-
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.iris.palette;
-    return Opacity(
-      opacity: onTap == null ? .4 : 1,
-      child: IrisPressable(
-        onTap: onTap,
-        semanticLabel: 'Dictate',
-        ensureTapTarget: false,
-        child: Container(
-          width: 44,
-          height: 44,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: palette.accentQuiet,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Icon(Icons.mic_none, size: 22, color: palette.accent),
+                ],
         ),
       ),
     );
   }
 }
 
-/// Talk hands-free (frame A2): a filled accent circle with a waveform glyph.
-class _VoiceButton extends StatelessWidget {
-  const _VoiceButton({required this.onTap, super.key});
+/// The newest level enters at the right and the rest shift left. Bars that do
+/// not fit a narrow pill are the oldest, and are not drawn.
+class _LevelPainter extends CustomPainter {
+  _LevelPainter(this._levels, this.color) : super(repaint: _levels);
 
-  final VoidCallback? onTap;
+  static const bars = 18;
+  static const width = bars * 6.0 - 3;
+
+  final ValueNotifier<List<double>> _levels;
+  final Color color;
+
+  List<double> get levels => _levels.value;
 
   @override
-  Widget build(BuildContext context) {
-    final palette = context.iris.palette;
-    return Opacity(
-      opacity: onTap == null ? .4 : 1,
-      child: IrisPressable(
-        onTap: onTap,
-        semanticLabel: 'Talk hands-free',
-        ensureTapTarget: false,
-        child: Container(
-          width: 44,
-          height: 44,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: palette.accent,
-            shape: BoxShape.circle,
-          ),
-          child: ExcludeSemantics(
-            child: Icon(Icons.graphic_eq, size: 22, color: palette.accentInk),
-          ),
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    for (var i = 0; i < bars; i++) {
+      final left = size.width - 3 - i * 6;
+      if (left < 0) break;
+      final level = i < levels.length ? levels[levels.length - 1 - i] : 0.0;
+      final height = 4 + 16 * level;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(left, (size.height - height) / 2, 3, height),
+          const Radius.circular(1.5),
         ),
-      ),
-    );
+        paint,
+      );
+    }
   }
+
+  @override
+  bool shouldRepaint(_LevelPainter old) =>
+      old._levels != _levels || old.color != color;
 }
 
 /// The first-run tags that name the two buttons (frame A2). Shown once per
@@ -1059,11 +1007,11 @@ class _VoiceTagsState extends State<_VoiceTags> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: const [
-            // The carets point down at the buttons: the mic is the second
-            // from the right, the voice button the first.
-            _Tag('Tap to dictate', caretFromRight: 73),
+            // The carets point down at the buttons: the action is at the
+            // right end of the pill, the voice button left of it.
+            _Tag('Tap to dictate', caretFromRight: 23),
             SizedBox(height: IrisSpace.xs),
-            _Tag('Talk hands-free', caretFromRight: 23),
+            _Tag('Talk hands-free', caretFromRight: 67),
           ],
         ),
       ),

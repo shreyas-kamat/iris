@@ -12,6 +12,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:re_highlight/languages/all.dart';
@@ -22,6 +23,8 @@ import '../tokens/code_colors.dart';
 import '../tokens/metrics.dart';
 import '../tokens/motion.dart';
 import '../tokens/palette.dart';
+import 'arrive.dart';
+import 'glass.dart';
 import 'markdown_image.dart';
 import 'media_image.dart';
 import 'primitives.dart';
@@ -32,10 +35,16 @@ class IrisMarkdown extends StatelessWidget {
     this.onTapLink,
     this.loadMediaImage,
     this.highlight = true,
+    this.riseIn = false,
     super.key,
   });
 
   final String data;
+
+  /// Each paragraph-level block fades up as it first appears; blocks that
+  /// appear together follow each other 90 ms apart. For a reply arriving while
+  /// the chat is open, never for history.
+  final bool riseIn;
   final MediaImageLoader? loadMediaImage;
 
   /// Colour code blocks by language. Off while a reply is still arriving:
@@ -71,7 +80,12 @@ class IrisMarkdown extends StatelessWidget {
         children: [
           for (var i = 0; i < blocks.length; i++) ...[
             if (i > 0) const SizedBox(height: IrisSpace.sm),
-            blocks[i],
+            // Keyed by index: a block that grows as the reply streams keeps
+            // its state and does not fade in again.
+            if (riseIn)
+              _StaggeredRise(key: ValueKey(i), child: blocks[i])
+            else
+              blocks[i],
           ],
         ],
       ),
@@ -79,12 +93,22 @@ class IrisMarkdown extends StatelessWidget {
   }
 
   void _addText(List<Widget> blocks, IrisThemeData theme, String text) {
+    if (riseIn) {
+      for (final part in paragraphs(text)) {
+        _addBlock(blocks, theme, part);
+      }
+    } else {
+      _addBlock(blocks, theme, text);
+    }
+  }
+
+  void _addBlock(List<Widget> blocks, IrisThemeData theme, String text) {
     if (text.trim().isEmpty) return;
     final tap = onTapLink;
     blocks.add(
       GptMarkdown(
         text,
-        style: theme.typography.bodyLarge.copyWith(color: theme.palette.ink),
+        style: theme.typography.body.copyWith(color: _bodyInk(theme.palette)),
         useDollarSignsForLatex: true,
         isStreaming: false,
         onLinkTap: tap == null ? null : (url, _) => tap(url),
@@ -99,6 +123,75 @@ class IrisMarkdown extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [text] cut at blank lines into the blocks that fade up one by one. A cut
+/// never falls inside a code fence, and a list, a table or an indented
+/// continuation stays with what it continues, so each part reads the same on
+/// its own as it did in the whole.
+@visibleForTesting
+List<String> paragraphs(String text) {
+  final parts = <String>[];
+  final current = <String>[];
+  var fenced = false;
+  var blank = false;
+  for (final line in text.split('\n')) {
+    final trimmed = line.trimLeft();
+    if (!fenced && blank && trimmed.isNotEmpty && current.isNotEmpty) {
+      final joins =
+          line.startsWith(RegExp(r'[ \t]')) ||
+          (_listItem.hasMatch(trimmed) && _listItem.hasMatch(_lastNonBlank(current)));
+      if (!joins) {
+        parts.add(current.join('\n'));
+        current.clear();
+      }
+    }
+    if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
+      fenced = !fenced;
+    }
+    blank = !fenced && trimmed.isEmpty;
+    current.add(line);
+  }
+  if (current.isNotEmpty) parts.add(current.join('\n'));
+  return parts;
+}
+
+final _listItem = RegExp(r'^(?:[-*+]|\d+[.)])\s');
+
+String _lastNonBlank(List<String> lines) =>
+    lines.lastWhere((l) => l.trim().isNotEmpty, orElse: () => '').trimLeft();
+
+/// A [RiseIn] that waits 90 ms for each block that mounted before it in the
+/// same frame, so a reply that lands at once reads top to bottom.
+class _StaggeredRise extends StatefulWidget {
+  const _StaggeredRise({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  State<_StaggeredRise> createState() => _StaggeredRiseState();
+}
+
+class _StaggeredRiseState extends State<_StaggeredRise> {
+  static Duration? _frame;
+  static int _inFrame = 0;
+
+  late final Duration _delay;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = SchedulerBinding.instance.currentFrameTimeStamp;
+    if (now != _frame) {
+      _frame = now;
+      _inFrame = 0;
+    }
+    _delay = const Duration(milliseconds: 90) * _inFrame++;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      RiseIn(delay: _delay, child: widget.child);
 }
 
 final _mediaLine = RegExp(r'^[ \t]*MEDIA:([^\r\n]+)[ \t]*$', multiLine: true);
@@ -117,11 +210,15 @@ String? _imagePath(String raw) {
   return _imageExtension.hasMatch(path) ? path : null;
 }
 
+/// Running text sits a little back from full ink.
+Color _bodyInk(IrisPalette palette) => palette.ink.withValues(alpha: .9);
+
 /// Iris's tokens, in the shape `gpt_markdown` reads them.
 GptMarkdownThemeData _gptTheme(IrisThemeData theme) {
   final palette = theme.palette;
   final type = theme.typography;
-  final body = type.bodyLarge.copyWith(color: palette.ink);
+  final body = type.body.copyWith(color: _bodyInk(palette));
+  final wash = palette.ink.withValues(alpha: .08);
   final heading = type.heading.copyWith(color: palette.ink);
   final title = type.title.copyWith(color: palette.ink);
   final minor = body.copyWith(fontWeight: FontWeight.w600);
@@ -131,11 +228,7 @@ GptMarkdownThemeData _gptTheme(IrisThemeData theme) {
     return AlertStyle(
       color: color,
       backgroundColor: color.withValues(alpha: .10),
-      titleStyle: type.codeSmall.copyWith(
-        fontSize: 11,
-        letterSpacing: 1,
-        color: color,
-      ),
+      titleStyle: type.labelSmall.copyWith(color: color),
       borderRadius: const Radius.circular(14),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     );
@@ -151,21 +244,18 @@ GptMarkdownThemeData _gptTheme(IrisThemeData theme) {
     h6: minor,
     hrLineColor: palette.line,
     hrLineThickness: IrisStroke.hairline,
-    linkColor: palette.accent,
-    linkHoverColor: palette.accent,
+    linkColor: palette.ink,
+    linkHoverColor: palette.ink,
     autoAddDividerLineAfterH1: false,
-    highlightColor: palette.accentQuiet,
+    highlightColor: wash,
     styleSheet: GptMarkdownStyleSheet(
       blockSpacing: IrisSpace.sm,
-      link: LinkStyle(
-        color: palette.accent,
-        decoration: TextDecoration.underline,
-      ),
+      link: LinkStyle(color: palette.ink, decoration: TextDecoration.underline),
       inlineCode: InlineCodeStyle(
         fontFamily: type.code.fontFamily,
         fontSizeFactor: .9,
         color: palette.ink,
-        backgroundColor: palette.surfaceSunken,
+        backgroundColor: wash,
         borderRadius: const Radius.circular(6),
       ),
       blockQuote: BlockQuoteStyle(
@@ -177,7 +267,7 @@ GptMarkdownThemeData _gptTheme(IrisThemeData theme) {
         markerTextStyle: body.copyWith(color: palette.inkMuted),
       ),
       checkbox: CheckboxStyle(
-        checkedColor: palette.accent,
+        checkedColor: palette.ink,
         uncheckedColor: palette.lineStrong,
         interactive: false,
       ),
@@ -192,7 +282,10 @@ GptMarkdownThemeData _gptTheme(IrisThemeData theme) {
         ),
       ),
       sourceTag: SourceTagStyle(
-        textStyle: type.codeSmall.copyWith(fontSize: 11, color: palette.accent),
+        textStyle: type.codeSmall.copyWith(
+          fontSize: 11,
+          color: palette.inkMuted,
+        ),
       ),
       image: const ImageStyle(borderRadius: Radius.circular(14)),
       alert: AlertStyle(
@@ -334,7 +427,7 @@ class _CodeBlockState extends State<_CodeBlock> {
     final style = context.type.code.copyWith(
       fontSize: 12.5,
       height: 1.7,
-      color: palette.accent,
+      color: palette.ink,
     );
     final colors = IrisCodeColors.of(palette);
     final span = widget.highlight
@@ -362,28 +455,16 @@ class _CodeBlockState extends State<_CodeBlock> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final type = context.type;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: palette.surfaceSunken,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: palette.line, width: IrisStroke.hairline),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
+    final label = type.caption.copyWith(fontSize: 12, color: palette.inkMuted);
+    return IrisGlassBox(
+      borderRadius: BorderRadius.circular(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: IrisSpace.lg, right: 4),
+            child: SizedBox(
               height: 44,
-              padding: const EdgeInsets.only(left: 12),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: palette.line,
-                    width: IrisStroke.hairline,
-                  ),
-                ),
-              ),
               child: Row(
                 children: [
                   Expanded(
@@ -393,22 +474,13 @@ class _CodeBlockState extends State<_CodeBlock> {
                           child: Text(
                             _language ?? 'code',
                             overflow: TextOverflow.ellipsis,
-                            style: type.codeSmall.copyWith(
-                              fontSize: 11,
-                              color: palette.ink,
-                            ),
+                            style: label,
                           ),
                         ),
                         // A guess, and said to be one.
                         if (widget.language == null && _language != null) ...[
                           const SizedBox(width: IrisSpace.sm),
-                          Text(
-                            'detected',
-                            style: type.codeSmall.copyWith(
-                              fontSize: 11,
-                              color: palette.inkMuted,
-                            ),
-                          ),
+                          Text('detected', style: label),
                         ],
                       ],
                     ),
@@ -422,22 +494,9 @@ class _CodeBlockState extends State<_CodeBlock> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.copy, size: 13, color: palette.accent),
+                            Icon(Icons.copy, size: 13, color: palette.inkMuted),
                             const SizedBox(width: 5),
-                            Text(
-                              _copied ? 'Copied' : 'Copy',
-                              style: type.caption.copyWith(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                // The plain accent is 4.49:1 on the header in
-                                // light mode, a hair under WCAG AA.
-                                color: Color.lerp(
-                                  palette.accent,
-                                  palette.ink,
-                                  0.2,
-                                ),
-                              ),
-                            ),
+                            Text(_copied ? 'Copied' : 'Copy', style: label),
                           ],
                         ),
                       ),
@@ -446,21 +505,21 @@ class _CodeBlockState extends State<_CodeBlock> {
                 ],
               ),
             ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.all(12),
-              child: AnimatedSwitcher(
-                // A finished reply's code cross-fades from plain to coloured
-                // once, instead of snapping.
-                duration: context.reduceMotion
-                    ? Duration.zero
-                    : IrisDurations.normal,
-                switchInCurve: IrisCurves.standard,
-                child: _codeText(context),
-              ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.all(12),
+            child: AnimatedSwitcher(
+              // A finished reply's code cross-fades from plain to coloured
+              // once, instead of snapping.
+              duration: context.reduceMotion
+                  ? Duration.zero
+                  : IrisDurations.normal,
+              switchInCurve: IrisCurves.standard,
+              child: _codeText(context),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

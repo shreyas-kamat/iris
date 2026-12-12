@@ -11,6 +11,7 @@ import '../../app/providers.dart';
 import '../../data/automation/kanban_models.dart';
 import '../../design/components/controls.dart';
 import '../../design/components/markdown.dart';
+import '../../design/components/offline_line.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/settings_list.dart';
 import '../../design/platform/adaptive.dart';
@@ -274,10 +275,13 @@ class TaskDetailScreen extends ConsumerWidget {
           ],
           if (task != null) ...[
             const SizedBox(height: IrisSpace.xl),
-            IrisButton(
-              label: 'Move',
-              expand: true,
-              onPressed: () => unawaited(_move(context, ref, task!)),
+            // Kanban edits are never queued offline.
+            NeedsServer(
+              child: IrisButton(
+                label: 'Move',
+                expand: true,
+                onPressed: () => unawaited(_move(context, ref, task!)),
+              ),
             ),
             if (task.sessionId != null) ...[
               const SizedBox(height: IrisSpace.sm),

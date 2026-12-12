@@ -27,9 +27,17 @@ import '../../design/tokens/metrics.dart';
 import '../../design/tokens/palette.dart';
 import '../servers/connection_mode_copy.dart';
 import '../servers/server_switcher.dart';
+import '../servers/sign_in_again.dart';
 
 /// The orb state, headline and explanation for [link].
-(AgentState, String, String) describeLink(LinkState link) {
+///
+/// Pass [server] to word a lapsed sign-in for that server: one signed in
+/// through the browser can be brought back with a button, a password one
+/// cannot.
+(AgentState, String, String) describeLink(
+  LinkState link, {
+  ServerConfig? server,
+}) {
   final tls = link.failure?.kind == FailureKind.tls;
   return switch (link.phase) {
     LinkPhase.idle || LinkPhase.connecting => (
@@ -51,8 +59,11 @@ import '../servers/server_switcher.dart';
     LinkPhase.needsSignIn => (
       AgentState.failed,
       'Sign-in needed',
-      'The dashboard no longer accepts the saved login. Remove this server and '
-          'add it again with the current password.',
+      server?.browserProvider != null
+          ? 'Your sign-in to ${server!.label} has ended. Sign in again to '
+                'reconnect.'
+          : 'The dashboard no longer accepts the saved login. Remove this '
+                'server and add it again with the current password.',
     ),
     LinkPhase.blocked => (
       AgentState.failed,
@@ -80,13 +91,14 @@ class LinkStatusScreen extends ConsumerWidget {
         const ServerCapabilities.unknown();
     final theme = context.iris;
     final palette = theme.palette;
-    final (state, headline, detail) = describeLink(link);
+    final (state, headline, detail) = describeLink(link, server: server);
     final stuck = switch (link.phase) {
       LinkPhase.retrying || LinkPhase.needsSignIn || LinkPhase.blocked => true,
       _ => false,
     };
 
     return IrisScaffold(
+      showsOfflineLine: false,
       body: SingleChildScrollView(
         padding: EdgeInsets.symmetric(horizontal: context.window.gutter),
         child: ReadableColumn(
@@ -140,14 +152,19 @@ class LinkStatusScreen extends ConsumerWidget {
               ),
               if (stuck) ...[
                 const SizedBox(height: IrisSpace.xl),
-                IrisButton(
-                  label: 'Try again now',
-                  tone: IrisButtonTone.primary,
-                  expand: true,
-                  onPressed: () => unawaited(
-                    ref.read(activeSessionProvider).value?.reconnectNow(),
+                if (link.phase == LinkPhase.needsSignIn &&
+                    server != null &&
+                    server.browserProvider != null)
+                  SignInAgainButton(server: server, expand: true)
+                else
+                  IrisButton(
+                    label: 'Try again now',
+                    tone: IrisButtonTone.primary,
+                    expand: true,
+                    onPressed: () => unawaited(
+                      ref.read(activeSessionProvider).value?.reconnectNow(),
+                    ),
                   ),
-                ),
               ],
               const SizedBox(height: IrisSpace.xxl),
             ],

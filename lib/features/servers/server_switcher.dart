@@ -14,6 +14,7 @@ import '../../design/components/sheet.dart';
 import '../../design/theme/iris_theme.dart';
 import '../../design/tokens/metrics.dart';
 import '../../design/tokens/palette.dart';
+import 'sign_in_again.dart';
 import 'welcome_screen.dart';
 
 /// Opens the server list.
@@ -59,7 +60,16 @@ class _ServerSwitcherSheet extends ConsumerWidget {
                       // honestly rather than showing a stale green dot.
                       : ServerHealth.unknown,
                 ),
-                trailing: server.isInsecureRemote
+                trailing:
+                    server.id == activeId &&
+                        server.browserProvider != null &&
+                        activeState?.health == ServerHealth.unauthorized
+                    ? SignInAgainButton(
+                        server: server,
+                        showFailure: false,
+                        tone: IrisButtonTone.secondary,
+                      )
+                    : server.isInsecureRemote
                     ? IrisChip.state(
                         'http',
                         AgentState.waiting,

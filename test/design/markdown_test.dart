@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gpt_markdown/gpt_markdown.dart';
+import 'package:iris/design/components/glass.dart';
 import 'package:iris/design/components/markdown.dart';
 import 'package:iris/design/components/markdown_image.dart';
 import 'package:iris/design/theme/iris_theme.dart';
@@ -205,7 +207,8 @@ void main() {
         if (span is TextSpan) colours.add(span.style?.color);
         return true;
       });
-      expect(colours.whereType<Color>().length, greaterThanOrEqualTo(3));
+      // Ink and the muted comment: code is not a rainbow.
+      expect(colours.whereType<Color>().length, 2);
     });
 
     testWidgets('no language, or a reply still arriving, stays plain', (
@@ -385,7 +388,7 @@ void main() {
   });
 
   test(
-    'syntax colour is accent for keywords, muted for comments, ink for the rest',
+    'syntax colour is muted for comments and ink for the rest, never the accent',
     () {
       final colors = IrisCodeColors.of(
         IrisThemeData(skin: IrisSkin.aperture, isDark: true).palette,
@@ -400,7 +403,7 @@ void main() {
       ]) {
         expect(other, colors.plain);
       }
-      expect(colors.keyword, isNot(colors.plain));
+      expect(colors.keyword, colors.plain, reason: 'the accent is the orb\'s');
       expect(colors.comment, isNot(colors.plain));
       expect(
         colors.addition,
@@ -448,5 +451,61 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text("Couldn't load"), findsOneWidget);
     expect(find.text('Tap to retry'), findsOneWidget);
+  });
+
+  testWidgets('links, inline code and checkboxes are ink, not the accent', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(const IrisMarkdown('See [docs](https://example.com) and `x`')),
+    );
+    final palette = tester.element(find.byType(IrisMarkdown)).palette;
+    final theme = tester
+        .widget<GptMarkdownTheme>(find.byType(GptMarkdownTheme))
+        .gptThemeData;
+    expect(theme.linkColor, palette.ink);
+    expect(theme.linkHoverColor, palette.ink);
+    final sheet = theme.styleSheet;
+    expect(sheet.link!.color, palette.ink);
+    expect(sheet.link!.decoration, TextDecoration.underline);
+    expect(sheet.inlineCode!.color, palette.ink);
+    expect(
+      sheet.inlineCode!.backgroundColor,
+      palette.ink.withValues(alpha: .08),
+    );
+    expect(sheet.checkbox!.checkedColor, palette.ink);
+  });
+
+  testWidgets('a code block is glass with its language and Copy in grey', (
+    tester,
+  ) async {
+    await tester.pumpWidget(themed(const IrisMarkdown('```nolang\nhi\n```')));
+    final palette = tester.element(find.byType(IrisMarkdown)).palette;
+    expect(
+      tester.widget<IrisGlassBox>(find.byType(IrisGlassBox)).borderRadius,
+      BorderRadius.circular(20),
+    );
+    for (final label in ['nolang', 'Copy']) {
+      final style = tester.widget<Text>(find.text(label)).style!;
+      expect(style.fontSize, 12, reason: label);
+      expect(style.color, palette.inkMuted, reason: label);
+      expect(style.fontFamily, isNot(contains('Mono')), reason: label);
+    }
+    final code = tester
+        .widget<Text>(find.byKey(const ValueKey('plain')))
+        .style!;
+    expect(code.color, palette.ink);
+    expect(code.fontSize, 12.5);
+  });
+
+  test('paragraphs cut at blank lines, never inside a fence, a list or an indent', () {
+    expect(paragraphs('one\n\ntwo'), ['one\n', 'two']);
+    expect(paragraphs('```\na\n\nb\n```\n\nafter'), [
+      '```\na\n\nb\n```\n',
+      'after',
+    ]);
+    expect(paragraphs('1. a\n\n2. b'), ['1. a\n\n2. b']);
+    expect(paragraphs('- a\n\n  more of a'), ['- a\n\n  more of a']);
+    expect(paragraphs('half'), ['half']);
   });
 }

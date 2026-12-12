@@ -29,6 +29,10 @@ enum ChatPhase {
 /// What the agent is doing in this conversation right now.
 enum TurnPhase { idle, thinking, streaming, working, waiting }
 
+/// Whether the transcript needs a trailing bubble after its newest entry,
+/// because the agent is working and no live reply or running tool card says so.
+enum PendingMark { none, thinking, working }
+
 @immutable
 final class ChatState {
   const ChatState({
@@ -56,6 +60,8 @@ final class ChatState {
     this.queue = const [],
     this.queuePaused = false,
     this.busyMode = BusyMode.interrupt,
+    this.offline = false,
+    this.history = 0,
   });
 
   final ChatPhase phase;
@@ -75,6 +81,12 @@ final class ChatState {
   /// whole conversation is shown.
   final HistoryCursor? earlier;
   final bool loadingEarlier;
+
+  /// Counts the times stored history replaced or extended [items]: a page read
+  /// on open or reconnect, an earlier page, a resume's replayed events. The
+  /// screen draws whatever is present after a change of it at rest; only
+  /// entries that arrive between changes rise or fade in.
+  final int history;
 
   /// The model the conversation runs on, when known.
   final String? model;
@@ -115,7 +127,28 @@ final class ChatState {
   /// What sending does while a reply runs.
   final BusyMode busyMode;
 
+  /// The server cannot be reached: messages wait on the phone, and controls
+  /// that need the server are disabled.
+  final bool offline;
+
   bool get running => turn != TurnPhase.idle;
+
+  /// What the trailing bubble should say, if one is needed. A live reply draws
+  /// its own bubble and a running tool card its own scan bar, so either one
+  /// makes the trailing row unnecessary.
+  PendingMark get pendingMark {
+    final last = items.isEmpty ? null : items.last;
+    if (last is AssistantTurn && last.streaming) return PendingMark.none;
+    return switch (turn) {
+      TurnPhase.thinking => PendingMark.thinking,
+      TurnPhase.working
+          when !items.any(
+            (i) => i is ToolCall && i.status == ToolStatus.running,
+          ) =>
+        PendingMark.working,
+      _ => PendingMark.none,
+    };
+  }
 
   ChatState copyWith({
     ChatPhase? phase,
@@ -143,6 +176,8 @@ final class ChatState {
     List<QueuedMessage>? queue,
     bool? queuePaused,
     BusyMode? busyMode,
+    bool? offline,
+    int? history,
   }) => ChatState(
     phase: phase ?? this.phase,
     items: items ?? this.items,
@@ -168,6 +203,8 @@ final class ChatState {
     queue: queue ?? this.queue,
     queuePaused: queuePaused ?? this.queuePaused,
     busyMode: busyMode ?? this.busyMode,
+    offline: offline ?? this.offline,
+    history: history ?? this.history,
   );
 
   /// The state after [event].
@@ -250,6 +287,8 @@ final class ChatState {
         queue: queue,
         queuePaused: queuePaused,
         busyMode: busyMode,
+        offline: offline,
+        history: history + 1,
       );
 
   /// An earlier page, above what is shown.
@@ -279,6 +318,8 @@ final class ChatState {
     queue: queue,
     queuePaused: queuePaused,
     busyMode: busyMode,
+    offline: offline,
+    history: history + 1,
   );
 
   /// The id of the last turn the person started: where "the last exchange"

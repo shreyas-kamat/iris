@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../design/components/controls.dart';
+import '../../design/components/offline_line.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/sheet.dart';
 import '../../design/platform/platform_feel.dart';
@@ -48,27 +49,31 @@ Future<ConversationAction?> showConversationActions(
               onTap: () =>
                   Navigator.of(sheetContext).pop(ConversationAction.rename),
             ),
-            IrisListRow(
-              title: 'Branch',
-              subtitle: 'Copy it into a new chat.',
-              leading: Icon(
-                Icons.call_split,
-                size: IrisSize.icon,
-                color: palette.inkMuted,
+            NeedsServer(
+              child: IrisListRow(
+                title: 'Branch',
+                subtitle: 'Copy it into a new chat.',
+                leading: Icon(
+                  Icons.call_split,
+                  size: IrisSize.icon,
+                  color: palette.inkMuted,
+                ),
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(ConversationAction.branch),
               ),
-              onTap: () =>
-                  Navigator.of(sheetContext).pop(ConversationAction.branch),
             ),
-            IrisListRow(
-              title: 'Archive',
-              subtitle: 'Hide it from home. You can bring it back.',
-              leading: Icon(
-                Icons.archive_outlined,
-                size: IrisSize.icon,
-                color: palette.inkMuted,
+            NeedsServer(
+              child: IrisListRow(
+                title: 'Archive',
+                subtitle: 'Hide it from home. You can bring it back.',
+                leading: Icon(
+                  Icons.archive_outlined,
+                  size: IrisSize.icon,
+                  color: palette.inkMuted,
+                ),
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(ConversationAction.archive),
               ),
-              onTap: () =>
-                  Navigator.of(sheetContext).pop(ConversationAction.archive),
             ),
             const IrisDivider(),
             IrisListRow(

@@ -18,12 +18,17 @@ import '../../core/json.dart';
 import '../../core/logging.dart';
 import '../../core/result.dart';
 import '../db/database.dart';
+import '../net/browser_sign_in.dart';
 import '../net/capabilities.dart';
 import '../net/connection_mode.dart';
 import '../net/credentials.dart';
 import '../net/dashboard_auth.dart';
 import '../net/server_config.dart';
 import '../net/server_connection.dart';
+import '../net/sign_in_keeper.dart';
+import '../offline/file_store.dart';
+import '../offline/offline_store.dart';
+import '../offline/read_cache.dart';
 import '../rpc/dashboard_session.dart';
 import '../rpc/wire_socket.dart';
 
@@ -109,15 +114,23 @@ final class ServerRepository {
     required CredentialStore credentials,
     ServerConnectionFactory? connect,
     WireConnector? connector,
+    FileStore? files,
   }) : _db = database,
+       _files = files,
        _credentials = credentials,
        _connect =
            connect ??
-           ((config, {required secrets}) =>
-               ServerConnection.create(config, secrets: secrets)),
+           ((config, {required secrets}) => ServerConnection.create(
+             config,
+             secrets: secrets,
+             store: credentials,
+           )),
        _connector = connector;
 
   static const _log = IrisLog('servers');
+
+  /// Seen images kept on the phone; a removed server's go with it.
+  final FileStore? _files;
 
   final IrisDatabase _db;
   final CredentialStore _credentials;
@@ -130,7 +143,38 @@ final class ServerRepository {
 
   /// Live links, one per server that something is currently watching.
   final Map<String, DashboardSession> _sessions = {};
+
+  /// One read cache per server, shared by its HTTP client and its live link.
+  final Map<String, ReadCache> _caches = {};
+
+  ReadCache _cacheFor(String serverId) => _caches.putIfAbsent(
+    serverId,
+    () => ReadCache(OfflineStore(_db), serverId),
+  );
+
   final Map<String, StreamSubscription<LinkState>> _watchers = {};
+
+  final _lapses = StreamController<ServerConfig>.broadcast();
+  final Map<String, StreamSubscription<Renewal>> _lapseWatchers = {};
+  final _lapsesEnded = StreamController<ServerConfig>.broadcast();
+
+  /// Each server whose browser sign-in has just ended, so the app can ask the
+  /// user to sign in again.
+  Stream<ServerConfig> get lapses => _lapses.stream;
+
+  /// Each server whose lapse is over, because the user signed in again or removed it. What was said about the lapse
+  /// can be taken back.
+  Stream<ServerConfig> get lapsesEnded => _lapsesEnded.stream;
+
+  /// Keeps [connection] for [config] and relays its keeper's lapses.
+  void _keep(ServerConfig config, ServerConnection connection) {
+    connection.client.readCache = _cacheFor(config.id);
+    _connections[config.id] = connection;
+    unawaited(_lapseWatchers[config.id]?.cancel());
+    _lapseWatchers[config.id] = connection.keeper.lapses.listen(
+      (_) => _lapses.add(config),
+    );
+  }
 
   /// Every known server, in switcher order, as a live query.
   Stream<List<ServerConfig>> watchServers() =>
@@ -159,6 +203,7 @@ final class ServerRepository {
     usesAccessToken: row.usesAccessToken,
     allowSelfSignedCertificate: row.allowSelfSigned,
     mode: ConnectionMode.fromStoredName(row.connectionMode),
+    browserProvider: row.browserProvider,
   );
 
   /// Looks at [baseUrl] without saving anything, so the connect screen asks
@@ -206,6 +251,64 @@ final class ServerRepository {
     ServerSecrets secrets = ServerSecrets.none,
     bool allowSelfSigned = false,
     ConnectionMode? mode,
+  }) => _add(
+    baseUrl: baseUrl,
+    label: label,
+    secrets: secrets,
+    allowSelfSigned: allowSelfSigned,
+    mode: mode,
+    prove: (connection) async => switch (await _prove(connection, secrets)) {
+      Ok() => Ok(secrets),
+      Err(:final failure) => Err(failure),
+    },
+  );
+
+  /// Like [addServer], but signs in through the system browser with
+  /// [provider]. [access] is the Cloudflare Access token, if the dashboard
+  /// sits behind one. The tokens the browser brings back are proven the same
+  /// way a password is: a ticket must mint with them before anything is saved.
+  Future<Result<ServerConfig>> addServerWithBrowser({
+    required String baseUrl,
+    required String label,
+    required String provider,
+    required BrowserSignIn browser,
+    ServerSecrets access = ServerSecrets.none,
+    bool allowSelfSigned = false,
+    ConnectionMode? mode,
+  }) => _add(
+    baseUrl: baseUrl,
+    label: label,
+    secrets: access,
+    allowSelfSigned: allowSelfSigned,
+    mode: mode,
+    browserProvider: provider,
+    prove: (connection) async {
+      final signedIn = await browser.run(
+        auth: connection.auth,
+        base: connection.config.uri,
+        provider: provider,
+      );
+      if (signedIn case Err(:final failure)) return Err(failure);
+      final secrets = access.withTokens(signedIn.valueOrNull);
+      connection.keeper.adopt(secrets);
+      return switch (await connection.ticket()) {
+        Ok() => Ok(secrets),
+        Err(:final failure) => Err(failure),
+      };
+    },
+  );
+
+  /// Validates the address, runs [prove] on a fresh connection, and saves the
+  /// server with the secrets [prove] settles on. Nothing is written if it
+  /// fails.
+  Future<Result<ServerConfig>> _add({
+    required String baseUrl,
+    required String label,
+    required ServerSecrets secrets,
+    required bool allowSelfSigned,
+    required ConnectionMode? mode,
+    required Future<Result<ServerSecrets>> Function(ServerConnection) prove,
+    String? browserProvider,
   }) async {
     final normalised = ServerConfig.normaliseBaseUrl(baseUrl);
     if (normalised.isEmpty) {
@@ -232,16 +335,18 @@ final class ServerRepository {
       usesAccessToken: secrets.hasAccessToken,
       allowSelfSignedCertificate: allowSelfSigned,
       mode: mode,
+      browserProvider: browserProvider,
     );
 
     final connection = _connect(config, secrets: secrets);
-    final proven = await _prove(connection, secrets);
+    final proven = await prove(connection);
     if (proven case Err(:final failure)) {
       connection.close();
       return Err(failure);
     }
-    if (!secrets.isEmpty) {
-      final stored = await _credentials.write(config.id, secrets);
+    final saving = proven.valueOrNull!;
+    if (!saving.isEmpty) {
+      final stored = await _credentials.write(config.id, saving);
       if (stored case Err(:final failure)) {
         connection.close();
         return Err(failure);
@@ -259,14 +364,56 @@ final class ServerRepository {
             usesAccessToken: Value(config.usesAccessToken),
             allowSelfSigned: Value(config.allowSelfSignedCertificate),
             connectionMode: Value(mode?.storedName),
+            browserProvider: Value(config.browserProvider),
             lastConnectedAt: Value(DateTime.now()),
             position: Value(existing.length),
           ),
         );
 
-    _connections[config.id] = connection;
+    _keep(config, connection);
     _log.info('added ${config.label}');
     return Ok(config);
+  }
+
+  /// Signs in to [config] again through the browser, after its sign-in ended.
+  ///
+  /// The new tokens replace the old in the keystore, then in the live
+  /// connection, and the live link tries again with them. A cancelled attempt
+  /// changes nothing. Only a server added through the browser can do this.
+  Future<Result<void>> reauthorize(
+    ServerConfig config, {
+    required BrowserSignIn browser,
+  }) async {
+    final provider = config.browserProvider;
+    if (provider == null) {
+      return const Err(
+        IrisFailure(
+          FailureKind.rejected,
+          message: 'This server signs in with a password.',
+        ),
+      );
+    }
+    final opened = await connectionFor(config);
+    if (opened case Err(:final failure)) return Err(failure);
+    final connection = opened.valueOrNull!;
+
+    final signedIn = await browser.run(
+      auth: connection.auth,
+      base: config.uri,
+      provider: provider,
+    );
+    if (signedIn case Err(:final failure)) return Err(failure);
+
+    final secrets = connection.secrets.withTokens(signedIn.valueOrNull);
+    final stored = await _credentials.write(config.id, secrets);
+    if (stored case Err(:final failure)) return Err(failure);
+    connection.keeper.adopt(secrets);
+    // The link shares this connection, so it needs no rebuilding, only a nudge
+    // past the "sign in again" it stopped on.
+    _lapsesEnded.add(config);
+    await _sessions[config.id]?.reconnectNow();
+    _log.info('signed in again to ${config.label}');
+    return const Ok(null);
   }
 
   /// Signs in if a login was given, then mints a ticket: the one request that
@@ -283,7 +430,7 @@ final class ServerRepository {
       );
       if (signedIn case Err(:final failure)) return Err(failure);
     }
-    return (await connection.auth.mintTicket()).map((_) {});
+    return (await connection.ticket()).map((_) {});
   }
 
   /// The HTTP side of [config], built once with its stored secrets.
@@ -295,12 +442,11 @@ final class ServerRepository {
         return Err(failure);
       case Ok(:final value):
         // Checked again after the await: two callers can race to here.
-        return Ok(
-          _connections.putIfAbsent(config.id, () {
-            _log.info('opening ${config.label}');
-            return _connect(config, secrets: value);
-          }),
-        );
+        if (_connections[config.id] case final raced?) return Ok(raced);
+        _log.info('opening ${config.label}');
+        final connection = _connect(config, secrets: value);
+        _keep(config, connection);
+        return Ok(connection);
     }
   }
 
@@ -318,7 +464,12 @@ final class ServerRepository {
         if (_sessions[config.id] case final raced?) return Ok(raced);
         final session = DashboardSession(http: value, connector: _connector);
         _sessions[config.id] = session;
+        final cache = _cacheFor(config.id);
+        session.readCache = cache;
         _watchers[config.id] = session.states.listen((state) {
+          // Only a link that is trying again counts as down. Signed out or
+          // blocked must still reach the server to say so.
+          cache.live = !state.unreachable;
           if (state.phase == LinkPhase.live) {
             unawaited(refreshCapabilities(config));
           }
@@ -399,8 +550,13 @@ final class ServerRepository {
   Future<void> forget(ServerConfig config) async {
     await _credentials.delete(config.id);
     await release(config.id);
+    await _lapseWatchers.remove(config.id)?.cancel();
     _connections.remove(config.id)?.close();
+    _caches.remove(config.id)?.dispose();
+    // Before the rows go: they name the files.
+    await _files?.forgetServer(config.id);
     await _db.forgetServer(config.id);
+    _lapsesEnded.add(config);
     _log.info('forgot ${config.label}');
   }
 
@@ -409,6 +565,12 @@ final class ServerRepository {
       unawaited(watcher.cancel());
     }
     _watchers.clear();
+    for (final watcher in _lapseWatchers.values) {
+      unawaited(watcher.cancel());
+    }
+    _lapseWatchers.clear();
+    unawaited(_lapses.close());
+    unawaited(_lapsesEnded.close());
     for (final session in _sessions.values) {
       unawaited(session.dispose());
     }
@@ -417,6 +579,10 @@ final class ServerRepository {
       connection.close();
     }
     _connections.clear();
+    for (final cache in _caches.values) {
+      cache.dispose();
+    }
+    _caches.clear();
   }
 
   static String _newId() =>

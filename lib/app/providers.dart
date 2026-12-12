@@ -19,17 +19,24 @@ import '../data/chat/chat_models.dart';
 import '../data/db/database.dart';
 import '../data/genui/genui_api.dart';
 import '../data/genui/genui_controller.dart';
+import '../data/net/browser_channel.dart';
+import '../data/net/browser_sign_in.dart';
 import '../data/net/capabilities.dart';
 import '../data/net/credentials.dart';
 import '../data/net/server_config.dart';
+import '../data/offline/offline_chat_backend.dart';
 import '../data/prefs/preferences_store.dart';
+import '../data/push/push_api.dart';
+import '../data/push/push_controller.dart';
 import '../data/repositories/server_repository.dart';
 import '../data/rpc/dashboard_session.dart';
 import '../data/rpc/rpc_frame.dart';
 import '../demo/demo_chat_backend.dart';
 import '../demo/demo_mode.dart';
 import 'genui_providers.dart';
+import 'offline_providers.dart';
 import 'preferences.dart';
+import 'push_providers.dart';
 
 /// The on-disk database.
 ///
@@ -54,10 +61,16 @@ final serverRepositoryProvider = Provider<ServerRepository>((ref) {
   final repository = ServerRepository(
     database: ref.watch(databaseProvider),
     credentials: ref.watch(credentialStoreProvider),
+    files: ref.watch(fileStoreProvider),
   );
   ref.onDispose(repository.dispose);
   return repository;
 });
+
+/// Signs in through the system browser. Tests override it with a fake browser.
+final browserSignInProvider = Provider<BrowserSignIn>(
+  (ref) => BrowserSignIn(browser: const PlatformBrowserPresenter()),
+);
 
 /// Every server the user has added.
 final serversProvider = StreamProvider<List<ServerConfig>>(
@@ -209,8 +222,10 @@ final activeChatProvider = FutureProvider<ChatBackend?>((ref) async {
   if (world != null) return DemoChatBackend(world, profile: profile);
   final session = await ref.watch(activeSessionProvider.future);
   if (session == null) return null;
+  final config = ref.watch(activeServerProvider);
+  if (config == null) return null;
   final connection = session.connection;
-  final chat = DashboardChat(
+  final inner = DashboardChat(
     session,
     profile: profile,
     // Read at each attach, so the switch in Settings applies to the next conversation opened.
@@ -218,20 +233,68 @@ final activeChatProvider = FutureProvider<ChatBackend?>((ref) async {
       DashboardGenUiApi(connection.client, profile: profile),
       enabled: () => ref.read(genUiActiveProvider),
     ),
+    // Read at each send, so the switch in Settings applies to the next message.
+    push: PushController(
+      DashboardPushApi(connection.client, profile: profile),
+      deviceId: ref.read(pushDeviceIdProvider),
+      platform: pushPlatform,
+      appVersion: pushAppVersion,
+      enabled: () => ref.read(pushEnabledProvider),
+      settings: () => ref.read(pushSettingsProvider),
+    ),
+  );
+  // History from the saved copy, and no request while the link is known to be
+  // down (the same rule the read cache follows).
+  final chat = OfflineChatBackend(
+    inner,
+    store: ref.watch(offlineStoreProvider),
+    serverId: config.id,
+    live: () => !session.state.unreachable,
+    outbox: await ref.watch(activeOutboxProvider.future),
+    files: ref.watch(fileStoreProvider),
   );
   ref.onDispose(() => unawaited(chat.dispose()));
   return chat;
 });
 
+/// Where a list on home can come from right now.
+enum _ListSource {
+  /// The link is up: ask the server.
+  server,
+
+  /// The server cannot be reached: the saved copy answers.
+  saved,
+
+  /// Not yet: the first connect may still be signing in (a request would be
+  /// refused as unauthenticated), or the link needs the person to sign in.
+  none,
+}
+
+/// Watches the link for [_ListSource], so a list is read again only when
+/// where it comes from changes.
+_ListSource _listSource(Ref ref) => ref.watch(
+  activeLinkProvider.select(
+    (link) => switch (link.value) {
+      final state? when state.phase == LinkPhase.live => _ListSource.server,
+      final state? when state.unreachable => _ListSource.saved,
+      _ => _ListSource.none,
+    },
+  ),
+);
+
 /// The first page of the active profile's conversations, newest first.
 ///
-/// Null until the link is live. Read again each time the link comes back, so
-/// a list loaded before a drop catches up.
+/// Offline it comes from the saved copy (the read cache answers). Null while
+/// the link cannot be asked yet. Read again each time the link comes or goes,
+/// so a list loaded before a drop catches up.
 final conversationsProvider = FutureProvider<ConversationPage?>((ref) async {
-  final live = ref.watch(
-    activeLinkProvider.select((link) => link.value?.phase == LinkPhase.live),
-  );
-  if (!live) return null;
+  if (_listSource(ref) == _ListSource.none) return null;
+  // An item sent from the queue changes what the server holds.
+  ref.listen(queuedCountProvider, (before, after) {
+    final was = before?.value;
+    final now = after.value;
+    if (was != null && now != null && now < was) ref.invalidateSelf();
+  });
   final chat = await ref.watch(activeChatProvider.future);
   if (chat == null) return null;
   return switch (await chat.conversations(0)) {
@@ -240,12 +303,10 @@ final conversationsProvider = FutureProvider<ConversationPage?>((ref) async {
   };
 });
 
-/// The active server's agent profiles. Null until the link is live.
+/// The active server's agent profiles; offline, the saved list. Null while
+/// the link cannot be asked yet.
 final profilesProvider = FutureProvider<List<AgentProfile>?>((ref) async {
-  final live = ref.watch(
-    activeLinkProvider.select((link) => link.value?.phase == LinkPhase.live),
-  );
-  if (!live) return null;
+  if (_listSource(ref) == _ListSource.none) return null;
   final chat = await ref.watch(activeChatProvider.future);
   if (chat == null) return null;
   final profiles = switch (await chat.profiles()) {

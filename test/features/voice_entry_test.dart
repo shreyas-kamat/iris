@@ -66,29 +66,25 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('text turns it into Send, with the mic still to its left', (
+    testWidgets('text turns it into Send; the mic and voice step aside', (
       tester,
     ) async {
       await tester.pumpWidget(themed(composer()));
       text.text = 'hello';
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('send')), findsOneWidget);
       expect(find.byKey(const ValueKey('voice')), findsNothing);
-      final mic = tester.getTopLeft(find.byKey(const ValueKey('mic')));
-      final send = tester.getTopLeft(find.byKey(const ValueKey('send')));
-      expect(mic.dx, lessThan(send.dx));
+      expect(find.byKey(const ValueKey('mic')), findsNothing);
     });
 
-    testWidgets('the mic is a 44 pt square that sits left of the action', (
-      tester,
-    ) async {
+    testWidgets('the mic is the 44 pt action, right of voice', (tester) async {
       await tester.pumpWidget(themed(composer()));
       final mic = find.byKey(const ValueKey('mic'));
       expect(tester.getSize(mic), const Size(44, 44));
       expect(
         tester.getTopLeft(mic).dx,
-        lessThan(tester.getTopLeft(find.byKey(const ValueKey('voice'))).dx),
+        greaterThan(tester.getTopLeft(find.byKey(const ValueKey('voice'))).dx),
       );
     });
 
@@ -100,8 +96,7 @@ void main() {
       expect(find.bySemanticsLabel('Talk hands-free'), findsNothing);
       expect(find.byKey(const ValueKey('mic')), findsOneWidget);
       expect(find.bySemanticsLabel('Dictate'), findsOneWidget);
-      // The action slot is a quiet Send, not a hole.
-      expect(find.byKey(const ValueKey('send')), findsOneWidget);
+      expect(find.byKey(const ValueKey('send')), findsNothing);
       semantics.dispose();
     });
 

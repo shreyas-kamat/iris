@@ -4,22 +4,30 @@
 exactly this app's relationship to the server it talks to. The agent works on a machine in another
 room; this is the opening you watch it through.
 
-- **Colour is state, not decoration.** The accent hue names what the agent is doing — thinking is
-  cool, tools run warm, an approval gate is hot enough to stop your thumb. You should know a run's
-  state before reading a word. Every colour is derived in OKLCH so ramps step evenly across all ten
-  skins instead of going muddy in some hues; `lib/design/tokens/oklch.dart` does the conversion and
-  fits out-of-gamut colours by reducing chroma rather than clipping channels.
-- **Mono is the interface's own voice.** Section labels, tool names, timestamps, counts and paths
-  are set in Geist Mono, small and tracked; prose is Geist. Nearly everything the app says on its
-  own behalf is machine fact, and setting it apart means you can tell what the agent *said* from
-  what the app is *reporting* without reading either.
-- **Boldness is spent in one place.** The orb (`lib/design/components/iris_orb.dart`) is the only
-  element allowed continuous motion. It answers the three questions the whole app exists for: is
-  it alive, what is it doing, does it need me, in one small mark, through hue, dilation and motion
-  simultaneously, so it stays legible to someone who cannot separate the colours.
-- **Everything moves on a spring.** Duration curves restart when interrupted; springs carry their
-  velocity into the new target. On a phone, where every gesture is interrupted, that is the
-  difference between software and an object. Reduced-motion is honoured throughout.
+- **Glass is the surface.** Cards, groups, bubbles, segmented controls and icon tiles are a faint
+  white glass on a quiet page, with no blur, because nothing moves underneath them. Anything that
+  floats over moving content (sheets, the composer, the header pill while content scrolls) is
+  frosted. Depth says what floats above the page, not what decorates it.
+- **Colour only where state matters, and the orb is the only accent.** The page is grey (Graphite
+  in the dark, a pale wash in the light). State colour appears in four places only: the lit edge of
+  a running card, a "needs you" decision, a failed card, and a failed tool's cross. Primary buttons,
+  switches and the send button are ink, never the accent. Every colour is derived in OKLCH
+  (`lib/design/tokens/oklch.dart`), so a later theme retunes the state roles without touching
+  components.
+- **Serif for one line, Geist for the rest.** Each screen has one title line in Instrument Serif
+  italic. Everything else is Geist, at two weights (regular and medium). Mono appears only inside
+  the transcript, for code and tool output, so what the agent *said* reads as prose and what the
+  machine *printed* reads as machine output. Labels are sentence case, not tracked capitals.
+- **Calm springs, and motion in three places only.** Every transition runs on one critically damped
+  spring at three speeds: move for screens and lists, pop for things appearing, press for touch.
+  Springs carry their velocity into a new target, so an interrupted gesture continues from where
+  the finger left it. Continuous motion is allowed only for the orb, the thinking bubble and the
+  lit edge of a running card. Home's launch (items rising in turn), a card growing into its chat and
+  Step back are move and pop transitions, cut under reduced motion.
+- **The chat moves on arrival only.** On send, your message rises from the composer and the transcript
+  glides up to make room; a reply's blocks fade up 90 ms apart while the thinking pill fades out. History and
+  anything replayed on reconnect draw at rest. The composer's one action button is dictation when the field is
+  empty and send when it holds text.
 
 ## Load-bearing decisions
 
@@ -48,8 +56,7 @@ These are asserted by tests, not by intention. Each one failed at least once bef
 - **Touch targets.** Anything tappable reserves at least 44pt in both axes, without changing how it
   looks. Non-interactive chips are not padded out.
 - **Text scaling.** The whole gallery renders without overflow at 200% text, in portrait and in
-  landscape. Buttons grow rather than clipping their labels; tracked mono labels stop scaling at
-  1.6x, where they would otherwise wrap mid-word.
+  landscape. Buttons grow rather than clipping their labels; labels follow the text size.
 - **Insets.** The composer rises above the keyboard and sits above the home indicator, never both.
   Headers clear the notch. Scroll views end above the home bar.
 - **Screen readers.** Fields announce what they are for rather than only their contents; errors are
@@ -57,5 +64,6 @@ These are asserted by tests, not by intention. Each one failed at least once bef
 - **Windows.** Portrait, landscape, and a 320pt iPhone SE all render without overflow. Size classes
   are separate for width and height, because a phone in landscape has plenty of width and almost no
   height.
-- **Reduced motion.** Honoured everywhere, including the orb's ambient animation, which stops
-  rather than slowing.
+- **Reduced motion.** Honoured everywhere. The orb's ambient animation stops rather than slowing,
+  and every new spring is skipped (its value set directly) with no ticker running. This includes the
+  thinking bubble and the lit edge of a running card.

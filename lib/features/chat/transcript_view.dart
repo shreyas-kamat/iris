@@ -2,7 +2,6 @@
 library;
 
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -11,10 +10,13 @@ import '../../data/genui/genui_parser.dart';
 import '../../data/genui/signals.dart';
 import '../../demo/demo_content.dart';
 import '../../demo/demo_mode.dart';
+import '../../design/components/arrive.dart';
 import '../../design/components/dashed_border.dart';
+import '../../design/components/glass.dart';
 import '../../design/components/iris_orb.dart';
-import '../../design/components/media_image.dart';
+import '../../design/components/iris_thinking_bubble.dart';
 import '../../design/components/markdown.dart';
+import '../../design/components/media_image.dart';
 import '../../design/components/needs_you_card.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/send_glyph.dart';
@@ -26,6 +28,7 @@ import '../../design/tokens/palette.dart';
 import '../../design/tokens/typography.dart';
 import '../genui/surface_block.dart';
 import 'attachment_chip.dart';
+import 'chat_state.dart';
 import 'links.dart';
 
 /// One entry, dispatched on its kind.
@@ -47,10 +50,16 @@ class TranscriptEntry extends StatelessWidget {
     this.loadSurface,
     this.onUiAction,
     this.onSignal,
+    this.arriving = false,
     super.key,
   });
 
   final TranscriptItem item;
+
+  /// The entry appeared after the screen was ready: the person's message rises
+  /// on this build, and a reply's blocks fade up for as long as it is shown.
+  /// Never set for history.
+  final bool arriving;
   final AgentState? live;
 
   /// Retries the failed turn. Only a retryable notice uses it.
@@ -97,11 +106,13 @@ class TranscriptEntry extends StatelessWidget {
   }
 
   Widget _entry() => switch (item) {
-    final UserTurn turn => _UserBubble(turn),
+    final UserTurn turn =>
+      arriving ? SendRise(child: _UserBubble(turn)) : _UserBubble(turn),
     final AssistantTurn turn => _AssistantBlock(
       turn,
       live: live,
       loadMediaImage: loadMediaImage,
+      riseIn: arriving,
     ),
     final ToolCall call => ToolCard(call),
     final UiSurfaceItem surface => SurfaceBlock(
@@ -118,6 +129,7 @@ class TranscriptEntry extends StatelessWidget {
       onStop: onStop,
     ),
     final Notice notice => _NoticeLine(notice),
+    final OfflineMarker marker => _OfflineMarkerLine(marker),
     final PromptRecord record => SettledLine(
       title: record.title,
       detail: record.detail,
@@ -176,32 +188,63 @@ class _UserBubble extends StatelessWidget {
 
   final UserTurn turn;
 
-  /// The design's bubble: a soft rounded shape with the bottom-right corner
-  /// pulled in, so the bubble reads as sent from the right.
+  /// A soft shape with the bottom-right corner pulled in, so the bubble reads
+  /// as sent from the right.
   static const _shape = BorderRadius.only(
-    topLeft: Radius.circular(20),
-    topRight: Radius.circular(20),
-    bottomRight: Radius.circular(6),
-    bottomLeft: Radius.circular(20),
+    topLeft: Radius.circular(22),
+    topRight: Radius.circular(22),
+    bottomRight: Radius.circular(8),
+    bottomLeft: Radius.circular(22),
   );
 
   /// A steer points back up into the turn it joins, so its pulled-in corner
   /// is the top right.
   static const _steerShape = BorderRadius.only(
-    topLeft: Radius.circular(18),
-    topRight: Radius.circular(6),
-    bottomRight: Radius.circular(18),
-    bottomLeft: Radius.circular(18),
+    topLeft: Radius.circular(22),
+    topRight: Radius.circular(8),
+    bottomRight: Radius.circular(22),
+    bottomLeft: Radius.circular(22),
   );
+
+  static const _padding = EdgeInsets.symmetric(horizontal: 16, vertical: 12);
 
   @override
   Widget build(BuildContext context) {
     final theme = context.iris;
+    final grey = theme.typography.caption.copyWith(
+      fontSize: 12,
+      color: theme.palette.inkMuted,
+    );
+    Widget bubble() {
+      final text = Text(
+        turn.text,
+        style: theme.typography.body.copyWith(
+          height: 1.45,
+          color: theme.palette.ink,
+        ),
+      );
+      if (!turn.steered) {
+        return IrisGlassBox(
+          bright: true,
+          borderRadius: _shape,
+          padding: _padding,
+          child: text,
+        );
+      }
+      return CustomPaint(
+        foregroundPainter: DashedRRectPainter(
+          color: theme.palette.inkMuted,
+          radius: _steerShape,
+        ),
+        child: Padding(padding: _padding, child: text),
+      );
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) => Align(
         alignment: Alignment.centerRight,
-        // Eighty-two percent of the column, so a short message stays short and
-        // a long one never runs the full width into the agent's replies.
+        // At most 78% of the column, so a short message stays short and a long
+        // one never runs the full width into the agent's replies.
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           mainAxisSize: MainAxisSize.min,
@@ -222,36 +265,9 @@ class _UserBubble extends StatelessWidget {
             if (turn.text.isNotEmpty)
               ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: constraints.maxWidth * .82,
+                  maxWidth: constraints.maxWidth * .78,
                 ),
-                child: CustomPaint(
-                  foregroundPainter: turn.steered
-                      ? DashedRRectPainter(
-                          color: theme.palette.accent,
-                          radius: _steerShape,
-                        )
-                      : null,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: theme.palette.accentQuiet,
-                      borderRadius: turn.steered ? _steerShape : _shape,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 15,
-                        vertical: 11,
-                      ),
-                      child: Text(
-                        turn.text,
-                        style: theme.typography.body.copyWith(
-                          fontSize: 15,
-                          height: 1.45,
-                          color: theme.palette.ink,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                child: bubble(),
               ),
             if (turn.steered) ...[
               const SizedBox(height: IrisSpace.xs),
@@ -260,23 +276,30 @@ class _UserBubble extends StatelessWidget {
                 children: [
                   SendGlyph(
                     SendKind.steer,
-                    color: theme.palette.accent,
+                    color: theme.palette.inkMuted,
                     size: 13,
                   ),
                   const SizedBox(width: IrisSpace.xxs),
-                  Text(
-                    turn.steerPending
-                        ? 'WAITING FOR NEXT STEP'
-                        : turn.steerStep != null
-                        ? 'STEER · PICKED UP AT STEP ${turn.steerStep}'
-                        : 'STEERED',
-                    style: theme.typography.codeSmall.copyWith(
-                      fontSize: 10.5,
-                      letterSpacing: .8,
-                      color: theme.palette.accent,
+                  Flexible(
+                    child: Text(
+                      turn.steerPending
+                          ? 'Waiting for next step'
+                          : turn.steerStep != null
+                          ? 'Steered · picked up at step ${turn.steerStep}'
+                          : 'Steered',
+                      style: grey,
                     ),
                   ),
                 ],
+              ),
+            ],
+            if (turn.sendState != SendState.sent) ...[
+              const SizedBox(height: IrisSpace.xs),
+              Text(
+                turn.sendState == SendState.retrying
+                    ? 'Waiting to send · trying again'
+                    : 'Waiting to send',
+                style: grey,
               ),
             ],
           ],
@@ -286,7 +309,7 @@ class _UserBubble extends StatelessWidget {
   }
 }
 
-/// "FROM QUEUE" in the accent colour, fading after two seconds (frame A4).
+/// "From queue" in grey, fading after two seconds (frame A4).
 class _FromQueueTag extends StatefulWidget {
   const _FromQueueTag();
 
@@ -321,230 +344,269 @@ class _FromQueueTagState extends State<_FromQueueTag> {
     child: Padding(
       padding: const EdgeInsets.only(bottom: IrisSpace.xs),
       child: Text(
-        'FROM QUEUE',
-        style: context.type.codeSmall.copyWith(
-          fontSize: 10.5,
-          letterSpacing: .8,
-          color: context.palette.accent,
+        'From queue',
+        style: context.type.caption.copyWith(
+          fontSize: 12,
+          color: context.palette.inkMuted,
         ),
       ),
     ),
   );
 }
 
-/// The agent's turn: a header with the orb and the live state, the thoughts,
-/// and the reply.
-class _AssistantBlock extends StatelessWidget {
-  const _AssistantBlock(this.turn, {this.live, this.loadMediaImage});
+/// The name above every agent turn. The name alone: what the turn is doing is
+/// said by the bubble, the caret or a card below it, not by a coloured mark.
+class _IrisName extends StatelessWidget {
+  const _IrisName();
+
+  @override
+  Widget build(BuildContext context) => Text(
+    'Iris',
+    style: context.iris.typography.heading.copyWith(
+      fontSize: 13,
+      fontWeight: FontWeight.w500,
+      color: context.palette.inkMuted,
+    ),
+  );
+}
+
+/// "Iris" and a bubble, for the stretch where the agent works and no reply
+/// exists yet. It sits where the live reply's own bubble will be, so one hands
+/// over to the other without a jump.
+class PendingTurn extends StatelessWidget {
+  const PendingTurn(this.mark, {super.key});
+
+  /// Thinking or working; [PendingMark.none] is never drawn.
+  final PendingMark mark;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const _IrisName(),
+      const SizedBox(height: IrisSpace.sm),
+      IrisThinkingBubble(
+        mode: mark == PendingMark.working
+            ? ThinkingBubbleMode.scan
+            : ThinkingBubbleMode.wave,
+      ),
+    ],
+  );
+}
+
+/// The agent's turn: its name, the thoughts behind a tap, and the reply. While
+/// it arrives, a grey bubble or the caret says it is still going.
+class _AssistantBlock extends StatefulWidget {
+  const _AssistantBlock(
+    this.turn, {
+    this.live,
+    this.loadMediaImage,
+    this.riseIn = false,
+  });
 
   final AssistantTurn turn;
+
+  /// The reply arrived while the screen was open: its blocks fade up.
+  final bool riseIn;
   final MediaImageLoader? loadMediaImage;
 
   /// Non-null only while this turn is the one arriving.
   final AgentState? live;
 
   @override
+  State<_AssistantBlock> createState() => _AssistantBlockState();
+}
+
+class _AssistantBlockState extends State<_AssistantBlock> {
+  /// The reasoning is shown. It always starts closed.
+  bool _thoughtsOpen = false;
+
+  void _toggleThoughts() => setState(() => _thoughtsOpen = !_thoughtsOpen);
+
+  @override
   Widget build(BuildContext context) {
     final theme = context.iris;
     final palette = theme.palette;
+    final turn = widget.turn;
+    final live = widget.live;
+    final loadMediaImage = widget.loadMediaImage;
     final hasText = turn.text.trim().isNotEmpty;
     final reasoning = turn.reasoning.trim();
     final streaming = turn.streaming;
+    // Thinking, or about to write: the bubble. Writing: the caret. Using a tool
+    // or waiting on the person: neither, because a card below says so.
+    final bubble =
+        live == AgentState.thinking ||
+        (live == AgentState.streaming && !hasText);
+    final caret = live == AgentState.streaming && hasText;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            // Resting once finished, so a long history is a quiet column of
-            // marks rather than a column of motion.
-            IrisOrb(state: live ?? AgentState.rest, size: 20),
-            const SizedBox(width: IrisSpace.sm),
-            Text(
-              'Iris',
-              style: theme.typography.heading.copyWith(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            if (live case final state?) ...[
-              const SizedBox(width: IrisSpace.sm),
-              Text(
-                state.label.toLowerCase(),
-                style: theme.typography.codeSmall.copyWith(
-                  fontSize: 11,
-                  color: palette.inkFaint,
-                ),
-              ),
-            ],
-          ],
-        ),
+        const _IrisName(),
         if (turn.redirected) ...[
           const SizedBox(height: IrisSpace.xxs),
           Text(
-            'stopped · redirected',
-            style: theme.typography.codeSmall.copyWith(
-              fontSize: 11,
+            'Stopped · redirected',
+            style: theme.typography.caption.copyWith(
+              fontSize: 12,
               color: palette.inkMuted,
             ),
           ),
         ],
         const SizedBox(height: IrisSpace.sm),
-        if (reasoning.isNotEmpty) ...[
-          _ThoughtsCard(
-            text: reasoning,
-            streaming: streaming,
-            hasText: hasText,
-          ),
-          const SizedBox(height: IrisSpace.sm),
+        // With the bubble showing, the bubble itself opens the reasoning;
+        // otherwise a quiet link does.
+        if (reasoning.isNotEmpty && !bubble) ...[
+          _ThoughtsLink(open: _thoughtsOpen, onTap: _toggleThoughts),
+          const SizedBox(height: IrisSpace.xs),
         ],
-        if (hasText)
-          Opacity(
-            opacity: turn.redirected ? .7 : 1,
-            child: IrisMarkdown(
-              turn.text,
-              loadMediaImage: loadMediaImage,
-              highlight: !streaming,
-              onTapLink: (href) => href == leaveDemoLink
-                  ? leaveDemo(context)
-                  : unawaited(openLink(href)),
-            ),
+        if (reasoning.isNotEmpty && !bubble)
+          _Thoughts(reasoning, open: _thoughtsOpen),
+        // The thinking bubble hands over to the text in its place: it fades out
+        // over 220 ms above the reply, whose blocks bring their own fade.
+        AnimatedSwitcher(
+          duration: context.reduceMotion ? Duration.zero : IrisDurations.normal,
+          switchOutCurve: IrisCurves.exit,
+          transitionBuilder: (child, animation) =>
+              child.key == const ValueKey('reply-bubble')
+              ? FadeTransition(opacity: animation, child: child)
+              : child,
+          layoutBuilder: (current, previous) => Stack(
+            clipBehavior: Clip.none,
+            children: [
+              for (final child in previous)
+                Positioned(top: 0, left: 0, child: child),
+              ?current,
+            ],
           ),
-        if (streaming) ...[
-          if (hasText) const SizedBox(height: IrisSpace.xs),
-          const _Caret(),
+          child: hasText
+              ? Opacity(
+                  key: const ValueKey('reply-text'),
+                  opacity: turn.redirected ? .7 : 1,
+                  child: IrisMarkdown(
+                    turn.text,
+                    loadMediaImage: loadMediaImage,
+                    highlight: !streaming,
+                    riseIn: widget.riseIn,
+                    onTapLink: (href) => href == leaveDemoLink
+                        ? leaveDemo(context)
+                        : unawaited(openLink(href)),
+                  ),
+                )
+              : bubble
+              ? IrisThinkingBubble(
+                  key: const ValueKey('reply-bubble'),
+                  // No entry spring: it takes over from the trailing row's
+                  // bubble in the same place, so popping in again would read
+                  // as a jump.
+                  animateIn: false,
+                  onTap: reasoning.isEmpty ? null : _toggleThoughts,
+                )
+              : const SizedBox.shrink(key: ValueKey('reply-none')),
+        ),
+        if (bubble && !hasText && reasoning.isNotEmpty)
+          _Thoughts(reasoning, open: _thoughtsOpen),
+        if (caret) ...[
+          const SizedBox(height: IrisSpace.xs),
+          const _Caret(key: ValueKey('reply-caret')),
+        ],
+        if (bubble && hasText) ...[
+          const SizedBox(height: IrisSpace.sm),
+          // No entry spring: it takes over from the trailing row's bubble in
+          // the same place, so popping in again would read as a jump.
+          IrisThinkingBubble(
+            animateIn: false,
+            onTap: reasoning.isEmpty ? null : _toggleThoughts,
+          ),
+          if (reasoning.isNotEmpty) _Thoughts(reasoning, open: _thoughtsOpen),
         ],
       ],
     );
   }
 }
 
-/// The model's visible reasoning, collapsible.
-///
-/// It opens while the model is thinking and nothing else has arrived, because
-/// that is when someone wants to see what is happening. It closes itself once
-/// the reply starts, unless the person opened or closed it, which they then
-/// keep. A finished turn starts closed.
-class _ThoughtsCard extends StatefulWidget {
-  const _ThoughtsCard({
-    required this.text,
-    required this.streaming,
-    required this.hasText,
-  });
+/// The quiet line that opens a turn's reasoning: "Thought process" and a
+/// chevron, in the faintest ink.
+class _ThoughtsLink extends StatelessWidget {
+  const _ThoughtsLink({required this.open, required this.onTap});
 
-  final String text;
-  final bool streaming;
-  final bool hasText;
-
-  @override
-  State<_ThoughtsCard> createState() => _ThoughtsCardState();
-}
-
-class _ThoughtsCardState extends State<_ThoughtsCard> {
-  late bool _open = widget.streaming && !widget.hasText;
-
-  /// Set once the person has opened or closed the card, after which the
-  /// automatic behaviour leaves it alone.
-  bool _touched = false;
-
-  @override
-  void didUpdateWidget(_ThoughtsCard oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!oldWidget.hasText && widget.hasText && !_touched) {
-      setState(() => _open = false);
-    }
-  }
+  final bool open;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final type = context.type;
-    final thinking = palette.colorFor(AgentState.thinking);
-    final title = widget.streaming && !widget.hasText
-        ? 'Thinking…'
-        : 'Thought process';
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: thinking.withValues(alpha: .14),
-          width: IrisStroke.hairline,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return IrisPressable(
+      ensureTapTarget: false,
+      semanticLabel: 'Thought process',
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            IrisPressable(
-              ensureTapTarget: false,
-              semanticLabel: title,
-              onTap: () => setState(() {
-                _touched = true;
-                _open = !_open;
-              }),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: type.body.copyWith(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
-                          color: thinking,
-                        ),
-                      ),
-                    ),
-                    AnimatedRotation(
-                      turns: _open ? .5 : 0,
-                      duration: context.reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 350),
-                      curve: IrisCurves.standard,
-                      child: Icon(
-                        Icons.keyboard_arrow_down,
-                        size: 14,
-                        color: thinking,
-                      ),
-                    ),
-                  ],
-                ),
+            Text(
+              'Thought process',
+              style: context.type.body.copyWith(
+                fontSize: 13,
+                color: palette.inkMuted,
               ),
             ),
-            () {
-              final body = _open
-                  ? Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                      child: Text(
-                        widget.text,
-                        style: type.body.copyWith(
-                          fontSize: 13,
-                          height: 1.55,
-                          fontStyle: FontStyle.italic,
-                          color: palette.inkMuted,
-                        ),
-                      ),
-                    )
-                  : const SizedBox(width: double.infinity);
-              // A zero-length AnimatedSize restarts during layout, which
-              // Flutter asserts on; with motion reduced there is nothing to
-              // animate, so it is left out, as IrisAnimatedSize does.
-              if (context.reduceMotion) return body;
-              return AnimatedSize(
-                duration: const Duration(milliseconds: 450),
-                curve: IrisCurves.standard,
-                alignment: Alignment.topCenter,
-                child: body,
-              );
-            }(),
+            const SizedBox(width: IrisSpace.xxs),
+            AnimatedRotation(
+              turns: open ? .5 : 0,
+              duration: context.reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 350),
+              curve: IrisCurves.standard,
+              child: Icon(
+                Icons.keyboard_arrow_down,
+                size: 14,
+                color: palette.inkMuted,
+              ),
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The model's visible reasoning, shown only when the person asks for it. No
+/// card and no border: muted italic text that grows open beneath its control.
+class _Thoughts extends StatelessWidget {
+  const _Thoughts(this.text, {required this.open});
+
+  final String text;
+  final bool open;
+
+  @override
+  Widget build(BuildContext context) {
+    final body = open
+        ? Padding(
+            padding: const EdgeInsets.only(
+              top: IrisSpace.xs,
+              bottom: IrisSpace.sm,
+            ),
+            child: Text(
+              text,
+              style: context.type.body.copyWith(
+                fontSize: 13,
+                height: 1.55,
+                fontStyle: FontStyle.italic,
+                color: context.palette.inkMuted,
+              ),
+            ),
+          )
+        : const SizedBox(width: double.infinity);
+    // A zero-length AnimatedSize restarts during layout, which Flutter asserts
+    // on; with motion reduced there is nothing to animate, so it is left out,
+    // as IrisAnimatedSize does.
+    if (context.reduceMotion) return body;
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 450),
+      curve: IrisCurves.standard,
+      alignment: Alignment.topCenter,
+      child: body,
     );
   }
 }
@@ -554,7 +616,7 @@ class _ThoughtsCardState extends State<_ThoughtsCard> {
 /// Under reduced motion it is a solid block and runs no ticker, because a
 /// blinking cursor is exactly the kind of motion that setting asks to remove.
 class _Caret extends StatefulWidget {
-  const _Caret();
+  const _Caret({super.key});
 
   @override
   State<_Caret> createState() => _CaretState();
@@ -587,7 +649,7 @@ class _CaretState extends State<_Caret> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final color = context.palette.colorFor(AgentState.streaming);
+    final color = context.palette.inkMuted;
     return AnimatedBuilder(
       animation: _blink,
       builder: (context, _) => Opacity(
@@ -648,22 +710,43 @@ class _FailedCardState extends State<_FailedCard> {
     final type = context.type;
     final failed = palette.colorFor(AgentState.failed);
     final retrying = widget.retrying;
-    return AnimatedContainer(
-      duration: context.reduceMotion ? Duration.zero : IrisDurations.normal,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: retrying ? palette.surface : failed.withValues(alpha: .08),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: retrying ? palette.lineStrong : failed.withValues(alpha: .32),
-          width: IrisStroke.hairline,
-        ),
-      ),
+    return IrisCard(
+      accent: retrying ? null : failed,
       child: retrying
           ? _retrying(palette, type)
           : _failed(palette, type, failed),
     );
   }
+
+  /// The quiet second button: a glass pill.
+  Widget _glass(
+    IrisPalette palette,
+    IrisTypography type,
+    String label,
+    VoidCallback? onTap,
+  ) => IrisPressable(
+    onTap: onTap,
+    scale: .97,
+    semanticLabel: label,
+    child: SizedBox(
+      height: 44,
+      child: IrisGlassBox(
+        borderRadius: const BorderRadius.all(IrisRadius.full),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Center(
+          widthFactor: 1,
+          child: Text(
+            label,
+            style: type.body.copyWith(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: palette.ink,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
   Widget _retrying(IrisPalette palette, IrisTypography type) => Semantics(
     container: true,
@@ -687,33 +770,15 @@ class _FailedCardState extends State<_FailedCard> {
               ),
               Text(
                 'attempt ${widget.attempt}',
-                style: type.codeSmall.copyWith(color: palette.inkMuted),
+                style: type.caption.copyWith(
+                  fontSize: 12,
+                  color: palette.inkMuted,
+                ),
               ),
             ],
           ),
         ),
-        if (widget.onStop != null)
-          IrisPressable(
-            onTap: widget.onStop,
-            semanticLabel: 'Stop',
-            child: Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: palette.lineStrong),
-              ),
-              child: Text(
-                'Stop',
-                style: type.body.copyWith(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: palette.ink,
-                ),
-              ),
-            ),
-          ),
+        if (widget.onStop != null) _glass(palette, type, 'Stop', widget.onStop),
       ],
     ),
   );
@@ -723,37 +788,28 @@ class _FailedCardState extends State<_FailedCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const _Shake(
-                child: IrisOrb(state: AgentState.failed, size: 28, glow: false),
-              ),
-              const SizedBox(width: IrisSpace.md),
+              Icon(Icons.close, size: 16, color: failed),
+              const SizedBox(width: IrisSpace.xs),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'The turn stopped',
-                      style: type.body.copyWith(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                        color: palette.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _cause,
-                      style: type.body.copyWith(
-                        fontSize: 13.5,
-                        height: 1.4,
-                        color: palette.inkMuted,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  'The turn stopped',
+                  style: type.body.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: failed,
+                  ),
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: IrisSpace.xs),
+          Text(
+            _cause,
+            style: type.body.copyWith(
+              height: 1.4,
+              color: palette.ink.withValues(alpha: .9),
+            ),
           ),
           if (_details) ...[
             const SizedBox(height: IrisSpace.md),
@@ -761,8 +817,8 @@ class _FailedCardState extends State<_FailedCard> {
               key: const ValueKey('failure-details'),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: palette.surfaceSunken,
-                borderRadius: BorderRadius.circular(10),
+                color: palette.ink.withValues(alpha: .06),
+                borderRadius: BorderRadius.circular(11),
               ),
               child: SelectableText(
                 widget.notice.text,
@@ -790,7 +846,7 @@ class _FailedCardState extends State<_FailedCard> {
                     height: 44,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: failed,
+                      color: palette.ink,
                       borderRadius: BorderRadius.circular(22),
                     ),
                     child: Text(
@@ -806,53 +862,17 @@ class _FailedCardState extends State<_FailedCard> {
               ),
               const SizedBox(width: IrisSpace.sm),
               Expanded(
-                child: IrisPressable(
-                  onTap: () => setState(() => _details = !_details),
-                  scale: .97,
-                  semanticLabel: 'Details',
-                  child: Container(
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: palette.lineStrong),
-                    ),
-                    child: Text(
-                      'Details',
-                      style: type.body.copyWith(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: palette.ink,
-                      ),
-                    ),
-                  ),
+                child: _glass(
+                  palette,
+                  type,
+                  'Details',
+                  () => setState(() => _details = !_details),
                 ),
               ),
             ],
           ),
         ],
       );
-}
-
-/// The failed orb shakes once as it arrives. Still under reduced motion.
-class _Shake extends StatelessWidget {
-  const _Shake({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (context.reduceMotion) return child;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 420),
-      builder: (context, t, child) => Transform.translate(
-        offset: Offset(math.sin(t * math.pi * 4) * 3 * (1 - t), 0),
-        child: child,
-      ),
-      child: child,
-    );
-  }
 }
 
 class _NoticeLine extends StatelessWidget {
@@ -899,6 +919,51 @@ class _NoticeLine extends StatelessWidget {
   }
 }
 
+/// "Server offline · 14:02": a quiet divider where a reply stopped because the
+/// server went away. The time is in the device's own format.
+class _OfflineMarkerLine extends StatelessWidget {
+  const _OfflineMarkerLine(this.marker);
+
+  final OfflineMarker marker;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final type = context.type;
+    final time = MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(marker.at),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+    final rule = Expanded(
+      child: Divider(
+        color: palette.ink.withValues(alpha: .12),
+        thickness: IrisStroke.hairline,
+        height: 1,
+      ),
+    );
+    return Semantics(
+      label: 'Server offline at $time',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          rule,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              'Server offline · $time',
+              style: type.caption.copyWith(
+                fontSize: 12,
+                color: palette.inkMuted,
+              ),
+            ),
+          ),
+          rule,
+        ],
+      ),
+    );
+  }
+}
+
 /// A tool the agent ran: what, with what, and how it ended. Tap to expand and
 /// see the output.
 class ToolCard extends StatefulWidget {
@@ -928,9 +993,9 @@ class _ToolCardState extends State<ToolCard> {
     final arguments = call.arguments?.trim() ?? '';
     final output = call.output?.trim() ?? '';
     final (statusColor, statusText) = switch (call.status) {
-      ToolStatus.running => (palette.colorFor(AgentState.working), 'running'),
-      ToolStatus.done => (palette.inkFaint, 'done'),
-      ToolStatus.failed => (palette.colorFor(AgentState.failed), 'failed'),
+      ToolStatus.running => (palette.inkMuted, 'Running'),
+      ToolStatus.done => (palette.inkMuted, 'Done'),
+      ToolStatus.failed => (palette.colorFor(AgentState.failed), 'Failed'),
     };
     return IrisPressable(
       onTap: arguments.isEmpty && output.isEmpty
@@ -938,78 +1003,78 @@ class _ToolCardState extends State<ToolCard> {
           : () => setState(() => _open = !_open),
       semanticLabel: '${call.name}, $statusText',
       ensureTapTarget: false,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: palette.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: palette.line, width: IrisStroke.hairline),
-        ),
+      child: IrisGlassBox(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Container(
-                  width: 28,
-                  height: 28,
+                  width: 32,
+                  height: 32,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: palette.surfaceRaised,
-                    borderRadius: BorderRadius.circular(9),
+                    color: palette.ink.withValues(alpha: .06),
+                    borderRadius: BorderRadius.circular(11),
                   ),
                   child: switch (call.status) {
-                    ToolStatus.running => const IrisOrb(
-                      state: AgentState.working,
-                      size: 24,
-                      glow: false,
+                    ToolStatus.running => const IrisThinkingBubble(
+                      mode: ThinkingBubbleMode.scan,
+                      bare: true,
                     ),
                     ToolStatus.done => Icon(
                       Icons.check,
-                      size: 14,
-                      color: palette.colorFor(AgentState.done),
+                      size: 16,
+                      color: palette.inkMuted,
                     ),
                     ToolStatus.failed => Icon(
                       Icons.close,
-                      size: 14,
-                      color: palette.colorFor(AgentState.failed),
+                      size: 16,
+                      color: statusColor,
                     ),
                   },
                 ),
-                const SizedBox(width: IrisSpace.sm + 2),
+                const SizedBox(width: IrisSpace.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        call.name,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.code.copyWith(
-                          fontSize: 12.5,
-                          height: 1.3,
-                          color: palette.ink,
+                      // The card's label already says the name and state.
+                      ExcludeSemantics(
+                        child: Text(
+                          call.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.code.copyWith(
+                            height: 1.3,
+                            color: palette.ink,
+                          ),
                         ),
                       ),
                       if (arguments.isNotEmpty)
-                        Text(
-                          _clip(arguments),
-                          maxLines: _open ? null : 1,
-                          overflow: _open ? null : TextOverflow.ellipsis,
-                          style: theme.typography.codeSmall.copyWith(
-                            fontSize: 11,
-                            color: palette.inkFaint,
+                        ExcludeSemantics(
+                          excluding: !_open,
+                          child: Text(
+                            _clip(arguments),
+                            maxLines: _open ? null : 1,
+                            overflow: _open ? null : TextOverflow.ellipsis,
+                            style: theme.typography.codeSmall.copyWith(
+                              color: palette.inkMuted,
+                            ),
                           ),
                         ),
                     ],
                   ),
                 ),
                 const SizedBox(width: IrisSpace.sm),
-                Text(
-                  statusText,
-                  style: theme.typography.caption.copyWith(
-                    fontSize: 11,
-                    color: statusColor,
+                ExcludeSemantics(
+                  child: Text(
+                    statusText,
+                    style: theme.typography.caption.copyWith(
+                      fontSize: 12,
+                      color: statusColor,
+                    ),
                   ),
                 ),
               ],
@@ -1018,10 +1083,7 @@ class _ToolCardState extends State<ToolCard> {
               const SizedBox(height: IrisSpace.sm),
               Text(
                 _clip(output),
-                style: theme.typography.codeSmall.copyWith(
-                  fontSize: 11.5,
-                  color: palette.ink,
-                ),
+                style: theme.typography.codeSmall.copyWith(color: palette.ink),
               ),
             ],
           ],

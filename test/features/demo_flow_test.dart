@@ -52,7 +52,7 @@ void main() {
     (tester) async {
       final handle = await enterDemo(tester);
       expect(find.byType(ConversationListScreen), findsOneWidget);
-      expect(find.text('DEMO'), findsWidgets);
+      expect(find.text('Demo'), findsWidgets);
       expect(find.text('Nightly backup to B2'), findsOneWidget);
       handle.dispose();
     },
@@ -67,6 +67,8 @@ void main() {
     expect(find.text('Check disk space on my server'), findsOneWidget);
     // The first-run voice tags sit over the prompts for 8 s; let them clear.
     await tester.pump(const Duration(seconds: 9));
+    // The list learns the shorter composer's height on the next frame.
+    await tester.pump();
     await tester.tap(find.text("Summarise this week's GitHub issues"));
     for (var i = 0; i < 60; i++) {
       await tester.pump(const Duration(milliseconds: 200));
@@ -213,19 +215,19 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Blocked').first);
     await settle(tester);
-    expect(find.text('NEEDS INPUT'), findsOneWidget);
+    expect(find.text('needs input'), findsOneWidget);
     // The hero takes room above the tabs, so the detail starts below the fold.
     await tester.scrollUntilVisible(
-      find.text('CAPABILITY'),
+      find.text('capability'),
       100,
       scrollable: find
           .ancestor(
-            of: find.text('NEEDS INPUT'),
+            of: find.text('needs input'),
             matching: find.byType(Scrollable),
           )
           .first,
     );
-    expect(find.text('CAPABILITY'), findsOneWidget);
+    expect(find.text('capability'), findsOneWidget);
     handle.dispose();
   });
 

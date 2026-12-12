@@ -13,16 +13,26 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme_controller.dart';
+import '../../data/chat/chat_models.dart';
 import '../../design/components/controls.dart';
+import '../../design/components/glass.dart';
 import '../../design/components/iris_orb.dart';
+import '../../design/components/iris_page.dart';
+import '../../design/components/iris_thinking_bubble.dart';
 import '../../design/components/iris_voice_orb.dart';
 import '../../design/components/primitives.dart';
+import '../../design/components/segmented.dart';
+import '../../design/components/settings_list.dart';
 import '../../design/platform/adaptive.dart';
 import '../../design/platform/iris_scaffold.dart';
+import '../../design/platform/platform_feel.dart';
 import '../../design/theme/iris_theme.dart';
 import '../../design/tokens/metrics.dart';
 import '../../design/tokens/oklch.dart';
 import '../../design/tokens/palette.dart';
+import '../chat/composer.dart';
+import '../chat/conversation_row.dart';
+import '../chat/transcript_view.dart';
 
 class DesignGallery extends ConsumerWidget {
   const DesignGallery({super.key});
@@ -31,6 +41,10 @@ class DesignGallery extends ConsumerWidget {
   /// lazily instead of constructing every showcase on first frame.
   static const List<(String, Widget)> _sections = [
     ('Iris orb', _OrbShowcase()),
+    ('Thinking bubble', _BubbleShowcase()),
+    ('Chat', _ChatShowcase()),
+    ('Glass', _GlassShowcase()),
+    ('Home', _HomeShowcase()),
     ('Voice orb', _VoiceOrbShowcase()),
     ('Type', _TypeShowcase()),
     ('Palette', _PaletteShowcase()),
@@ -62,9 +76,7 @@ class DesignGallery extends ConsumerWidget {
                 return _Section(title, child: child);
               },
             ),
-            const SliverToBoxAdapter(
-              child: SizedBox(height: IrisSpace.huge),
-            ),
+            const SliverToBoxAdapter(child: SizedBox(height: IrisSpace.huge)),
           ],
         ),
       ),
@@ -131,8 +143,11 @@ class _SkinPicker extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(themeControllerProvider).skin;
+    // The swatch is 42 (circle and gap) plus one line of label, which grows
+    // with the person's text size.
+    final label = MediaQuery.textScalerOf(context).scale(12 * 1.2);
     return SizedBox(
-      height: 64,
+      height: label + 44 > 64 ? label + 44 : 64,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: IrisSpace.lg),
@@ -270,6 +285,124 @@ class _OrbShowcase extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// The transcript's thinking bubble: both modes, with the pill and bare (as on
+/// a running tool card).
+class _BubbleShowcase extends StatelessWidget {
+  const _BubbleShowcase();
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: IrisSpace.xl,
+    runSpacing: IrisSpace.lg,
+    children: [
+      for (final mode in ThinkingBubbleMode.values)
+        for (final bare in [false, true])
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: 30,
+                child: Center(
+                  child: IrisThinkingBubble(
+                    mode: mode,
+                    bare: bare,
+                    animateIn: false,
+                  ),
+                ),
+              ),
+              const SizedBox(height: IrisSpace.sm),
+              IrisLabel(
+                '${mode == ThinkingBubbleMode.wave ? 'Thinking' : 'Tool'}'
+                '${bare ? ', bare' : ''}',
+                small: true,
+              ),
+            ],
+          ),
+    ],
+  );
+}
+
+/// The chat in its states: your messages, a steer, a reply with code, tool
+/// cards and the composer empty, typed and running.
+class _ChatShowcase extends StatefulWidget {
+  const _ChatShowcase();
+
+  @override
+  State<_ChatShowcase> createState() => _ChatShowcaseState();
+}
+
+class _ChatShowcaseState extends State<_ChatShowcase> {
+  final _empty = TextEditingController();
+  final _typed = TextEditingController(text: 'Check the build before lunch');
+
+  @override
+  void dispose() {
+    _empty.dispose();
+    _typed.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const IrisLabel('Your message', small: true),
+        const SizedBox(height: IrisSpace.sm),
+        const TranscriptEntry(UserTurn(id: 'g1', text: 'Summarise the deploy log.')),
+        const SizedBox(height: IrisSpace.lg),
+        const IrisLabel('A steer', small: true),
+        const SizedBox(height: IrisSpace.sm),
+        const TranscriptEntry(UserTurn(
+          id: 'g2',
+          text: 'Keep it to the failures.',
+          steered: true,
+          steerStep: 3,
+        )),
+        const SizedBox(height: IrisSpace.lg),
+        const IrisLabel('A reply with code', small: true),
+        const SizedBox(height: IrisSpace.sm),
+        const TranscriptEntry(AssistantTurn(
+          id: 'g3',
+          text: 'Two steps failed:\n\n1. The migration timed out.\n2. The cache was cold.\n\n'
+              '```yaml\nretries: 3\n```',
+        )),
+        const SizedBox(height: IrisSpace.lg),
+        const IrisLabel('Tool cards: running, done, failed', small: true),
+        const SizedBox(height: IrisSpace.sm),
+        const TranscriptEntry(ToolCall(
+          id: 'g4',
+          name: 'terminal',
+          arguments: '{"command": "tail deploy.log"}',
+          status: ToolStatus.running,
+        )),
+        const SizedBox(height: IrisSpace.sm),
+        const TranscriptEntry(ToolCall(
+          id: 'g5',
+          name: 'read_file',
+          arguments: '{"path": "deploy.log"}',
+          output: 'ok',
+        )),
+        const SizedBox(height: IrisSpace.sm),
+        const TranscriptEntry(ToolCall(
+          id: 'g6',
+          name: 'git_push',
+          arguments: '{"remote": "origin"}',
+          status: ToolStatus.failed,
+        )),
+        const SizedBox(height: IrisSpace.lg),
+        const IrisLabel('The composer: empty, typed, running', small: true),
+        const SizedBox(height: IrisSpace.sm),
+        Composer(controller: _empty, running: false, onSend: () {}, onStop: () {}),
+        const SizedBox(height: IrisSpace.sm),
+        Composer(controller: _typed, running: false, onSend: () {}, onStop: () {}),
+        const SizedBox(height: IrisSpace.sm),
+        Composer(controller: _empty, running: true, onSend: () {}, onStop: () {}),
+      ],
+    );
+  }
 }
 
 /// O1: the voice orb in every mode, at the size a call opens on, and at the
@@ -441,6 +574,142 @@ class _RampShowcase extends StatelessWidget {
                   ),
                 ),
               ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _HomeShowcase extends StatelessWidget {
+  const _HomeShowcase();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ConversationRow(title: 'Resting chat', subtitle: 'Replied 2h ago'),
+        SizedBox(height: IrisSpace.md),
+        ConversationRow(
+          title: 'Running chat',
+          subtitle: 'Started 5 min ago',
+          live: LiveStatus(
+            runtimeId: 'gallery-run',
+            storedId: 'gallery-1',
+            status: 'working',
+          ),
+        ),
+        SizedBox(height: IrisSpace.md),
+        ConversationRow(
+          title: 'Held chat',
+          subtitle: 'Under its action sheet',
+          lifted: true,
+        ),
+      ],
+    );
+  }
+}
+
+class _GlassShowcase extends StatelessWidget {
+  const _GlassShowcase();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.iris;
+    final body = theme.typography.body;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: IrisGlassBox(
+                padding: const EdgeInsets.all(IrisSpace.md),
+                child: Text('Glass, no blur', style: body),
+              ),
+            ),
+            const SizedBox(width: IrisSpace.sm),
+            Expanded(
+              child: IrisGlassBox(
+                frosted: true,
+                padding: const EdgeInsets.all(IrisSpace.md),
+                child: Text('Frosted, over content', style: body),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: IrisSpace.md),
+        IrisCard(child: Text('Resting card', style: body)),
+        const SizedBox(height: IrisSpace.md),
+        IrisCard(
+          live: AgentState.working,
+          child: Text('Running card, lit edge', style: body),
+        ),
+        const SizedBox(height: IrisSpace.md),
+        IrisCard(
+          live: AgentState.waiting,
+          child: Text('Needs you', style: body),
+        ),
+        const SizedBox(height: IrisSpace.lg),
+        IrisSettingsGroup(
+          children: [
+            IrisSettingsRow(
+              label: 'Haptics',
+              trailing: IrisSwitch(
+                value: true,
+                onChanged: (_) {},
+                semanticLabel: 'Haptics',
+              ),
+            ),
+            IrisSettingsRow(label: 'Model', value: 'Opus', onTap: () {}),
+          ],
+        ),
+        const SizedBox(height: IrisSpace.lg),
+        IrisSegmented<String>(
+          values: const ['Light', 'Dark', 'System'],
+          selected: 'Dark',
+          labelOf: (value) => value,
+          onChanged: (_) {},
+        ),
+        const SizedBox(height: IrisSpace.lg),
+        Wrap(
+          spacing: IrisSpace.sm,
+          runSpacing: IrisSpace.sm,
+          children: [
+            IrisButton(
+              label: 'Send',
+              tone: IrisButtonTone.primary,
+              onPressed: () {},
+            ),
+            IrisButton(
+              label: 'Cancel',
+              onPressed: () {},
+            ),
+          ],
+        ),
+        const SizedBox(height: IrisSpace.lg),
+        IrisSettingsGroup(
+          children: [
+            IrisSettingsRow(
+              label: 'Open a sample page',
+              sub: 'Slides in; an edge swipe takes it back',
+              onTap: () => Navigator.of(context).push(
+                IrisPageRoute<void>(
+                  builder: (_) => IrisPage(
+                    title: 'Sample page',
+                    lede: 'A page pushed from the gallery.',
+                    children: [
+                      IrisSettingsGroup(
+                        children: [
+                          IrisSettingsRow(label: 'Row', value: 'Value'),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ],

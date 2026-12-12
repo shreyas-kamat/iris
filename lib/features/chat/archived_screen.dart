@@ -12,6 +12,7 @@ import '../../data/chat/chat_backend.dart';
 import '../../data/chat/chat_models.dart';
 import '../../design/components/controls.dart';
 import '../../design/components/iris_orb.dart';
+import '../../design/components/offline_line.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/toast.dart';
 import '../../design/platform/adaptive.dart';
@@ -250,16 +251,18 @@ class _ArchivedScreenState extends State<ArchivedScreen> {
                   onLongPress: () => unawaited(_delete(row)),
                   // Named with the chat's title: a list of identical
                   // "Unarchive" buttons says nothing to a screen reader.
-                  trailing: IrisPressable(
-                    onTap: () => unawaited(_unarchive(row)),
-                    semanticLabel: 'Unarchive ${row.title}',
-                    child: SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: Icon(
-                        Icons.unarchive_outlined,
-                        size: 20,
-                        color: context.palette.accent,
+                  trailing: NeedsServer(
+                    child: IrisPressable(
+                      onTap: () => unawaited(_unarchive(row)),
+                      semanticLabel: 'Unarchive ${row.title}',
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Icon(
+                          Icons.unarchive_outlined,
+                          size: 20,
+                          color: context.palette.accent,
+                        ),
                       ),
                     ),
                   ),

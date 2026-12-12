@@ -7,13 +7,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iris/app/providers.dart';
 import 'package:iris/data/db/database.dart';
+import 'package:iris/data/net/browser_sign_in.dart';
 import 'package:iris/data/net/connection_mode.dart';
+import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/net/server_connection.dart';
 import 'package:iris/data/repositories/server_repository.dart';
 import 'package:iris/design/theme/iris_theme.dart';
 import 'package:iris/design/tokens/palette.dart';
 import 'package:iris/features/servers/connect_screen.dart';
 
+import '../support/fake_browser.dart';
 import '../support/fake_http.dart';
 import '../support/fakes.dart';
 
@@ -38,12 +41,18 @@ void main() {
     await db.close();
   });
 
-  Widget harness({ConnectionMode mode = ConnectionMode.cloudflare}) {
+  Widget harness({
+    ConnectionMode mode = ConnectionMode.cloudflare,
+    bool debugBrowserSignIn = false,
+    BrowserSignIn? browser,
+    ValueChanged<ServerConfig>? onConnected,
+  }) {
     final theme = IrisThemeData(skin: IrisSkin.aperture, isDark: true);
     return ProviderScope(
       overrides: [
         databaseProvider.overrideWithValue(db),
         serverRepositoryProvider.overrideWithValue(repository),
+        if (browser != null) browserSignInProvider.overrideWithValue(browser),
       ],
       child: MediaQuery(
         data: const MediaQueryData(
@@ -56,7 +65,11 @@ void main() {
             type: MaterialType.transparency,
             child: IrisTheme(
               data: theme,
-              child: ConnectScreen(mode: mode),
+              child: ConnectScreen(
+                mode: mode,
+                onConnected: onConnected,
+                debugBrowserSignIn: debugBrowserSignIn,
+              ),
             ),
           ),
         ),
@@ -73,9 +86,175 @@ void main() {
     await tester.pump();
   }
 
+  void dashboard({
+    required List<Map<String, Object?>> providers,
+    bool nativeFlow = true,
+  }) {
+    http
+      ..on(
+        'GET',
+        '/api/auth/providers',
+        (_) => FakeReply.json({'providers': providers}),
+      )
+      ..on('GET', '/api/status', (_) => FakeReply.json({'version': '1.2'}));
+    if (nativeFlow) {
+      http.on(
+        'GET',
+        '/auth/native/authorize',
+        (_) => FakeReply.json({'detail': 'S256 only'}, status: 400),
+      );
+    }
+  }
+
+  const basic = {
+    'name': 'basic',
+    'display_name': 'Username & Password',
+    'supports_password': true,
+  };
+  const nous = {
+    'name': 'nous',
+    'display_name': 'Nous Portal',
+    'supports_password': false,
+  };
+  const okta = {
+    'name': 'okta',
+    'display_name': 'Okta SSO',
+    'supports_password': false,
+  };
+
+  group('browser sign-in', () {
+    testWidgets('a browser-only dashboard shows one button per provider', (
+      tester,
+    ) async {
+      dashboard(providers: [nous, okta]);
+      await tester.pumpWidget(harness());
+      await submitAddress(tester, 'https://h.example');
+
+      expect(find.text('Sign in with Nous Portal'), findsOneWidget);
+      expect(find.text('Sign in with Okta SSO'), findsOneWidget);
+      expect(find.text('Username'), findsNothing);
+    });
+
+    testWidgets('password plus browser shows the form and the button', (
+      tester,
+    ) async {
+      dashboard(providers: [basic, nous]);
+      await tester.pumpWidget(harness());
+      await submitAddress(tester, 'https://h.example');
+
+      expect(find.text('Username'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
+      expect(find.text('Sign in with Nous Portal'), findsOneWidget);
+    });
+
+    testWidgets('an old Hermes shows the update note and no button', (
+      tester,
+    ) async {
+      dashboard(providers: [nous], nativeFlow: false);
+      await tester.pumpWidget(harness());
+      await submitAddress(tester, 'https://h.example');
+
+      expect(
+        find.text(
+          'This dashboard signs in through the browser, which needs a newer '
+          'Hermes. Update Hermes and try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Sign in with'), findsNothing);
+    });
+
+    testWidgets(
+      'the debug button appears only in debug builds for a password dashboard',
+      (tester) async {
+        dashboard(providers: [basic]);
+        await tester.pumpWidget(harness());
+        await submitAddress(tester, 'https://h.example');
+        expect(find.text('Sign in in the browser (debug)'), findsNothing);
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(harness(debugBrowserSignIn: true));
+        await submitAddress(tester, 'https://h.example');
+        expect(find.text('Sign in in the browser (debug)'), findsOneWidget);
+      },
+    );
+
+    testWidgets('no debug button when the dashboard lacks the flow', (
+      tester,
+    ) async {
+      dashboard(providers: [basic], nativeFlow: false);
+      await tester.pumpWidget(harness(debugBrowserSignIn: true));
+      await submitAddress(tester, 'https://h.example');
+
+      expect(find.text('Sign in in the browser (debug)'), findsNothing);
+    });
+
+    testWidgets('a cancelled sign-in shows "Sign-in was cancelled."', (
+      tester,
+    ) async {
+      dashboard(providers: [nous]);
+      await tester.pumpWidget(
+        harness(
+          browser: BrowserSignIn(
+            browser: FakeBrowser((_, _) async => BrowserOutcome.dismissed),
+            lateCallbackWait: Duration.zero,
+          ),
+        ),
+      );
+      await submitAddress(tester, 'https://h.example');
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Sign in with Nous Portal'));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pump();
+
+      expect(find.text('Sign-in was cancelled.'), findsOneWidget);
+      expect(find.text('Sign in with Nous Portal'), findsOneWidget);
+    });
+
+    testWidgets('a finished sign-in saves the server and connects', (
+      tester,
+    ) async {
+      dashboard(providers: [nous]);
+      http
+        ..on(
+          'POST',
+          '/auth/native/token',
+          (_) => FakeReply.json({
+            'access_token': 'at1',
+            'refresh_token': 'rt1',
+            'token_type': 'Bearer',
+            'expires_at': DateTime.utc(2100).millisecondsSinceEpoch ~/ 1000,
+            'provider': 'nous',
+          }),
+        )
+        ..on(
+          'POST',
+          '/api/auth/ws-ticket',
+          (_) => FakeReply.json({'ticket': 't1'}),
+        );
+      ServerConfig? connected;
+      await tester.pumpWidget(
+        harness(
+          browser: BrowserSignIn(browser: FakeBrowser.returning()),
+          onConnected: (config) => connected = config,
+        ),
+      );
+      await submitAddress(tester, 'https://h.example');
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Sign in with Nous Portal'));
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      });
+      await tester.pump();
+
+      expect(connected?.browserProvider, 'nous');
+      expect(await repository.listServers(), hasLength(1));
+    });
+  });
+
   testWidgets('each mode shows its own example and help', (tester) async {
     await tester.pumpWidget(harness(mode: ConnectionMode.lan));
-    expect(find.text('SAME WI-FI'), findsOneWidget);
+    expect(find.text('Same Wi-Fi'), findsOneWidget);
     expect(find.text('http://192.168.1.20:9119'), findsOneWidget);
     expect(find.textContaining('ip addr'), findsOneWidget);
 
@@ -158,8 +337,8 @@ void main() {
     http.on('GET', '/api/auth/providers', (_) => FakeReply.cloudflareLogin());
     await tester.pumpWidget(harness());
     await submitAddress(tester, 'https://h.example');
-    expect(find.text('CLIENT ID'), findsOneWidget);
-    expect(find.text('CLIENT SECRET'), findsOneWidget);
+    expect(find.text('Client ID'), findsOneWidget);
+    expect(find.text('Client secret'), findsOneWidget);
     expect(find.textContaining('did not accept'), findsNothing);
   });
 
@@ -196,8 +375,8 @@ void main() {
       ..on('GET', '/api/status', (_) => FakeReply.json({'version': '0.9.1'}));
     await tester.pumpWidget(harness());
     await submitAddress(tester, 'https://h.example');
-    expect(find.text('USERNAME'), findsOneWidget);
-    expect(find.text('PASSWORD'), findsOneWidget);
+    expect(find.text('Username'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
     expect(find.textContaining('0.9.1'), findsOneWidget);
   });
 
@@ -206,6 +385,6 @@ void main() {
     await tester.pumpWidget(harness());
     await submitAddress(tester, 'https://h.example');
     // IrisLabel renders titles in capitals.
-    expect(find.text('NOT A HERMES DASHBOARD'), findsOneWidget);
+    expect(find.text('Not a Hermes dashboard'), findsOneWidget);
   });
 }

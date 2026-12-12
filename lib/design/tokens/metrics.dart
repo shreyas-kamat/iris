@@ -56,9 +56,21 @@ abstract final class IrisRadius {
   /// Sheets, dialogs, large panels.
   static const Radius lg = Radius.circular(20);
 
+  /// Chat cards and tool cards.
+  static const Radius card = Radius.circular(28);
+
+  /// A settings group.
+  static const Radius group = Radius.circular(26);
+
+  /// The person's message bubble.
+  static const Radius bubble = Radius.circular(22);
+
+  /// The glass tile behind a section's icon.
+  static const Radius tile = Radius.circular(11);
+
   /// The top corners of a bottom sheet, which read larger because only two
   /// corners are visible.
-  static const Radius sheet = Radius.circular(26);
+  static const Radius sheet = Radius.circular(32);
 
   /// Pills and the aperture.
   static const Radius full = Radius.circular(999);
@@ -82,10 +94,9 @@ abstract final class IrisStroke {
 
 /// The three planes everything sits on.
 ///
-/// Depth is used to say *what can be dismissed*, not to decorate. Ground is the
-/// conversation and cannot be dismissed. Raised is a card that belongs to the
-/// conversation. Overlay is a sheet that sits on top of it and goes away. A
-/// reader should be able to tell which is which without touching the screen.
+/// Glass (`IrisGlass`) gives every grouped surface the same lift, so depth no
+/// longer says what can be dismissed. Ground is the page, raised is anything
+/// grouped on it, and overlay is what floats over moving content and frosts it.
 enum IrisPlane {
   /// The page itself. No shadow.
   ground,

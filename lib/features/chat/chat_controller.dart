@@ -17,10 +17,14 @@ import '../../data/chat/chat_event.dart';
 import '../../data/chat/chat_models.dart';
 import '../../data/chat/connection_models.dart';
 import '../../data/genui/genui_parser.dart';
+import '../../data/offline/offline_chat_backend.dart';
+import '../../data/offline/outbox_engine.dart';
+import '../../data/push/push_intents.dart';
 import '../../data/rpc/rpc_frame.dart';
 import 'chat_state.dart';
 import 'links.dart';
 import 'prompt_records.dart' as records;
+import 'server_offline_watch.dart';
 
 typedef ToastCallback =
     void Function(
@@ -47,17 +51,82 @@ final class BranchOutcome {
 }
 
 final class ChatController extends ValueNotifier<ChatState> {
-  ChatController(this._backend, {String? conversationId, String? title})
-    : _storedId = conversationId,
-      super(
-        ChatState(
-          phase: conversationId == null ? ChatPhase.ready : ChatPhase.loading,
-          title: title,
-        ),
-      );
+  /// [outbox], [live] and [profile] default to the backend's own when it is
+  /// the app's [OfflineChatBackend]; without an outbox nothing is queued.
+  ChatController(
+    this._backend, {
+    String? conversationId,
+    String? title,
+    OutboxEngine? outbox,
+    bool Function()? live,
+    String? profile,
+  }) : _storedId = conversationId,
+       _outbox = outbox ?? _offlineOf(_backend)?.outbox,
+       _live = live ?? _liveOf(_backend),
+       _profile = profile ?? _offlineOf(_backend)?.profile ?? 'default',
+       super(
+         ChatState(
+           phase: conversationId == null ? ChatPhase.ready : ChatPhase.loading,
+           title: title,
+         ),
+       );
+
+  /// How many chats have a turn running, app-wide: the background sync waits
+  /// while any does, so it never slows a live reply.
+  static ValueListenable<int> get runningTurns => _runningTurns;
+  static final _runningTurns = ValueNotifier<int>(0);
+
+  /// Every change of state passes here, so the count follows each start and
+  /// end of a turn however it came about.
+  @override
+  set value(ChatState next) {
+    final was = super.value.running;
+    super.value = next;
+    if (was != next.running) _runningTurns.value += next.running ? 1 : -1;
+  }
+
+  static OfflineChatBackend? _offlineOf(ChatBackend backend) =>
+      backend is OfflineChatBackend ? backend : null;
+
+  static bool Function()? _liveOf(ChatBackend backend) {
+    final offline = _offlineOf(backend);
+    return offline == null ? null : () => offline.isLive;
+  }
 
   final ChatBackend _backend;
   String? _storedId;
+
+  /// Where messages typed while the server is away wait.
+  final OutboxEngine? _outbox;
+
+  /// Whether the server is believed reachable; null when this chat has no
+  /// offline support, so it never shows as offline.
+  final bool Function()? _live;
+  final String _profile;
+
+  /// A new chat started offline: its id in the queue until the server makes
+  /// it.
+  String? _localChatId;
+
+  /// This chat's messages still in the queue, oldest first.
+  List<QueuedSend> _waiting = const [];
+
+  /// Queue items this screen has shown, so it follows them even after a new
+  /// chat's items move to its real id.
+  final _mine = <int>{};
+
+  StreamSubscription<List<OutboxItem>>? _queueWatch;
+  StreamSubscription<({String localId, String storedId})>? _createdWatch;
+  StreamSubscription<OutboxNotice>? _noticeWatch;
+  StreamSubscription<bool>? _linkWatch;
+
+  /// Notices a reply the server dropped; null without offline support.
+  ServerOfflineWatch? _offlineWatch;
+
+  /// Saved rows when the running turn began, and its prompt: where its
+  /// Server Offline line goes.
+  Future<int>? _rowsAtTurnStart;
+  String? _turnPrompt;
   String? _runtimeId;
   StreamSubscription<ChatEvent>? _subscription;
   StreamSubscription<void>? _reconnects;
@@ -131,7 +200,32 @@ final class ChatController extends ValueNotifier<ChatState> {
   /// Starts following events, then reads the transcript and attaches to it.
   Future<void> open() async {
     _subscription ??= _backend.events.listen(_onEvent);
-    _reconnects ??= _backend.reconnected.listen((_) => unawaited(_reattach()));
+    _reconnects ??= _backend.reconnected.listen((_) => unawaited(_comeBack()));
+    if (_offlineOf(_backend) case final offline? when _offlineWatch == null) {
+      _offlineWatch = ServerOfflineWatch(
+        ping: offline.ping,
+        onOffline: () => unawaited(_markOffline()),
+      );
+      if (value.running) _turnBegan();
+    }
+    if (_live != null) {
+      _linkWatch ??= _backend.liveChanges.listen((live) {
+        if (live) {
+          _offlineWatch?.linkBack();
+        } else {
+          _offlineWatch?.linkLost();
+        }
+        _update(value.copyWith(offline: !live));
+      });
+      _update(value.copyWith(offline: !_live()));
+    }
+    if (_outbox case final outbox?) {
+      _queueWatch ??= outbox.watch(_profile).listen(_onQueue);
+      _createdWatch ??= outbox.created.listen(_onCreated);
+      _noticeWatch ??= outbox.notices.listen(_onOutboxNotice);
+      _waiting = _ofThisChat(await outbox.pending(_profile));
+      if (_disposed) return;
+    }
     final storedId = _storedId;
     if (storedId == null) {
       unawaited(_loadDefaultModel());
@@ -143,6 +237,7 @@ final class ChatController extends ValueNotifier<ChatState> {
         model: value.model,
         provider: value.provider,
         commands: value.commands,
+        offline: value.offline,
       ),
     );
     switch (await _backend.history(storedId)) {
@@ -150,9 +245,10 @@ final class ChatController extends ValueNotifier<ChatState> {
         _update(value.copyWith(phase: ChatPhase.failed, failure: failure));
         return;
       case Ok(value: final page):
-        _update(value.withNewestPage(page.items, page.earlier));
+        _update(_withWaiting(value.withNewestPage(page.items, page.earlier)));
     }
-    if (_disposed) return;
+    // Offline the saved copy is all there is: no resume, and no error for it.
+    if (_disposed || value.offline) return;
     switch (await _backend.resume(storedId)) {
       case Err(:final failure):
         // Readable but not live: the history stays, and the transcript says
@@ -182,7 +278,8 @@ final class ChatController extends ValueNotifier<ChatState> {
     for (final event in resumed.pending) {
       next = next.apply(event);
     }
-    _update(next);
+    // What the resume replays happened before the screen saw it: at rest.
+    _update(next.copyWith(history: next.history + 1));
     unawaited(_loadBusyMode());
   }
 
@@ -220,7 +317,7 @@ final class ChatController extends ValueNotifier<ChatState> {
     final history = await _backend.history(storedId);
     if (_disposed) return;
     if (history case Ok(value: final page)) {
-      _update(value.withNewestPage(page.items, page.earlier));
+      _update(_withWaiting(value.withNewestPage(page.items, page.earlier)));
     }
     final wasRunning = value.running;
     final resumed = await _backend.resume(storedId);
@@ -247,7 +344,8 @@ final class ChatController extends ValueNotifier<ChatState> {
         for (final event in again.pending) {
           next = next.apply(event);
         }
-        _update(next);
+        // What the resume replays happened while away: at rest.
+        _update(next.copyWith(history: next.history + 1));
         if (wasRunning && !value.running) _turnEnded(failedOrStopped: false);
     }
   }
@@ -324,6 +422,19 @@ final class ChatController extends ValueNotifier<ChatState> {
       return;
     }
     final command = literal ? null : _busyCommand.firstMatch(trimmed);
+    if (value.offline && _outbox != null) {
+      // Offline the message waits on the phone; "/queue x" and "/steer x" are
+      // just x then. A command needs the server to run it.
+      final body = command == null ? trimmed : command.group(2)!.trim();
+      if (!literal && command == null && body.startsWith('/')) {
+        _update(
+          value.withNotice('Needs your server: commands run once it is back.'),
+        );
+        return;
+      }
+      await _queue(body, attachments);
+      return;
+    }
     if (value.running) {
       await _sendWhileRunning(trimmed, command, literal: literal);
       return;
@@ -782,9 +893,8 @@ final class ChatController extends ValueNotifier<ChatState> {
     final page = await _backend.history(storedId);
     if (_disposed) return;
     _update(switch (page) {
-      Ok(value: final newest) => value.withNewestPage(
-        newest.items,
-        newest.earlier,
+      Ok(value: final newest) => _withWaiting(
+        value.withNewestPage(newest.items, newest.earlier),
       ),
       Err() => value.copyWith(retrying: false),
     });
@@ -1085,6 +1195,83 @@ final class ChatController extends ValueNotifier<ChatState> {
     }
   }
 
+  /// Applies what a tap on a notification asked, once the chat is open: the Approve once or Deny button answers the
+  /// approval that is waiting here, and the transcript says what happened. A tap without a button, or on anything but
+  /// an approval, does nothing more than open the chat.
+  ///
+  /// The notification may be old. Iris asks the gateway what is waiting now and never answers what is not there.
+  Future<void> applyPushAction(PushTap tap) async {
+    final choice = tap.action;
+    if (choice == null || tap.kind != 'approval') return;
+    if (!await ensureLive()) return;
+    final runtimeId = _runtimeId;
+    if (runtimeId == null || _disposed) return;
+    final waiting = await _backend.pendingApprovals(runtimeId);
+    if (_disposed) return;
+    switch (waiting) {
+      case Err(:final failure):
+        _update(value.withError(describe(failure)));
+      case Ok(value: final pending):
+        final request = _pickApproval(pending, tap.command);
+        if (request == null) {
+          // Never answer an approval the person did not see: show what is waiting and let them choose here.
+          var next = value;
+          for (final waiting in pending) {
+            next = next.withApproval(waiting);
+          }
+          _update(
+            next.withNotice(
+              pending.length > 1 && tap.command == null
+                  ? 'More than one approval is waiting. Choose one here.'
+                  : 'That approval is no longer waiting.',
+            ),
+          );
+          return;
+        }
+        final result = await _backend.resolveApproval(request, choice);
+        if (_disposed) return;
+        switch (result) {
+          case Err(:final failure):
+            _update(
+              value.withError(
+                'Could not send the answer: ${describe(failure)}',
+              ),
+            );
+          case Ok(value: final resolved):
+            _update(
+              value
+                  .withoutApproval(request)
+                  .withNotice(
+                    !resolved
+                        ? 'That approval was already answered.'
+                        : choice == 'once'
+                        ? 'Approved once.'
+                        : 'Denied.',
+                  ),
+            );
+        }
+    }
+  }
+
+  /// The waiting approval a notification meant, or null when that is not certain. With the command shown (the
+  /// notification may have cut it short), only an approval with that command. With none shown (the person chose
+  /// "only my text"), only when exactly one is waiting.
+  static ApprovalRequest? _pickApproval(
+    List<ApprovalRequest> pending,
+    String? shown,
+  ) {
+    final wanted = shown?.replaceAll('…', '').trim();
+    if (wanted == null || wanted.isEmpty) {
+      return pending.length == 1 ? pending.single : null;
+    }
+    for (final request in pending) {
+      if (request.command == wanted || request.command.startsWith(wanted)) {
+        return request;
+      }
+    }
+    return null;
+  }
+
   /// Answers one [question] of [request].
   Future<void> answer(
     ClarifyRequest request,
@@ -1102,6 +1289,156 @@ final class ChatController extends ValueNotifier<ChatState> {
             .withError('Could not send the answer: ${describe(failure)}'),
       );
     }
+  }
+
+  // --- Offline -------------------------------------------------------------
+
+  /// The id this chat is queued under: its stored id, or a new chat's local
+  /// one.
+  String? get _queueChatId => _storedId ?? _localChatId;
+
+  /// The link is back: read what was said, attach, then send what waited.
+  Future<void> _comeBack() async {
+    await _reattach();
+    if (_disposed) return;
+    await _outbox?.flush();
+  }
+
+  /// Keeps [text] on the phone until the server is back, shown as waiting.
+  Future<void> _queue(String text, List<Attachment> attachments) async {
+    final outbox = _outbox!;
+    final chatId = _queueChatId;
+    final item = await outbox.queueSend(
+      _profile,
+      chatId,
+      text,
+      attachments: attachments,
+    );
+    if (chatId == null) _localChatId = item.sessionId;
+    _mine.add(item.id);
+    _waiting = [..._waiting, item];
+    _update(_withWaiting(value));
+  }
+
+  /// Takes a waiting message back before it is sent.
+  Future<void> cancelWaiting(int outboxId) async {
+    _mine.remove(outboxId);
+    _waiting = [
+      for (final item in _waiting)
+        if (item.id != outboxId) item,
+    ];
+    _update(
+      value.copyWith(
+        items: [
+          for (final item in value.items)
+            if (!(item is UserTurn && item.outboxId == outboxId)) item,
+        ],
+      ),
+    );
+    await _outbox?.cancel(outboxId);
+  }
+
+  List<QueuedSend> _ofThisChat(List<OutboxItem> items) {
+    final chatId = _queueChatId;
+    return [
+      for (final item in items)
+        if (item is QueuedSend &&
+            (_mine.contains(item.id) ||
+                (chatId != null && item.sessionId == chatId)))
+          item,
+    ];
+  }
+
+  /// [state] with this chat's waiting messages at the end, as the person
+  /// left them.
+  ChatState _withWaiting(ChatState state) {
+    final shown = {
+      for (final item in state.items)
+        if (item is UserTurn && item.outboxId != null) item.outboxId,
+    };
+    final missing = [
+      for (final item in _waiting)
+        if (!shown.contains(item.id)) item,
+    ];
+    if (missing.isEmpty) return state;
+    return state.copyWith(
+      items: [
+        ...state.items,
+        for (final item in missing)
+          UserTurn(
+            id: 'outbox-${item.id}',
+            text: IrisActionEnvelope.strip(item.text),
+            attachments: [for (final file in item.attachments) file.name],
+            sendState: item.attempts > 0
+                ? SendState.retrying
+                : SendState.waiting,
+            outboxId: item.id,
+          ),
+      ],
+    );
+  }
+
+  /// The queue changed: a message that left it was sent (a refusal is said
+  /// separately), one that failed to reach the server is retrying.
+  void _onQueue(List<OutboxItem> items) {
+    final waiting = _ofThisChat(items);
+    _mine.addAll(waiting.map((item) => item.id));
+    _waiting = waiting;
+    final byId = {for (final item in waiting) item.id: item};
+    var sent = false;
+    final next = [
+      for (final item in value.items)
+        if (item is UserTurn &&
+            item.outboxId != null &&
+            item.sendState != SendState.sent)
+          switch (byId[item.outboxId]) {
+            null => () {
+              sent = true;
+              return item.copyWith(sendState: SendState.sent);
+            }(),
+            final queued => item.copyWith(
+              sendState: queued.attempts > 0
+                  ? SendState.retrying
+                  : SendState.waiting,
+            ),
+          }
+        else
+          item,
+    ];
+    // Once the reply to what was sent has finished, read the chat as Hermes
+    // holds it.
+    if (sent) _reloadWhenIdle = true;
+    _update(value.copyWith(items: next));
+  }
+
+  /// A new chat started offline now exists on the server: follow it there.
+  void _onCreated(({String localId, String storedId}) made) {
+    if (made.localId != _localChatId) return;
+    _localChatId = null;
+    _storedId = made.storedId;
+    unawaited(_reattach());
+  }
+
+  /// The server refused a waiting message: it goes, and the reason shows.
+  void _onOutboxNotice(OutboxNotice notice) {
+    final ours =
+        (notice.itemId != null && _mine.contains(notice.itemId)) ||
+        (notice.sessionId != null && notice.sessionId == _queueChatId);
+    if (!ours) return;
+    _mine.remove(notice.itemId);
+    _update(
+      value
+          .copyWith(
+            items: [
+              for (final item in value.items)
+                if (!(item is UserTurn &&
+                    item.outboxId != null &&
+                    item.outboxId == notice.itemId))
+                  item,
+            ],
+          )
+          .withError(notice.text),
+    );
   }
 
   /// What to say about [failure] in the transcript.
@@ -1173,6 +1510,7 @@ final class ChatController extends ValueNotifier<ChatState> {
               .where((l) => l.requestId == withdrawn.requestId)
               .firstOrNull;
     final wasRunning = value.running;
+    _offlineWatch?.eventSeen();
     _update(value.apply(event));
     if (inputBefore != null) {
       _update(
@@ -1206,7 +1544,50 @@ final class ChatController extends ValueNotifier<ChatState> {
   }
 
   void _update(ChatState next) {
-    if (!_disposed) value = next;
+    if (_disposed) return;
+    final was = value.running;
+    value = next;
+    // A reply is watched for the whole time it runs, however it started.
+    if (!was && next.running) _turnBegan();
+    if (was && !next.running) _offlineWatch?.turnEnded();
+  }
+
+  void _turnBegan() {
+    final watch = _offlineWatch;
+    final offline = _offlineOf(_backend);
+    final storedId = _storedId;
+    if (watch == null) return;
+    _turnPrompt = value.items.whereType<UserTurn>().lastOrNull?.text;
+    _rowsAtTurnStart = offline != null && storedId != null
+        ? offline.savedRows(storedId)
+        : null;
+    watch.turnStarted();
+  }
+
+  /// The server went away mid-reply: a lasting Server Offline line here and
+  /// in the saved history, and the reply stops waiting.
+  Future<void> _markOffline() async {
+    final at = clock();
+    final id = 'offline-${at.millisecondsSinceEpoch}';
+    _update(
+      value.settled().copyWith(
+        items: [
+          ...value.settled().items,
+          OfflineMarker(id: id, at: at),
+        ],
+      ),
+    );
+    final offline = _offlineOf(_backend);
+    final storedId = _storedId;
+    if (offline == null || storedId == null) return;
+    final rows = await (_rowsAtTurnStart ?? offline.savedRows(storedId));
+    await offline.addMarker(
+      storedId,
+      id: id,
+      at: at,
+      rowsBeforeTurn: rows,
+      prompt: _turnPrompt,
+    );
   }
 
   @override
@@ -1214,6 +1595,12 @@ final class ChatController extends ValueNotifier<ChatState> {
     _disposed = true;
     unawaited(_subscription?.cancel());
     unawaited(_reconnects?.cancel());
+    unawaited(_linkWatch?.cancel());
+    unawaited(_queueWatch?.cancel());
+    unawaited(_createdWatch?.cancel());
+    unawaited(_noticeWatch?.cancel());
+    _offlineWatch?.dispose();
+    if (value.running) _runningTurns.value--;
     super.dispose();
   }
 }

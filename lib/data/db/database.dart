@@ -40,6 +40,10 @@ class Servers extends Table {
   /// stored name). Null for servers added before modes existed.
   TextColumn get connectionMode => text().nullable()();
 
+  /// The provider a browser sign-in uses (`ServerConfig.browserProvider`).
+  /// The tokens themselves are in the keystore.
+  TextColumn get browserProvider => text().nullable()();
+
   /// What `/api/status` last reported, for display. Never used to gate a
   /// feature.
   TextColumn get serverVersion => text().nullable()();
@@ -60,6 +64,11 @@ class Servers extends Table {
 /// Cached session metadata — what the sessions list renders.
 class CachedSessions extends Table {
   TextColumn get serverId => text().references(Servers, #id)();
+
+  /// The Hermes profile this chat belongs to (`default` for the launch
+  /// profile). The same stored id could in principle exist in two profiles, so
+  /// the profile is part of the key.
+  TextColumn get profile => text().withDefault(const Constant('default'))();
   TextColumn get sessionId => text()();
   TextColumn get title => text().withDefault(const Constant(''))();
   TextColumn get workspace => text().nullable()();
@@ -78,8 +87,22 @@ class CachedSessions extends Table {
   DateTimeColumn get syncedAt => dateTime().nullable()();
   TextColumn get rawJson => text().withDefault(const Constant('{}'))();
 
+  /// Place in the server's list, so a saved list comes back in the order the
+  /// server gave it (the list is sorted server-side, not by any column here).
+  IntColumn get position => integer().withDefault(const Constant(0))();
+
+  /// How many rows the server said the chat had when it was last downloaded.
+  IntColumn get syncedMessageCount => integer().nullable()();
+
+  /// The server's own `last_active` value, kept raw and compared for equality
+  /// to find chats that changed.
+  TextColumn get lastActive => text().nullable()();
+
+  /// Set when a push says this chat has news, so the sync reads it first.
+  BoolColumn get syncPriority => boolean().withDefault(const Constant(false))();
+
   @override
-  Set<Column<Object>> get primaryKey => {serverId, sessionId};
+  Set<Column<Object>> get primaryKey => {serverId, profile, sessionId};
 }
 
 /// Cached messages, ordered within a session by [ordinal].
@@ -89,6 +112,7 @@ class CachedSessions extends Table {
 /// than a precise one.
 class CachedMessages extends Table {
   TextColumn get serverId => text()();
+  TextColumn get profile => text().withDefault(const Constant('default'))();
   TextColumn get sessionId => text()();
   IntColumn get ordinal => integer()();
   TextColumn get role => text()();
@@ -100,7 +124,7 @@ class CachedMessages extends Table {
   TextColumn get rawJson => text().withDefault(const Constant('{}'))();
 
   @override
-  Set<Column<Object>> get primaryKey => {serverId, sessionId, ordinal};
+  Set<Column<Object>> get primaryKey => {serverId, profile, sessionId, ordinal};
 }
 
 /// What a queued write is trying to do.
@@ -123,6 +147,7 @@ enum OutboxKind {
 class Outbox extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get serverId => text()();
+  TextColumn get profile => text().withDefault(const Constant('default'))();
   TextColumn get sessionId => text().nullable()();
   TextColumn get kind => textEnum<OutboxKind>()();
 
@@ -171,13 +196,53 @@ class StreamCursors extends Table {
 class CachedDocuments extends Table {
   TextColumn get serverId => text()();
 
+  /// Profile scoping already lives inside [key] (see `ReadCache`), so this is
+  /// `default` for every row today; it is part of the key for future use.
+  TextColumn get profile => text().withDefault(const Constant('default'))();
+
   /// The API path this came from, which is a natural unique key.
   TextColumn get key => text()();
   TextColumn get bodyJson => text()();
   DateTimeColumn get fetchedAt => dateTime()();
 
   @override
-  Set<Column<Object>> get primaryKey => {serverId, key};
+  Set<Column<Object>> get primaryKey => {serverId, profile, key};
+}
+
+/// A "Server Offline" line written into a chat's history: where the server went
+/// quiet and what was waiting for an answer. Kept on the phone only.
+class OfflineMarkers extends Table {
+  TextColumn get serverId => text()();
+  TextColumn get profile => text().withDefault(const Constant('default'))();
+  TextColumn get sessionId => text()();
+  TextColumn get id => text()();
+  DateTimeColumn get at => dateTime()();
+
+  /// How many saved rows the chat had when the stopped turn began; the marker
+  /// is placed relative to that, never by time.
+  IntColumn get rowsBeforeTurn => integer()();
+
+  /// The prompt of the stopped turn, used to find it among the saved rows.
+  TextColumn get prompt => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {serverId, id};
+}
+
+/// Files the phone has seen and kept (images in chats), under a size cap.
+class CachedFiles extends Table {
+  TextColumn get key => text()();
+  TextColumn get serverId => text()();
+  TextColumn get fileName => text()();
+  IntColumn get bytes => integer()();
+  DateTimeColumn get lastUsed => dateTime()();
+  TextColumn get contentType => text().nullable()();
+
+  /// A queued attachment still waiting to be sent: exempt from the size cap.
+  BoolColumn get pinned => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {key};
 }
 
 /// Small choices the person made, kept across launches: the theme, the
@@ -204,13 +269,15 @@ class Preferences extends Table {
     StreamCursors,
     CachedDocuments,
     Preferences,
+    OfflineMarkers,
+    CachedFiles,
   ],
 )
 class IrisDatabase extends _$IrisDatabase {
   IrisDatabase(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -229,6 +296,40 @@ class IrisDatabase extends _$IrisDatabase {
       }
       if (from < 4) {
         await migrator.addColumn(servers, servers.connectionMode);
+      }
+      if (from < 5) {
+        // Profiles join the keys of the three cache tables. Nothing wrote to
+        // them before v5, so recreating them loses nothing.
+        Future<void> rebuild(
+          TableInfo<Table, Object?> table,
+          List<GeneratedColumn> added,
+        ) async {
+          final exists = await customSelect(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            variables: [Variable<String>(table.actualTableName)],
+          ).get();
+          if (exists.isEmpty) {
+            await migrator.createTable(table);
+          } else {
+            await migrator.alterTable(TableMigration(table, newColumns: added));
+          }
+        }
+
+        await rebuild(cachedSessions, [
+          cachedSessions.profile,
+          cachedSessions.position,
+          cachedSessions.syncedMessageCount,
+          cachedSessions.lastActive,
+          cachedSessions.syncPriority,
+        ]);
+        await rebuild(cachedMessages, [cachedMessages.profile]);
+        await rebuild(cachedDocuments, [cachedDocuments.profile]);
+        await rebuild(outbox, [outbox.profile]);
+        await migrator.createTable(offlineMarkers);
+        await migrator.createTable(cachedFiles);
+      }
+      if (from < 6) {
+        await migrator.addColumn(servers, servers.browserProvider);
       }
     },
     beforeOpen: (details) async {
@@ -257,6 +358,10 @@ class IrisDatabase extends _$IrisDatabase {
     await (delete(
       cachedDocuments,
     )..where((t) => t.serverId.equals(serverId))).go();
+    await (delete(
+      offlineMarkers,
+    )..where((t) => t.serverId.equals(serverId))).go();
+    await (delete(cachedFiles)..where((t) => t.serverId.equals(serverId))).go();
     await (delete(servers)..where((t) => t.id.equals(serverId))).go();
   });
 }

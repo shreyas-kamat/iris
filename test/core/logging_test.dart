@@ -30,6 +30,24 @@ void main() {
       final out = IrisLog.redact('CF-Access-Client-Secret: s3cr3tvalue');
       expect(out, isNot(contains('s3cr3tvalue')));
     });
+
+    test('browser sign-in tokens and codes are removed', () {
+      final body = IrisLog.redact(
+        '{"access_token":"at1","refresh_token":"rt1","code_verifier":"cv1"}',
+      );
+      for (final secret in ['at1', 'rt1', 'cv1']) {
+        expect(body, isNot(contains(secret)));
+      }
+      final url = IrisLog.redact(
+        'GET http://127.0.0.1:5123/callback?code=gw1&state=st1 failed',
+      );
+      expect(url, isNot(contains('gw1')));
+      expect(url, isNot(contains('st1')));
+      expect(
+        IrisLog.redact('Authorization: Bearer at1xyz'),
+        isNot(contains('at1xyz')),
+      );
+    });
   });
 
   group('access gate failures', () {

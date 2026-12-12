@@ -158,6 +158,7 @@ class _SurfaceBlockState extends State<SurfaceBlock> {
         code: _ref.code!,
         fallback: _ref.fallback,
         env: _env,
+        framed: !widget.docked,
         maxHeight: widget.maxHeight,
         onExpanded: () => _signal(DisplaySignal.expanded),
       );
@@ -179,6 +180,7 @@ class _SurfaceBlockState extends State<SurfaceBlock> {
           code: code,
           fallback: surface.fallback ?? _ref.fallback,
           env: _env,
+          framed: !widget.docked,
           maxHeight: widget.maxHeight,
           onExpanded: () => _signal(DisplaySignal.expanded),
         );

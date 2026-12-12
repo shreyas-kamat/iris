@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:iris/core/failure.dart';
+import 'package:iris/core/json.dart';
 import 'package:iris/core/result.dart';
 import 'package:iris/data/chat/attachment.dart';
 import 'package:iris/data/chat/chat_backend.dart';
@@ -13,9 +14,34 @@ import 'package:iris/data/chat/chat_event.dart';
 import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/data/chat/connection_models.dart';
 import 'package:iris/data/genui/genui_models.dart';
+import 'package:iris/data/offline/history_sync.dart';
 
-final class FakeChatBackend implements ChatBackend, SurfaceBackend {
+final class FakeChatBackend
+    implements ChatBackend, SurfaceBackend, HistoryRowsSource {
   final _events = StreamController<ChatEvent>.broadcast();
+
+  /// The stored rows of every chat, oldest first, as [HistoryRowsSource]
+  /// serves them.
+  List<Json> serverRows = [];
+
+  @override
+  Future<Result<int>> messageCount(String storedId) async =>
+      Ok(serverRows.length);
+
+  @override
+  Future<Result<HistoryRows>> rowsFrom(
+    String storedId, {
+    required int start,
+    required int count,
+  }) async {
+    final end = (start + count).clamp(0, serverRows.length);
+    return Ok(
+      HistoryRows(
+        serverRows.sublist(start.clamp(0, end), end),
+        serverRows.length,
+      ),
+    );
+  }
   final _reconnects = StreamController<void>.broadcast();
   final _live = StreamController<bool>.broadcast();
 
@@ -63,6 +89,9 @@ final class FakeChatBackend implements ChatBackend, SurfaceBackend {
   Result<ResumedConversation> resumeResult = const Ok(
     ResumedConversation(runtimeId: 'run-1'),
   );
+  /// When set, a resume waits for it, so a test can draw the frames between
+  /// reading history and attaching.
+  Completer<void>? resumeGate;
   Result<NewConversation> createResult = const Ok(
     NewConversation(runtimeId: 'run-new', storedId: 'stored-new'),
   );
@@ -228,6 +257,7 @@ final class FakeChatBackend implements ChatBackend, SurfaceBackend {
   @override
   Future<Result<ResumedConversation>> resume(String storedId) async {
     calls.add('resume $storedId');
+    await resumeGate?.future;
     return resumeResult;
   }
 
@@ -277,6 +307,34 @@ final class FakeChatBackend implements ChatBackend, SurfaceBackend {
   ) async {
     approvals.add(choice);
     return answerResult;
+  }
+
+  /// What the gateway lists as waiting for [pendingApprovals], oldest first.
+  List<ApprovalRequest> pendingApprovalList = [];
+
+  /// Set to make [pendingApprovals] fail.
+  IrisFailure? pendingFailure;
+
+  /// What [resolveApproval] reports: false is "someone else answered first".
+  bool resolvedResult = true;
+
+  /// Every `resolveApproval`, as `<queue id>:<choice>`.
+  final resolved = <String>[];
+
+  @override
+  Future<Result<List<ApprovalRequest>>> pendingApprovals(
+    String runtimeId,
+  ) async => pendingFailure != null
+      ? Err(pendingFailure!)
+      : Ok(List.of(pendingApprovalList));
+
+  @override
+  Future<Result<bool>> resolveApproval(
+    ApprovalRequest request,
+    String choice,
+  ) async {
+    resolved.add('${request.queueId}:$choice');
+    return answerResult.map((_) => resolvedResult);
   }
 
   @override

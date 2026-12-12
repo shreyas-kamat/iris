@@ -236,6 +236,41 @@ final class IrisPalette {
     chroma: 0.165,
   );
 
+  /// Graphite in dark: the redesign's ground, fixed like [apertureDark].
+  ///
+  /// Near-neutral surfaces, so the orb is the only colour on the screen. The
+  /// accent is Aperture's, which keeps the orb exactly as it was; every other
+  /// role derives from Graphite's three numbers.
+  static final IrisPalette graphiteDark = () {
+    final base = IrisPalette.derive(
+      isDark: true,
+      accentHue: IrisSkin.graphite.accentHue,
+      neutralHue: IrisSkin.graphite.neutralHue,
+      chroma: IrisSkin.graphite.chroma,
+      neutralChroma: IrisSkin.graphite._neutralChroma,
+    );
+    return IrisPalette(
+      isDark: true,
+      canvas: const Color(0xFF131318),
+      surface: const Color(0xFF1B1B21),
+      surfaceRaised: const Color(0xFF222229),
+      surfaceSunken: const Color(0xFF0E0E12),
+      scrim: base.scrim,
+      ink: base.ink,
+      inkMuted: base.inkMuted,
+      inkFaint: base.inkFaint,
+      inkInverse: base.inkInverse,
+      line: base.line,
+      lineStrong: base.lineStrong,
+      accent: apertureDark.accent,
+      accentInk: apertureDark.accentInk,
+      accentQuiet: apertureDark.accentQuiet,
+      accentHue: base.accentHue,
+      neutralHue: base.neutralHue,
+      chroma: base.chroma,
+    );
+  }();
+
   /// A destructive action's fill, and its text.
   ///
   /// Separate from `colorFor(failed)` because they do different jobs. That one
@@ -325,6 +360,26 @@ final class IrisPalette {
     isDark ? 0.055 : 0.045,
     hueFor(state),
   ).toColor();
+
+  /// The text of a state chip, on [quietFor].
+  ///
+  /// [colorFor] is tuned against the page and is too light, or in the dark too
+  /// dim, for 12 px text on a tint of itself. This leans it towards [ink] just
+  /// far enough to read, and leaves the states that already do alone.
+  Color chipInk(AgentState state) {
+    final base = colorFor(state);
+    final ground = quietFor(state);
+    for (var step = 0; step < 10; step++) {
+      final text = Color.lerp(base, ink, step / 10)!;
+      if (_contrast(text, ground) >= 4.5) return text;
+    }
+    return ink;
+  }
+
+  static double _contrast(Color a, Color b) {
+    final x = a.computeLuminance(), y = b.computeLuminance();
+    return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05);
+  }
 
   /// Builds a palette from a skin's three parameters.
   ///
@@ -416,6 +471,10 @@ enum IrisSkin {
   /// from `thinking` (258) that idle and thinking never read alike.
   aperture('Aperture', accentHue: 296, neutralHue: 292, chroma: 0.165),
 
+  /// The redesign's look, and the only one drawn until themes return: Aperture's
+  /// accent for the orb on near-neutral surfaces.
+  graphite('Graphite', accentHue: 296, neutralHue: 270, chroma: 0.165),
+
   /// Near-neutral. For people who want the interface to disappear.
   mono('Mono', accentHue: 265, neutralHue: 265, chroma: 0.022),
 
@@ -464,6 +523,7 @@ enum IrisSkin {
   double get _neutralChroma => switch (this) {
     IrisSkin.contrast => 0.0,
     IrisSkin.mono => 0.006,
+    IrisSkin.graphite => 0.004,
     IrisSkin.sienna || IrisSkin.ares => 0.016,
     _ => 0.012,
   };
@@ -473,6 +533,7 @@ enum IrisSkin {
     // still derives, which keeps the other nine skins and light mode as they
     // were.
     if (this == IrisSkin.aperture && isDark) return IrisPalette.apertureDark;
+    if (this == IrisSkin.graphite && isDark) return IrisPalette.graphiteDark;
     return IrisPalette.derive(
       isDark: isDark,
       accentHue: accentHue,

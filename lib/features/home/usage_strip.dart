@@ -3,6 +3,9 @@
 /// Ambient: it never shows an error and never a spinner. It is hidden until
 /// there is something to show, then grows in, because a skeleton for a strip
 /// that may turn out to be empty would flash for nothing.
+///
+/// When the plugin's sampler forecasts that a window runs out at the current pace, the row says when, in the
+/// needs-you hue. The demo has no report, so it never shows one.
 library;
 
 import 'dart:async';
@@ -14,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../app/usage.dart';
 import '../../data/chat/chat_models.dart';
+import '../../data/usage/usage_models.dart';
 import '../../design/components/controls.dart';
 import '../../design/components/primitives.dart';
 import '../../design/platform/adaptive.dart';
@@ -30,6 +34,7 @@ class UsageStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rows = ref.watch(providerUsageProvider).value ?? const <UsageRow>[];
+    final report = ref.watch(usageReportProvider).value;
     final now = ref.read(clockProvider)();
     final gutter = context.window.gutter;
     return IrisAnimatedSize(
@@ -50,7 +55,12 @@ class UsageStrip extends ConsumerWidget {
                   children: [
                     for (final (index, row) in rows.indexed) ...[
                       if (index > 0) const IrisDivider(),
-                      _ProviderRow(key: ValueKey(row.slug), row: row, now: now),
+                      _ProviderRow(
+                        key: ValueKey(row.slug),
+                        row: row,
+                        now: now,
+                        runsOutAt: _runsOut(report, row, now),
+                      ),
                     ],
                   ],
                 ),
@@ -58,6 +68,33 @@ class UsageStrip extends ConsumerWidget {
             ),
     );
   }
+}
+
+/// The soonest run-out the sampler forecasts for any of [row]'s windows, if it is still ahead of [now].
+DateTime? _runsOut(UsageReport? report, UsageRow row, DateTime now) {
+  if (report == null) return null;
+  DateTime? soonest;
+  void consider(DateTime? at) {
+    if (at == null || !at.isAfter(now)) return;
+    if (soonest == null || at.isBefore(soonest!)) soonest = at;
+  }
+
+  for (final window in row.usage.windows) {
+    consider(forecastFor(report, row.slug, window.label));
+  }
+  for (final account in row.usage.accounts) {
+    for (final window in account.windows) {
+      consider(
+        forecastFor(
+          report,
+          row.slug,
+          window.label,
+          accountLabel: account.label,
+        ),
+      );
+    }
+  }
+  return soonest;
 }
 
 /// Meters are the accent; they turn needs-you only when the person has to
@@ -73,10 +110,18 @@ String _caption(UsageWindow window, DateTime now) {
 }
 
 class _ProviderRow extends StatefulWidget {
-  const _ProviderRow({required this.row, required this.now, super.key});
+  const _ProviderRow({
+    required this.row,
+    required this.now,
+    this.runsOutAt,
+    super.key,
+  });
 
   final UsageRow row;
   final DateTime now;
+
+  /// When the tightest-paced window runs out, from the plugin's forecast.
+  final DateTime? runsOutAt;
 
   @override
   State<_ProviderRow> createState() => _ProviderRowState();
@@ -224,6 +269,15 @@ class _ProviderRowState extends State<_ProviderRow>
                 tint: _meterTint(palette, tightest.usedPercent),
               ),
             ],
+            if (widget.runsOutAt case final runsOut?) ...[
+              const SizedBox(height: IrisSpace.xs),
+              Text(
+                'Runs out ~${_clock(context, runsOut)} at this pace',
+                style: type.caption.copyWith(
+                  color: palette.colorFor(AgentState.waiting),
+                ),
+              ),
+            ],
             IrisAnimatedSize(
               child: _open && details.isNotEmpty
                   ? Padding(
@@ -244,6 +298,13 @@ class _ProviderRowState extends State<_ProviderRow>
     );
   }
 }
+
+/// [time] as the phone shows a clock: its locale, and 24-hour when the person chose it.
+String _clock(BuildContext context, DateTime time) =>
+    MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(time.toLocal()),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
 
 /// The used figure in ink and medium weight, the reset after it muted.
 class _UsedCaption extends StatelessWidget {

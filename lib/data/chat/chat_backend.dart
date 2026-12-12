@@ -18,6 +18,9 @@ import '../../core/result.dart';
 import '../genui/genui_api.dart';
 import '../genui/genui_controller.dart';
 import '../genui/genui_models.dart';
+import '../offline/history_sync.dart';
+import '../offline/sync_engine.dart';
+import '../push/push_controller.dart';
 import '../rpc/dashboard_session.dart';
 import '../rpc/rpc_frame.dart';
 import 'attachment.dart';
@@ -184,6 +187,14 @@ abstract interface class ChatBackend {
 
   Future<Result<void>> answerApproval(ApprovalRequest request, String choice);
 
+  /// The approvals waiting in the live session [runtimeId], oldest first. A reconnect does not re-send the ask, so
+  /// this is how Iris finds what a notification was about.
+  Future<Result<List<ApprovalRequest>>> pendingApprovals(String runtimeId);
+
+  /// Like [answerApproval], but says whether the gateway still had the ask waiting: false when it was answered
+  /// somewhere else first.
+  Future<Result<bool>> resolveApproval(ApprovalRequest request, String choice);
+
   Future<Result<void>> answerClarify(
     ClarifyRequest request,
     ClarifyQuestion question,
@@ -241,6 +252,8 @@ abstract interface class ChatBackend {
 }
 
 /// Optional dashboard capability for images referenced by `MEDIA:<path>`.
+// A type, not a function: callers ask a backend whether it has the capability.
+// ignore: one_member_abstracts
 abstract interface class MediaImageBackend {
   Future<Uint8List?> loadMediaImage(String path);
 }
@@ -256,12 +269,19 @@ abstract interface class SurfaceBackend {
 }
 
 final class DashboardChat
-    implements ChatBackend, MediaImageBackend, SurfaceBackend {
+    implements
+        ChatBackend,
+        MediaImageBackend,
+        SurfaceBackend,
+        HistoryRowsSource,
+        SyncSource {
   DashboardChat(
     this._session, {
     this.profile = 'default',
     GenUiController? genUi,
+    PushController? push,
   }) : _genUi = genUi,
+       _push = push,
        _live = _session.state.phase == LinkPhase.live,
        _everLive = _session.state.phase == LinkPhase.live {
     _linkSubscription = _session.states.listen(_onLink);
@@ -300,6 +320,17 @@ final class DashboardChat
   /// Turns generated displays on for each conversation this backend attaches to; null leaves them off.
   final GenUiController? _genUi;
 
+  /// Tells the server which chat the person just sent to, so its next finished turn can notify; null leaves it out.
+  final PushController? _push;
+
+  /// The stored id of each live conversation, by its runtime id: a send names the runtime one, the server's push
+  /// hooks only know the stored one.
+  final _storedByRuntime = <String, String>{};
+
+  /// The stored id of the chat attached or created under [runtimeId], once
+  /// this connection has done so.
+  String? storedIdOf(String runtimeId) => _storedByRuntime[runtimeId];
+
   @override
   Future<Uint8List?> loadMediaImage(String path) async {
     final response = await _session.connection.client.get(
@@ -309,7 +340,7 @@ final class DashboardChat
     final dataUrl = response.valueOrNull?['data_url'].stringOrNull;
     if (dataUrl == null ||
         !RegExp(
-          r'^data:image/(?:png|jpeg|gif|webp);base64,',
+          '^data:image/(?:png|jpeg|gif|webp);base64,',
           caseSensitive: false,
         ).hasMatch(dataUrl)) {
       return null;
@@ -377,8 +408,37 @@ final class DashboardChat
   Future<Result<ConversationPage>> _page(
     int offset, {
     required String archived,
-  }) async => (await _session.connection.client.get(
+  }) async => (await _listPage(
+    offset,
+    archived: archived,
+  )).map(CatalogParser.conversationPage);
+
+  /// The same page as the conversation list, unparsed: the sync compares
+  /// each row's `message_count` and `last_active`.
+  @override
+  Future<Result<SessionRows>> sessionRows(
+    int offset, {
+    required bool archived,
+  }) async =>
+      (await _listPage(
+        offset,
+        archived: archived ? 'only' : 'exclude',
+        fresh: true,
+      )).map((body) {
+        final rows = body.isList ? body.list : body['sessions'].list;
+        return SessionRows(
+          rows,
+          body['total'].intOrNull ?? offset + rows.length,
+        );
+      });
+
+  Future<Result<Json>> _listPage(
+    int offset, {
+    required String archived,
+    bool fresh = false,
+  }) => _session.connection.client.get(
     '/api/profiles/sessions',
+    fresh: fresh,
     // Always named, even for the default: without it the route merges
     // every profile's conversations.
     query: {
@@ -389,7 +449,7 @@ final class DashboardChat
       'archived': archived,
       'order': 'recent',
     },
-  )).map(CatalogParser.conversationPage);
+  );
 
   @override
   Future<Result<List<AgentProfile>>> profiles() async =>
@@ -498,6 +558,76 @@ final class DashboardChat
     }),
   );
 
+  /// Whether the gateway still answers on the live socket, within the 10 s
+  /// the session allows a ping.
+  Future<Result<void>> ping() => _session.ping();
+
+  /// The row count each chat had when [messageCount] last asked, so
+  /// [rowsFrom] can turn an oldest-based window into the newest-based offset
+  /// the route wants without asking again.
+  final _counts = <String, int>{};
+
+  /// Whether the route honours `order=latest`; null until a page has said.
+  bool? _honoursLatest;
+
+  @override
+  Future<Result<int>> messageCount(String storedId) async {
+    final row = await _session.connection.client.get(
+      '/api/sessions/${Uri.encodeComponent(storedId)}',
+      query: _scoped(const {}),
+    );
+    return row.flatMap((body) {
+      final count = body['message_count'].intOrNull;
+      if (count == null) {
+        return const Err(
+          IrisFailure.malformed(message: 'The chat has no message count.'),
+        );
+      }
+      _counts[storedId] = count;
+      return Ok(count);
+    });
+  }
+
+  @override
+  Future<Result<HistoryRows>> rowsFrom(
+    String storedId, {
+    required int start,
+    required int count,
+  }) async {
+    var total = _counts[storedId];
+    if (total == null) {
+      switch (await messageCount(storedId)) {
+        case Err(:final failure):
+          return Err(failure);
+        case Ok(:final value):
+          total = value;
+      }
+    }
+    final end = math.min(total, start + count);
+    if (end <= start) return Ok(HistoryRows(const [], total));
+    final path = '/api/sessions/${Uri.encodeComponent(storedId)}';
+    if (_honoursLatest != false) {
+      // Offsets count back from the newest row; rows are oldest-first inside
+      // the page.
+      final page = await _messages(
+        path,
+        offset: total - end,
+        limit: end - start,
+      );
+      switch (page) {
+        case Err(:final failure):
+          return Err(failure);
+        case Ok(value: final body):
+          final latest = body['pagination']['order'].stringOrNull == 'latest';
+          _honoursLatest = latest;
+          if (latest) return Ok(HistoryRows(body['messages'].list, total));
+      }
+    }
+    // A dashboard that pages from the oldest (Hermes 0.18.2).
+    final page = await _messages(path, offset: start, limit: end - start);
+    return page.map((body) => HistoryRows(body['messages'].list, total!));
+  }
+
   @override
   Future<Result<ResumedConversation>> resume(String storedId) async {
     final result = await _session.call(
@@ -548,7 +678,10 @@ final class DashboardChat
       );
     });
     // Idempotent, and a reconnect resumes again, so every attach re-flags.
-    if (resumed.isOk) await _genUi?.flag(storedId);
+    if (resumed case Ok(:final value)) {
+      _storedByRuntime[value.runtimeId] = storedId;
+      await _genUi?.flag(storedId);
+    }
     return resumed;
   }
 
@@ -573,6 +706,18 @@ final class DashboardChat
     String runtimeId,
     String text, {
     bool queued = false,
+    VoiceSubmit? voice,
+  }) async {
+    if (_storedByRuntime[runtimeId] case final stored?) {
+      unawaited(_push?.markActive(stored));
+    }
+    return _submit(runtimeId, text, queued: queued, voice: voice);
+  }
+
+  Future<Result<SubmitOutcome>> _submit(
+    String runtimeId,
+    String text, {
+    required bool queued,
     VoiceSubmit? voice,
   }) async => (await _session.call(
     'prompt.submit',
@@ -743,14 +888,11 @@ final class DashboardChat
             ),
           );
         }
-        return Ok(
-          NewConversation(
-            runtimeId: runtimeId,
-            storedId:
-                HistoryParser.firstText(json, const ['stored_session_id']) ??
-                runtimeId,
-          ),
-        );
+        final storedId =
+            HistoryParser.firstText(json, const ['stored_session_id']) ??
+            runtimeId;
+        _storedByRuntime[runtimeId] = storedId;
+        return Ok(NewConversation(runtimeId: runtimeId, storedId: storedId));
     }
   }
 
@@ -820,6 +962,12 @@ final class DashboardChat
   Future<Result<void>> answerApproval(
     ApprovalRequest request,
     String choice,
+  ) async => (await resolveApproval(request, choice)).map((_) {});
+
+  @override
+  Future<Result<bool>> resolveApproval(
+    ApprovalRequest request,
+    String choice,
   ) async => (await _session.call(
     'approval.respond',
     params: {
@@ -827,7 +975,21 @@ final class DashboardChat
       'session_id': request.sessionId,
       'request_id': ?request.queueId,
     },
-  )).map((_) {});
+  )).map((json) => (json['resolved'].intOrNull ?? 1) > 0);
+
+  @override
+  Future<Result<List<ApprovalRequest>>> pendingApprovals(
+    String runtimeId,
+  ) async =>
+      (await _session.call(
+        'approval.pending',
+        params: {'session_id': runtimeId},
+      )).map(
+        (json) => [
+          for (final row in json['approvals'].list)
+            ?ChatEvent.parseApproval(row, runtimeId),
+        ],
+      );
 
   @override
   Future<Result<void>> answerClarify(

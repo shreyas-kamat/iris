@@ -10,6 +10,7 @@ library;
 
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -17,24 +18,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/automation_providers.dart';
 import '../../app/device_state.dart';
-import '../../app/genui_providers.dart';
+import '../../app/offline_providers.dart';
 import '../../app/providers.dart';
 import '../../app/usage.dart';
-import '../../app/voice_providers.dart';
 import '../../core/failure.dart';
 import '../../core/result.dart';
 import '../../data/chat/chat_backend.dart';
 import '../../data/chat/chat_models.dart';
 import '../../data/rpc/dashboard_session.dart';
 import '../../data/rpc/rpc_frame.dart';
-import '../../demo/demo_content.dart';
 import '../../demo/demo_mode.dart';
-import '../../demo/demo_voice.dart';
 import '../../design/components/controls.dart';
+import '../../design/components/glass.dart';
 import '../../design/components/iris_orb.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/segmented.dart';
-import '../../design/components/sheet.dart';
+import '../../design/components/send_glyph.dart';
+import '../../design/components/settings_list.dart';
 import '../../design/components/toast.dart';
 import '../../design/platform/adaptive.dart';
 import '../../design/platform/iris_scaffold.dart';
@@ -43,16 +43,15 @@ import '../../design/theme/iris_theme.dart';
 import '../../design/tokens/metrics.dart';
 import '../../design/tokens/motion.dart';
 import '../../design/tokens/palette.dart';
+import '../home/home_entrance.dart';
 import '../home/link_status_screen.dart';
-import '../home/usage_strip.dart';
 import '../scheduled/scheduled_tab.dart';
 import '../settings/settings_screen.dart';
 import '../tasks/tasks_tab.dart';
-import '../voice/preflight.dart' show defaultServerName;
-import '../voice/voice_host.dart';
 import 'archived_screen.dart';
 import 'branched_header.dart';
 import 'chat_controller.dart';
+import 'chat_route.dart';
 import 'chat_screen.dart';
 import 'conversation_actions.dart';
 import 'conversation_row.dart';
@@ -60,6 +59,13 @@ import 'conversation_search.dart';
 import 'delete_sheet.dart';
 import 'profile_picker.dart';
 import 'relative_time.dart';
+
+/// The page of [conversations] to show, if any. After a failed read
+/// Riverpod still holds the last page, which may be another profile's (the
+/// one just left): it must never stand in for this one, so a failure shows
+/// as a failure.
+ConversationPage? _shownPage(AsyncValue<ConversationPage?> conversations) =>
+    conversations.hasError ? null : conversations.value;
 
 class ConversationListScreen extends ConsumerStatefulWidget {
   const ConversationListScreen({super.key});
@@ -88,6 +94,14 @@ class _ConversationListScreenState
   final _collapse = ValueNotifier<double>(0);
   final _heroKey = GlobalKey();
 
+  /// Whether search has taken the top bar's place.
+  bool _searchOpen = false;
+
+  /// The height of the floating bar (and the offline line), which the list
+  /// pads for. The first guess is a bar at normal text size; the scaffold
+  /// reports the real one after layout.
+  final _barExtent = ValueNotifier<double>(60);
+
   /// The hero's height when last laid out. Kept, because the list drops the
   /// hero once it is scrolled far enough away.
   double _heroHeight = 140;
@@ -109,15 +123,34 @@ class _ConversationListScreenState
     _scroll.addListener(_onScroll);
   }
 
-  /// Recent searches show while the empty field has focus. Closing search
-  /// puts the scope back, so the next search starts narrow.
   void _onSearchFocus() {
-    if (!mounted) return;
-    if (_searchFocus.hasFocus) unawaited(IrisHaptics.selection());
-    if (!_searchFocus.hasFocus && _search.text.trim().isEmpty) {
-      ref.read(searchScopeProvider.notifier).select(SearchScope.here);
-    }
-    setState(() {});
+    if (mounted && _searchFocus.hasFocus) unawaited(IrisHaptics.selection());
+  }
+
+  /// The field takes the bar's place and the list gives way to recent
+  /// searches or results.
+  void _openSearch() {
+    if (_searchOpen) return;
+    setState(() => _searchOpen = true);
+    _collapse.value = 0;
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    // The field exists only after this frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
+  }
+
+  /// Cancel and system back: clear the query, put the scope back so the next
+  /// search starts narrow, and bring the list back.
+  void _closeSearch() {
+    _debounce?.cancel();
+    _searchFocus.unfocus();
+    _search.clear();
+    ref.read(searchScopeProvider.notifier).select(SearchScope.here);
+    setState(() {
+      _searchOpen = false;
+      _serverQuery = '';
+    });
   }
 
   void _onScroll() {
@@ -133,7 +166,7 @@ class _ConversationListScreenState
   bool _snap(ScrollEndNotification notification) {
     if (_hasTabs) return false;
     // Only the list itself: text fields hold scrollables of their own.
-    if (notification.depth != 0 || _searchFocus.hasFocus) return false;
+    if (notification.depth != 0 || _searchOpen) return false;
     final metrics = notification.metrics;
     final offset = metrics.pixels;
     if (offset <= 0 || offset >= _heroHeight) return false;
@@ -179,6 +212,7 @@ class _ConversationListScreenState
     _searchFocus.dispose();
     _scroll.dispose();
     _collapse.dispose();
+    _barExtent.dispose();
     super.dispose();
   }
 
@@ -215,72 +249,51 @@ class _ConversationListScreenState
     }
   }
 
+  /// The opening animation of a chat that grew out of a card, which home
+  /// sinks behind. Cleared once that chat has gone.
+  Animation<double>? _behind;
+
   Future<void> _open(
     ChatBackend chat, {
     ConversationSummary? conversation,
     BranchRecord? branch,
+    IrisRouteOrigin? origin,
   }) async {
-    await Navigator.of(context).push(
-      IrisPageRoute<void>(
-        // A consumer, so the voice button appears when the capability read
-        // lands even if the chat opened before it did.
-        builder: (_) => Consumer(
-          builder: (context, ref, _) => ChatScreen(
-            suggestions: ref.read(demoModeProvider)
-                ? [for (final script in demoScripts) script.prompt]
-                : null,
-            backend: chat,
-            voice: _voiceHost(ref, conversation?.id),
-            conversationId: conversation?.id,
-            title: conversation?.title,
-            branch:
-                branch ??
-                (conversation == null
-                    ? null
-                    : ref.read(branchRecordProvider(conversation.id))),
-            onBranched: (childId, record) =>
-                ref.read(branchRecordsProvider).save(childId, record),
-            menu: conversation == null ? null : _menuHooks(chat, conversation),
-            signals: ref.watch(signalReporterProvider),
-          ),
-        ),
-      ),
+    final route = chatRoute(
+      chat,
+      conversationId: conversation?.id,
+      title: conversation?.title,
+      branch: branch,
+      menu: conversation == null ? null : _menuHooks(chat, conversation),
+      origin: origin,
     );
+    final opened = Navigator.of(context).push(route);
+    final behind = route.animation;
+    if (origin != null && behind != null) {
+      void gone(AnimationStatus status) {
+        if (!status.isDismissed) return;
+        behind.removeStatusListener(gone);
+        if (mounted && _behind == behind) setState(() => _behind = null);
+      }
+
+      behind.addStatusListener(gone);
+      setState(() => _behind = behind);
+    }
+    await opened;
     if (!mounted) return;
-    // A send may have created a conversation or retitled one. A frame later:
-    // the home screen is revealed in the next build, and invalidating just
-    // before it makes the usage rows rebuild mid-build, which Riverpod asserts
-    // against.
+    // A send may have created a conversation or retitled one, and the chat's
+    // menu may have deleted it: the list and any open search are read again.
+    // A frame later: the home screen is revealed in the next build, and
+    // invalidating just before it makes the usage rows rebuild mid-build,
+    // which Riverpod asserts against.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref
         ..invalidate(conversationsProvider)
-        ..invalidate(usageOptionsProvider);
+        ..invalidate(usageOptionsProvider)
+        ..invalidate(conversationSearchProvider)
+        ..invalidate(crossProfileSearchProvider);
     });
-  }
-
-  /// Voice for a chat, once the server's capabilities have been read and say
-  /// there is something to offer. Null otherwise, so nothing is drawn that
-  /// might then fail.
-  VoiceHost? _voiceHost(WidgetRef ref, String? storedId) {
-    final backend = ref.watch(activeVoiceProvider).value;
-    final capabilities = ref.watch(voiceCapabilitiesProvider).value;
-    final server = ref.watch(activeServerProvider);
-    if (backend == null || capabilities == null || !capabilities.voiceMode) {
-      return null;
-    }
-    return VoiceHost(
-      backend: backend,
-      capabilities: capabilities,
-      spans: storedId == null
-          ? const []
-          : ref.watch(voiceCallSpansProvider(storedId)),
-      onCallEnded: (id, span) =>
-          ref.read(voiceCallSpansWriterProvider).add(id, span),
-      settings: ref.watch(voiceSettingsProvider),
-      server: server == null ? defaultServerName : _hostOf(server.baseUrl),
-      parts: ref.watch(demoModeProvider) ? demoCallParts : CallParts.platform,
-    );
   }
 
   /// What the chat's ⋯ menu asks home to do: pin, archive and delete are the
@@ -592,6 +605,7 @@ class _ConversationListScreenState
         const LinkState(LinkPhase.connecting);
     final chat = ref.watch(activeChatProvider).value;
     final conversations = ref.watch(conversationsProvider);
+    final page = _shownPage(conversations);
     final pinnedIds = ref.watch(pinsProvider);
     final replying =
         ref.watch(liveChatsProvider).value ?? const <String, LiveStatus>{};
@@ -601,10 +615,10 @@ class _ConversationListScreenState
     final hasTabs = tabs.isNotEmpty;
     _hasTabs = hasTabs;
     final (linkState, headline, _) = describeLink(link);
-    final headlineText = replying.isEmpty
-        ? headline
-        : '$headline · ${replying.length} replying';
     final live = link.phase == LinkPhase.live;
+    // Offline a new chat is still started: its first message waits in the
+    // queue and creates the chat when the link is back.
+    final canStartChat = live || ref.watch(isOfflineProvider);
     final now = ref.read(clockProvider)();
     // The orb shows the agent as idle while the link is up. Only a broken
     // link changes it, so a healthy home does not look busy.
@@ -615,9 +629,9 @@ class _ConversationListScreenState
       ).push(IrisPageRoute<void>(builder: (_) => const LinkStatusScreen())),
     );
 
-    if (chat != null && conversations.value != null && pinnedIds.isNotEmpty) {
+    if (chat != null && page != null && pinnedIds.isNotEmpty) {
       final loaded = {
-        for (final c in [...conversations.value!.items, ..._more]) c.id,
+        for (final c in [...page.items, ..._more]) c.id,
       };
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_fetchMissingPins(chat, pinnedIds, loaded));
@@ -629,176 +643,246 @@ class _ConversationListScreenState
       child: _Hero(
         orbState: orbState,
         linkState: linkState,
-        headline: headlineText,
+        headline: headline,
         host: server == null ? '' : _hostOf(server.baseUrl),
-        total: conversations.value == null
-            ? null
-            : conversations.value!.total - _gone.length,
         now: now,
         onGateway: openGateway,
       ),
     );
+
+    final serverHits = _serverQuery.isEmpty
+        ? null
+        : (across
+              ? ref.watch(crossProfileSearchProvider(_serverQuery))
+              : ref.watch(conversationSearchProvider(_serverQuery)));
 
     final sessions = NotificationListener<ScrollEndNotification>(
       onNotification: _snap,
-      child: _ConversationList(
-        pins: pinnedIds,
-        live: replying,
-        lifted: _lifted,
-        fetchedPins: _fetchedPins,
-        top: [
-          // Fades as it scrolls under the bar, where the compact link
-          // takes over. With tabs it sits above them instead.
-          if (!hasTabs)
-            ValueListenableBuilder<double>(
-              valueListenable: _collapse,
-              builder: (context, t, child) =>
-                  Opacity(opacity: (1 - t * 1.4).clamp(0.0, 1.0), child: child),
-              child: hero,
-            ),
-          const UsageStrip(),
-        ],
-        conversations: conversations,
-        more: _more,
-        loadingMore: _loadingMore,
-        scroll: _scroll,
-        search: _search,
-        searchFocus: _searchFocus,
-        serverHits: _serverQuery.isEmpty
-            ? null
-            : (across
-                  ? ref.watch(crossProfileSearchProvider(_serverQuery))
-                  : ref.watch(conversationSearchProvider(_serverQuery))),
-        scope: scope,
-        onScope: ref.read(searchScopeProvider.notifier).select,
-        profileNames: [for (final p in profiles) p.name],
-        currentProfile: profile,
-        recent: ref.watch(recentSearchesProvider),
-        onRecent: (query) => _search.text = query,
-        onClearRecent: ref.read(recentSearchesProvider.notifier).clear,
-        titles: _titles,
-        gone: _gone,
-        onActions: chat == null
-            ? null
-            : (conversation) => unawaited(_actions(chat, conversation)),
-        onArchived: chat == null ? null : () => unawaited(_openArchived(chat)),
-        onOpen: chat == null
-            ? null
-            : (conversation) =>
-                  unawaited(_open(chat, conversation: conversation)),
-        onOpenHit: chat == null
-            ? null
-            : (hit, conversation) =>
-                  unawaited(_openHit(chat, hit, conversation)),
-        onMore: chat == null
-            ? null
-            : (offset) => unawaited(_loadMore(chat, offset)),
-        onRetry: () => ref.invalidate(conversationsProvider),
-        onRefresh: () async {
-          ref
-            ..invalidate(conversationsProvider)
-            ..invalidate(usageOptionsProvider);
-          await ref.read(conversationsProvider.future);
-        },
-        now: now,
+      child: ValueListenableBuilder<double>(
+        valueListenable: _barExtent,
+        // With tabs the hero and the control sit above the list, which then
+        // has nothing to pass under.
+        builder: (context, extent, _) => _ConversationList(
+          topInset: hasTabs ? 0 : extent,
+          stageLabel: !hasTabs,
+          pins: pinnedIds,
+          live: replying,
+          lifted: _lifted,
+          fetchedPins: _fetchedPins,
+          top: [
+            // Fades as it scrolls under the bar, where the compact link
+            // takes over. With tabs it sits above them instead.
+            if (!hasTabs && !_searchOpen)
+              ValueListenableBuilder<double>(
+                valueListenable: _collapse,
+                builder: (context, t, child) => Opacity(
+                  opacity: (1 - t * 1.4).clamp(0.0, 1.0),
+                  child: child,
+                ),
+                child: hero,
+              ),
+          ],
+          conversations: conversations,
+          more: _more,
+          loadingMore: _loadingMore,
+          scroll: _scroll,
+          search: _search,
+          searchOpen: _searchOpen,
+          serverHits: serverHits,
+          scope: scope,
+          onScope: ref.read(searchScopeProvider.notifier).select,
+          profileNames: [for (final p in profiles) p.name],
+          currentProfile: profile,
+          recent: ref.watch(recentSearchesProvider),
+          onRecent: (query) => _search.text = query,
+          onClearRecent: ref.read(recentSearchesProvider.notifier).clear,
+          titles: _titles,
+          gone: _gone,
+          onActions: chat == null
+              ? null
+              : (conversation) => unawaited(_actions(chat, conversation)),
+          onArchived: chat == null
+              ? null
+              : () => unawaited(_openArchived(chat)),
+          onOpen: chat == null
+              ? null
+              : (conversation) =>
+                    unawaited(_open(chat, conversation: conversation)),
+          onOpenCard: chat == null
+              ? null
+              : (conversation, rect) => unawaited(
+                  _open(
+                    chat,
+                    conversation: conversation,
+                    origin: IrisRouteOrigin(rect),
+                  ),
+                ),
+          onOpenHit: chat == null
+              ? null
+              : (hit, conversation) =>
+                    unawaited(_openHit(chat, hit, conversation)),
+          onMore: chat == null
+              ? null
+              : (offset) => unawaited(_loadMore(chat, offset)),
+          onRetry: () => ref.invalidate(conversationsProvider),
+          onRefresh: () async {
+            ref
+              ..invalidate(conversationsProvider)
+              ..invalidate(usageOptionsProvider);
+            await ref.read(conversationsProvider.future);
+          },
+          now: now,
+        ),
       ),
     );
 
-    return IrisScaffold(
-      header: _HomeBar(
-        demo: ref.watch(demoModeProvider),
-        collapse: _collapse,
-        profile: profile,
-        // The pill only opens something when there is a choice to make.
-        onProfile: profiles.length > 1
-            ? () => unawaited(showProfilePicker(context, ref))
-            : null,
-        onSettings: () => unawaited(
-          Navigator.of(
-            context,
-          ).push(IrisPageRoute<void>(builder: (_) => const SettingsScreen())),
-        ),
-        linkState: linkState,
-        headline: headline,
-        onGateway: openGateway,
-      ),
-      body: Column(
-        children: [
-          // The hero folds away as the Sessions rows scroll; the other tabs keep it
-          // open.
-          if (hasTabs)
-            ValueListenableBuilder<double>(
-              valueListenable: _collapse,
-              builder: (context, t, child) => ClipRect(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  heightFactor: 1 - t,
-                  child: Opacity(
-                    opacity: (1 - t * 1.4).clamp(0.0, 1.0),
-                    child: child,
+    // Back closes search before it leaves home.
+    return HomeEntrance(
+      child: PopScope(
+        canPop: !_searchOpen,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _closeSearch();
+        },
+        child: _HomeBehind(
+          route: _behind,
+          child: IrisScaffold(
+            overlayHeader: true,
+            headerExtent: _barExtent,
+            header: EntranceRise(
+              index: 1,
+              child: _HomeBar(
+                demo: ref.watch(demoModeProvider),
+                collapse: _collapse,
+                profile: profile,
+                // The pill only opens something when there is a choice to make.
+                onProfile: profiles.length > 1
+                    ? () => unawaited(showProfilePicker(context, ref))
+                    : null,
+                onSettings: () => unawaited(
+                  Navigator.of(context).push(
+                    IrisPageRoute<void>(builder: (_) => const SettingsScreen()),
                   ),
                 ),
-              ),
-              child: hero,
-            ),
-          if (hasTabs)
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                context.window.gutter,
-                0,
-                context.window.gutter,
-                IrisSpace.sm,
-              ),
-              child: IrisSegmented<HomeTab>(
-                values: tabs,
-                selected: tab,
-                labelOf: (value) => value.label,
-                onChanged: (value) {
-                  unawaited(IrisHaptics.selection());
-                  _searchFocus.unfocus();
-                  // Each visit to a tab starts with the hero open.
-                  if (value != tab) _collapse.value = 0;
-                  ref.read(homeTabProvider.notifier).select(value);
-                },
+                // Search lives on the Sessions tab only; it opens the field in the list.
+                onSearch: tab == HomeTab.sessions || !hasTabs
+                    ? _openSearch
+                    : null,
+                searchField: _searchOpen
+                    ? SearchField(
+                        controller: _search,
+                        focusNode: _searchFocus,
+                        searching: serverHits?.isLoading ?? false,
+                        onCancel: _closeSearch,
+                      )
+                    : null,
+                linkState: linkState,
+                headline: headline,
+                onGateway: openGateway,
               ),
             ),
-          Expanded(
-            child: Stack(
+            body: Column(
               children: [
-                switch (tab) {
-                  HomeTab.sessions => sessions,
-                  HomeTab.scheduled => const ScheduledTab(),
-                  HomeTab.tasks => const TasksTab(),
-                },
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: _NewChatBar(
-                    enabled: chat != null && live,
-                    onTap: chat == null || !live
-                        ? null
-                        : () => unawaited(_open(chat)),
+                // The bar floats over the body, so with tabs the column starts below it.
+                if (hasTabs)
+                  ValueListenableBuilder<double>(
+                    valueListenable: _barExtent,
+                    builder: (context, extent, _) => SizedBox(height: extent),
+                  ),
+                // The hero folds away as the Sessions rows scroll; the other tabs keep it
+                // open.
+                if (hasTabs && !_searchOpen)
+                  ValueListenableBuilder<double>(
+                    valueListenable: _collapse,
+                    builder: (context, t, child) => ClipRect(
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        heightFactor: 1 - t,
+                        child: Opacity(
+                          opacity: (1 - t * 1.4).clamp(0.0, 1.0),
+                          child: child,
+                        ),
+                      ),
+                    ),
+                    child: hero,
+                  ),
+                if (hasTabs && !_searchOpen)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      context.window.gutter,
+                      0,
+                      context.window.gutter,
+                      IrisSpace.sm,
+                    ),
+                    child: EntranceRise(
+                      index: 2,
+                      child: IrisSegmented<HomeTab>(
+                        values: tabs,
+                        selected: tab,
+                        labelOf: (value) => value.label,
+                        onChanged: (value) {
+                          unawaited(IrisHaptics.selection());
+                          _searchFocus.unfocus();
+                          // Each visit to a tab starts with the hero open.
+                          if (value != tab) _collapse.value = 0;
+                          ref.read(homeTabProvider.notifier).select(value);
+                        },
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: Stack(
+                    children: [
+                      switch (tab) {
+                        HomeTab.sessions => sessions,
+                        HomeTab.scheduled => const ScheduledTab(),
+                        HomeTab.tasks => const TasksTab(),
+                      },
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: EntranceRise(
+                          index: 7,
+                          child: _NewChatBar(
+                            enabled: chat != null && canStartChat,
+                            onTap: chat == null || !canStartChat
+                                ? null
+                                : () => unawaited(_open(chat)),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 
   /// The host part of the server's address, for the gateway line. A full URL
   /// is too long for a line of mono text; the host is what identifies it.
-  static String _hostOf(String baseUrl) {
-    final host = Uri.tryParse(baseUrl)?.host ?? '';
-    return host.isEmpty ? baseUrl : host;
-  }
+  static String _hostOf(String baseUrl) => serverHostOf(baseUrl);
 }
 
-/// The bar pinned above the list. The profile and settings are always there;
-/// once the hero has scrolled under it, the link joins them, so the
+/// The one grey line under the greeting: ready when the link is up, else what the link says.
+String homeLinkLine({
+  required bool live,
+  required String headline,
+  required String host,
+}) {
+  final lead = live ? 'Iris is ready' : headline;
+  return host.isEmpty ? lead : '$lead · $host';
+}
+
+/// Whether the link needs the person's eye: anything but up or coming up.
+bool _linkInTrouble(AgentState state) =>
+    state != AgentState.done && state != AgentState.loading;
+
+/// The bar pinned above the list. The profile, search and settings are always
+/// there; once the hero has scrolled under it, the link joins them, so the
 /// connection stays in view.
 class _HomeBar extends StatelessWidget {
   const _HomeBar({
@@ -806,6 +890,8 @@ class _HomeBar extends StatelessWidget {
     required this.collapse,
     required this.profile,
     required this.onProfile,
+    required this.onSearch,
+    required this.searchField,
     required this.onSettings,
     required this.linkState,
     required this.headline,
@@ -816,6 +902,12 @@ class _HomeBar extends StatelessWidget {
   final ValueListenable<double> collapse;
   final String profile;
   final VoidCallback? onProfile;
+
+  /// Null hides the search button, as on the tabs that have nothing to search.
+  final VoidCallback? onSearch;
+
+  /// While search is open, the field that takes the place of the bar's row.
+  final Widget? searchField;
   final VoidCallback onSettings;
   final AgentState linkState;
   final String headline;
@@ -832,6 +924,7 @@ class _HomeBar extends StatelessWidget {
     final settings = IrisCircleButton(
       icon: Icons.tune,
       semanticLabel: 'Settings',
+      diameter: 44,
       onPressed: onSettings,
     );
     return ValueListenableBuilder<double>(
@@ -840,12 +933,14 @@ class _HomeBar extends StatelessWidget {
         // The compact link arrives over the second half of the collapse, as
         // the hero's own fades out beneath it.
         final shown = ((t - .5) / .5).clamp(0.0, 1.0);
-        return DecoratedBox(
-          // A hairline appears under the bar once rows pass beneath it.
+        final glass = context.iris.glass;
+        Widget bar = DecoratedBox(
+          // Frosted once rows pass beneath it, with a hairline under it.
           decoration: BoxDecoration(
+            color: palette.canvas.withValues(alpha: .55 * t),
             border: Border(
               bottom: BorderSide(
-                color: palette.line.withValues(alpha: palette.line.a * t),
+                color: glass.border.withValues(alpha: glass.border.a * t),
                 width: IrisStroke.hairline,
               ),
             ),
@@ -853,51 +948,85 @@ class _HomeBar extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.fromLTRB(
               gutter,
-              IrisSpace.sm,
+              IrisSpace.sm + context.window.safeArea.top,
               gutter,
               IrisSpace.sm,
             ),
-            child: Row(
-              children: [
-                pill,
-                if (demo) ...[
-                  const SizedBox(width: IrisSpace.sm),
-                  IrisChip.state('Demo', AgentState.waiting, palette),
-                ],
-                Expanded(
-                  child: shown == 0
-                      ? const SizedBox.shrink()
-                      : IgnorePointer(
-                          ignoring: shown < .5,
-                          child: ExcludeSemantics(
-                            excluding: shown < .5,
-                            child: Opacity(
-                              opacity: shown,
-                              child: Transform.translate(
-                                offset: Offset(0, (1 - shown) * 8),
-                                child: Center(
-                                  child: _CompactLink(
-                                    linkState: linkState,
-                                    headline: headline,
-                                    onTap: onGateway,
+            child:
+                searchField ??
+                Row(
+                  children: [
+                    pill,
+                    if (demo) ...[
+                      const SizedBox(width: IrisSpace.sm),
+                      IrisGlassBox(
+                        borderRadius: const BorderRadius.all(IrisRadius.full),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          'Demo',
+                          style: context.type.labelSmall.copyWith(
+                            color: palette.inkMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                    Expanded(
+                      child: shown == 0
+                          ? const SizedBox.shrink()
+                          : IgnorePointer(
+                              ignoring: shown < .5,
+                              child: ExcludeSemantics(
+                                excluding: shown < .5,
+                                child: Opacity(
+                                  opacity: shown,
+                                  child: Transform.translate(
+                                    offset: Offset(0, (1 - shown) * 8),
+                                    child: Center(
+                                      child: _CompactLink(
+                                        linkState: linkState,
+                                        headline: headline,
+                                        onTap: onGateway,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
+                    ),
+                    if (onSearch != null) ...[
+                      IrisCircleButton(
+                        icon: Icons.search,
+                        semanticLabel: 'Search',
+                        diameter: 44,
+                        onPressed: onSearch,
+                      ),
+                      const SizedBox(width: IrisSpace.sm),
+                    ],
+                    settings,
+                  ],
                 ),
-                settings,
-              ],
-            ),
           ),
         );
+        // No blur at rest: nothing is under the bar to blur.
+        if (t > 0) {
+          bar = ClipRect(
+            child: BackdropFilter(
+              key: const Key('home-bar-frost'),
+              filter: ImageFilter.blur(sigmaX: glass.blur, sigmaY: glass.blur),
+              child: bar,
+            ),
+          );
+        }
+        return bar;
       },
     );
   }
 }
 
-/// The hero folded into the bar: the link's dot and headline.
+/// The hero folded into the bar: a small dot and the headline, grey unless the link is in trouble.
 class _CompactLink extends StatelessWidget {
   const _CompactLink({
     required this.linkState,
@@ -913,6 +1042,9 @@ class _CompactLink extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final type = context.type;
+    final colour = _linkInTrouble(linkState)
+        ? palette.colorFor(linkState)
+        : palette.inkMuted;
     return IrisPressable(
       onTap: onTap,
       semanticLabel: 'Connection: $headline',
@@ -924,10 +1056,7 @@ class _CompactLink extends StatelessWidget {
             Container(
               width: 6,
               height: 6,
-              decoration: BoxDecoration(
-                color: palette.colorFor(linkState),
-                shape: BoxShape.circle,
-              ),
+              decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
             ),
             const SizedBox(width: IrisSpace.xs + 2),
             Flexible(
@@ -935,7 +1064,7 @@ class _CompactLink extends StatelessWidget {
                 headline,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: type.caption.copyWith(color: palette.inkMuted),
+                style: type.caption.copyWith(color: colour),
               ),
             ),
           ],
@@ -945,7 +1074,7 @@ class _CompactLink extends StatelessWidget {
   }
 }
 
-/// The active profile, as a pill. With more than one profile it shows a
+/// The active profile, as a glass pill. With more than one profile it shows a
 /// chevron and opens the picker; with one, it is a label.
 class _ProfilePill extends StatelessWidget {
   const _ProfilePill({required this.name, this.onTap});
@@ -958,30 +1087,26 @@ class _ProfilePill extends StatelessWidget {
     final palette = context.palette;
     final type = context.type;
     final initial = name.isEmpty ? '?' : name[0].toUpperCase();
-    final pill = Container(
-      padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
-      decoration: BoxDecoration(
-        color: palette.surfaceRaised,
-        borderRadius: const BorderRadius.all(IrisRadius.full),
-        border: Border.all(color: palette.line, width: IrisStroke.hairline),
-      ),
+    final pill = IrisGlassBox(
+      borderRadius: const BorderRadius.all(IrisRadius.full),
+      padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: IrisSize.avatar,
-            height: IrisSize.avatar,
+            width: 32,
+            height: 32,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: palette.accentQuiet,
+              color: context.iris.glass.brightFill,
               shape: BoxShape.circle,
             ),
             child: Text(
               initial,
               style: type.body.copyWith(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: palette.accent,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: palette.ink,
               ),
             ),
           ),
@@ -992,8 +1117,7 @@ class _ProfilePill extends StatelessWidget {
             children: [
               Text(
                 'Profile',
-                style: type.caption.copyWith(
-                  fontSize: 10,
+                style: type.labelSmall.copyWith(
                   height: 1.1,
                   color: palette.inkMuted,
                 ),
@@ -1001,7 +1125,7 @@ class _ProfilePill extends StatelessWidget {
               Text(
                 name,
                 style: type.body.copyWith(
-                  fontSize: 13,
+                  fontSize: 15,
                   height: 1.1,
                   fontWeight: FontWeight.w500,
                   color: palette.ink,
@@ -1011,7 +1135,7 @@ class _ProfilePill extends StatelessWidget {
           ),
           if (onTap != null) ...[
             const SizedBox(width: IrisSpace.sm),
-            Icon(Icons.keyboard_arrow_down, size: 14, color: palette.inkMuted),
+            Icon(Icons.keyboard_arrow_down, size: 16, color: palette.inkMuted),
           ],
         ],
       ),
@@ -1026,7 +1150,7 @@ class _ProfilePill extends StatelessWidget {
   }
 }
 
-/// The greeting, the orb and the gateway line.
+/// The orb, the serif greeting and one grey line about the link.
 class _Hero extends StatelessWidget {
   const _Hero({
     required this.now,
@@ -1034,20 +1158,16 @@ class _Hero extends StatelessWidget {
     required this.linkState,
     required this.headline,
     required this.host,
-    required this.total,
     required this.onGateway,
   });
 
   /// The state the orb shows. Can differ from [linkState] while the link is up.
   final AgentState orbState;
 
-  /// The link's own state, for the gateway dot.
+  /// The link's own state, which colours the line only when it is in trouble.
   final AgentState linkState;
   final String headline;
   final String host;
-
-  /// Conversations in all, when the first page has loaded.
-  final int? total;
   final VoidCallback onGateway;
 
   /// The moment the screen is drawn at, for the greeting.
@@ -1066,74 +1186,51 @@ class _Hero extends StatelessWidget {
     final palette = context.palette;
     final type = context.type;
     final gutter = context.window.gutter;
-    final stateColor = palette.colorFor(orbState);
-    final gatewayStyle = type.codeSmall.copyWith(
-      fontSize: 11,
-      color: palette.inkFaint,
+    final line = homeLinkLine(
+      live: linkState == AgentState.done,
+      headline: headline,
+      host: host,
     );
     return Padding(
-      padding: EdgeInsets.fromLTRB(gutter, IrisSpace.lg, gutter, IrisSpace.xl),
+      padding: EdgeInsets.fromLTRB(gutter, IrisSpace.lg, gutter, 24),
       child: Row(
         children: [
-          IrisOrb(state: orbState, size: 84),
+          EntranceOrb(child: IrisOrb(state: orbState, size: 84)),
           const SizedBox(width: IrisSpace.lg),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(_greeting(now), style: type.serif),
-                const SizedBox(height: IrisSpace.xs),
-                Text.rich(
-                  TextSpan(
-                    style: type.caption.copyWith(
-                      fontSize: 13.5,
-                      height: 1.35,
-                      color: palette.inkMuted,
-                    ),
-                    children: [
-                      const TextSpan(text: 'Iris is '),
-                      TextSpan(
-                        text: orbState.label.toLowerCase(),
-                        style: TextStyle(color: stateColor),
+            child: EntranceRise(
+              index: 0,
+              distance: 14,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _greeting(now),
+                    style: type.serif.copyWith(fontSize: 34),
+                  ),
+                  const SizedBox(height: IrisSpace.xs),
+                  IrisPressable(
+                    onTap: onGateway,
+                    semanticLabel: 'Connection: $headline',
+                    ensureTapTarget: false,
+                    // The label above already says the connection state, so the
+                    // text under it is excluded rather than read a second time.
+                    child: ExcludeSemantics(
+                      child: Text(
+                        line,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.caption.copyWith(
+                          color: _linkInTrouble(linkState)
+                              ? palette.colorFor(linkState)
+                              : palette.inkMuted,
+                        ),
                       ),
-                      if (total != null)
-                        TextSpan(text: ' · $total conversations'),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: IrisSpace.xs),
-                IrisPressable(
-                  onTap: onGateway,
-                  semanticLabel: 'Connection: $headline',
-                  ensureTapTarget: false,
-                  // The label above already says the connection state, so the
-                  // text under it is excluded rather than read a second time.
-                  child: ExcludeSemantics(
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: palette.colorFor(linkState),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: IrisSpace.xs + 2),
-                        Flexible(
-                          child: Text(
-                            host.isEmpty ? headline : '$host · $headline',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: gatewayStyle,
-                          ),
-                        ),
-                      ],
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -1142,11 +1239,70 @@ class _Hero extends StatelessWidget {
   }
 }
 
-/// The floating bar that starts a new conversation.
+/// Home's layer while a chat grows out of one of its cards: it sinks to 94%,
+/// darkens, and comes back as the chat steps back.
 ///
-/// It sits over the bottom of the list on a fade from the canvas, so rows scroll
-/// under it rather than being cut off by it. The bottom padding on the list is
-/// what keeps the last row clear of the bar.
+/// The tree is the same at rest, so home keeps its state; at rest the scale is
+/// 1 and the shade is clear, which costs nothing.
+///
+/// While the chat moves, home is drawn once as a picture and that picture is
+/// scaled: repainting its glass every frame dropped frames on the Moto G45.
+class _HomeBehind extends StatefulWidget {
+  const _HomeBehind({required this.route, required this.child});
+
+  final Animation<double>? route;
+  final Widget child;
+
+  @override
+  State<_HomeBehind> createState() => _HomeBehindState();
+}
+
+class _HomeBehindState extends State<_HomeBehind> {
+  final _snapshot = SnapshotController();
+
+  @override
+  void dispose() {
+    _snapshot.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final route = widget.route ?? kAlwaysDismissedAnimation;
+    return AnimatedBuilder(
+      animation: route,
+      builder: (context, child) {
+        _snapshot.allowSnapshotting = route.isAnimating;
+        // The same shape as the route: the Calm curve out, flipped back.
+        final curve = route.status == AnimationStatus.reverse
+            ? IrisPageRoute.calmCurve.flipped
+            : IrisPageRoute.calmCurve;
+        final t = curve.transform(route.value);
+        final scale = 1 - .06 * t;
+        return Transform(
+          key: const ValueKey('home-behind'),
+          alignment: Alignment.center,
+          transform: Matrix4.diagonal3Values(scale, scale, 1),
+          // No blur: it dropped frames on the Moto G45 (scale and shade stay).
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(color: Color.fromRGBO(0, 0, 0, .15 * t)),
+            child: child,
+          ),
+        );
+      },
+      child: SnapshotWidget(
+        controller: _snapshot,
+        // A platform view under home is drawn live rather than failing.
+        mode: SnapshotMode.permissive,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// The floating composer that starts a new conversation: a frosted pill the
+/// rows scroll under, with a near-white send circle.
 class _NewChatBar extends StatelessWidget {
   const _NewChatBar({required this.enabled, required this.onTap});
 
@@ -1158,74 +1314,58 @@ class _NewChatBar extends StatelessWidget {
     final palette = context.palette;
     final type = context.type;
     final window = context.window;
-    final gutter = window.gutter;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [
-            palette.canvas,
-            palette.canvas,
-            palette.canvas.withValues(alpha: 0),
-          ],
-          stops: const [0, .55, 1],
-        ),
-      ),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          gutter,
-          IrisSpace.xl,
-          gutter,
-          IrisSpace.lg + window.safeArea.bottom,
-        ),
-        child: Opacity(
-          opacity: enabled ? 1 : .5,
-          child: Container(
-            padding: const EdgeInsets.all(IrisSpace.xs + 2),
-            decoration: BoxDecoration(
-              color: palette.surfaceRaised,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: palette.line,
-                width: IrisStroke.hairline,
-              ),
-              // The overlay shadow drops 16pt and the bar sits only that far
-              // above the screen edge, so on a light ground its core is cut
-              // off into a hard grey band. Light uses the shallow raised
-              // shadow; dark keeps the design's deep one, which reads as
-              // depth there rather than as a smudge.
-              boxShadow: IrisDepth.of(
-                palette.isDark ? IrisPlane.overlay : IrisPlane.raised,
-                palette,
-              ).shadows,
-            ),
-            child: IrisPressable(
-              onTap: enabled ? onTap : null,
-              semanticLabel: 'New conversation',
-              ensureTapTarget: false,
-              // The visible prompt is the same words as the label, so it is
-              // excluded from semantics to keep the button reading once.
-              child: ExcludeSemantics(
-                child: SizedBox(
-                  height: IrisSize.control,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: IrisSpace.md,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.add, size: 18, color: palette.accent),
-                        const SizedBox(width: IrisSpace.sm + 2),
-                        Text(
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 22 + window.safeArea.bottom),
+      child: Opacity(
+        opacity: enabled ? 1 : .5,
+        child: IrisPressable(
+          onTap: enabled ? onTap : null,
+          semanticLabel: 'New conversation',
+          ensureTapTarget: false,
+          scale: .97,
+          // The visible prompt is the same words as the label, so it is
+          // excluded from semantics to keep the button reading once.
+          child: ExcludeSemantics(
+            child: IrisGlassBox(
+              frosted: true,
+              borderRadius: const BorderRadius.all(IrisRadius.full),
+              child: SizedBox(
+                height: 56,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 16, right: 8),
+                  child: Row(
+                    children: [
+                      Icon(Icons.add, size: 20, color: palette.inkMuted),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
                           'Ask Iris anything…',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: type.body.copyWith(
                             fontSize: 15,
                             color: palette.inkMuted,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: palette.ink,
+                          shape: BoxShape.circle,
+                        ),
+                        child: SizedBox(
+                          width: 40,
+                          height: 40,
+                          child: Center(
+                            child: SendGlyph(
+                              SendKind.send,
+                              color: palette.inkInverse,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -1239,6 +1379,8 @@ class _NewChatBar extends StatelessWidget {
 
 class _ConversationList extends StatelessWidget {
   const _ConversationList({
+    required this.topInset,
+    required this.stageLabel,
     required this.pins,
     required this.live,
     required this.lifted,
@@ -1249,9 +1391,10 @@ class _ConversationList extends StatelessWidget {
     required this.more,
     required this.loadingMore,
     required this.onOpen,
+    required this.onOpenCard,
     required this.scroll,
     required this.search,
-    required this.searchFocus,
+    required this.searchOpen,
     required this.serverHits,
     required this.scope,
     required this.onScope,
@@ -1269,6 +1412,12 @@ class _ConversationList extends StatelessWidget {
     required this.onRetry,
     required this.onRefresh,
   });
+
+  /// How far the list starts below the top of its box: the floating bar.
+  final double topInset;
+
+  /// The first section label takes launch slot 2 (with tabs, the tabs do).
+  final bool stageLabel;
 
   /// Pinned conversation ids, newest pin first.
   final List<String> pins;
@@ -1289,9 +1438,15 @@ class _ConversationList extends StatelessWidget {
   final List<ConversationSummary> more;
   final bool loadingMore;
   final ValueChanged<ConversationSummary>? onOpen;
+
+  /// A card was tapped: the chat grows out of the card's rect on screen.
+  final void Function(ConversationSummary conversation, Rect card)? onOpenCard;
   final ScrollController scroll;
   final TextEditingController search;
-  final FocusNode searchFocus;
+
+  /// Search has taken the bar's place: the list shows recent searches or
+  /// results instead of its sections.
+  final bool searchOpen;
 
   /// The server's answer to the settled query; null when none is active.
   final AsyncValue<List<SearchHit>>? serverHits;
@@ -1331,17 +1486,15 @@ class _ConversationList extends StatelessWidget {
     final parts = [
       if (conversation.startedAt case final at?) relativeTime(at, now),
       ?(conversation.source == 'desktop' ? null : conversation.source),
-      if (conversation.messageCount > 0)
-        '${conversation.messageCount} messages',
     ];
     return parts.isEmpty ? null : parts.join(' · ');
   }
 
   @override
   Widget build(BuildContext context) {
-    final page = conversations.value;
+    final page = _shownPage(conversations);
     return RefreshIndicator(
-      color: context.palette.accent,
+      color: context.palette.ink,
       backgroundColor: context.palette.surfaceRaised,
       onRefresh: onRefresh,
       child: ListView(
@@ -1350,7 +1503,10 @@ class _ConversationList extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         // The bottom padding is the height of the floating bar plus its
         // fade, so the last row can be scrolled clear of it.
-        padding: const EdgeInsets.only(bottom: _barClearance),
+        padding: EdgeInsets.only(
+          top: topInset,
+          bottom: _barClearance + context.window.safeArea.bottom,
+        ),
         children: [
           ...top,
           if (page == null)
@@ -1368,30 +1524,46 @@ class _ConversationList extends StatelessWidget {
     final gutter = context.window.gutter;
     if (conversations.error case final error?) {
       return [
-        IrisEmptyState(
-          title: 'Could not load conversations',
-          message: error is IrisFailure
-              ? error.message ?? error.kind.name
-              : '$error',
-          action: IrisButton(label: 'Try again', onPressed: onRetry),
+        Padding(
+          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, IrisSpace.md),
+          child: IrisCard(
+            child: IrisEmptyState(
+              title: 'Could not load conversations',
+              message: error is IrisFailure
+                  ? error.message ?? error.kind.name
+                  : '$error',
+              action: IrisButton(label: 'Try again', onPressed: onRetry),
+            ),
+          ),
         ),
       ];
     }
     return [
       Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: gutter,
-          vertical: IrisSpace.md,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: gutter),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < 6; i++) ...[
-              const IrisSkeleton(width: 220, height: 16),
-              const SizedBox(height: IrisSpace.xs),
-              const IrisSkeleton(width: 120, height: 12),
-              const SizedBox(height: IrisSpace.lg),
-            ],
+            for (var i = 0; i < 4; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: _cardGap),
+                child: const IrisCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FractionallySizedBox(
+                        widthFactor: 0.6,
+                        child: IrisSkeleton(height: 16),
+                      ),
+                      SizedBox(height: 8),
+                      FractionallySizedBox(
+                        widthFactor: 0.35,
+                        child: IrisSkeleton(height: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -1402,13 +1574,18 @@ class _ConversationList extends StatelessWidget {
   List<Widget> _rows(BuildContext context, ConversationPage page) {
     final gutter = context.window.gutter;
     final list = [...page.items, ...more];
-    if (list.isEmpty) {
-      return const [
-        IrisEmptyState(
-          title: 'No conversations yet',
-          message:
-              'Start one below. It will show here and in every other '
-              'client of this agent.',
+    if (list.isEmpty && !searchOpen) {
+      return [
+        Padding(
+          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, IrisSpace.md),
+          child: const IrisCard(
+            child: IrisEmptyState(
+              title: 'No conversations yet',
+              message:
+                  'Start one below. It will show here and in every other '
+                  'client of this agent.',
+            ),
+          ),
         ),
       ];
     }
@@ -1422,32 +1599,21 @@ class _ConversationList extends StatelessWidget {
       for (final id in pins)
         if (byId[id] != null) byId[id]!,
     ];
-    final liveRows = [
-      for (final c in list)
-        if (live.containsKey(c.id) && !pins.contains(c.id)) c,
-    ];
+    // A running chat keeps its place; its card is lit instead.
     final recentRows = [
       for (final c in list)
-        if (!pins.contains(c.id) && !live.containsKey(c.id)) c,
+        if (!pins.contains(c.id)) c,
     ];
 
     return [
-      Padding(
-        padding: EdgeInsets.symmetric(horizontal: gutter),
-        child: SearchField(
-          controller: search,
-          focusNode: searchFocus,
-          searching: serverHits?.isLoading ?? false,
-        ),
-      ),
-      if (profileNames.length > 1 && (searchFocus.hasFocus || searching))
+      if (profileNames.length > 1 && searchOpen)
         Padding(
           padding: EdgeInsets.fromLTRB(gutter, 0, gutter, IrisSpace.sm),
           child: SearchScopeBar(scope: scope, onChanged: onScope),
         ),
       if (searching)
         ..._searchItems(context, gutter, list, open)
-      else if (recent.isNotEmpty || searchFocus.hasFocus)
+      else if (searchOpen)
         Padding(
           padding: EdgeInsets.fromLTRB(gutter, IrisSpace.sm, gutter, 0),
           child: RecentSearchChips(
@@ -1465,9 +1631,18 @@ class _ConversationList extends StatelessWidget {
           now,
           open,
           pinned: true,
+          firstLabel: stageLabel,
         ),
-        ..._section(context, gutter, 'Live', liveRows, now, open),
-        ..._section(context, gutter, 'Recent', recentRows, now, open),
+        ..._section(
+          context,
+          gutter,
+          'Recent',
+          recentRows,
+          now,
+          open,
+          cardsBefore: pinnedRows.length,
+          firstLabel: stageLabel && pinnedRows.isEmpty,
+        ),
         if (hasMore)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: IrisSpace.md),
@@ -1487,20 +1662,15 @@ class _ConversationList extends StatelessWidget {
             ),
           ),
         Padding(
-          padding: EdgeInsets.fromLTRB(gutter, IrisSpace.sm, gutter, 0),
-          child: IrisListRow(
-            title: 'Archived',
-            leading: Icon(
-              Icons.archive_outlined,
-              size: IrisSize.icon,
-              color: context.palette.inkMuted,
-            ),
-            trailing: Icon(
-              Icons.chevron_right,
-              size: 16,
-              color: context.palette.lineStrong,
-            ),
-            onTap: onArchived,
+          padding: EdgeInsets.fromLTRB(gutter, 24, gutter, 0),
+          child: IrisSettingsGroup(
+            children: [
+              IrisSettingsRow(
+                label: 'Archived',
+                icon: Icons.archive_outlined,
+                onTap: onArchived,
+              ),
+            ],
           ),
         ),
       ],
@@ -1517,34 +1687,52 @@ class _ConversationList extends StatelessWidget {
     DateTime now,
     ValueChanged<ConversationSummary>? open, {
     bool pinned = false,
+    int cardsBefore = 0,
+    bool firstLabel = false,
   }) {
     if (rows.isEmpty) return const [];
+    // The first four cards on home rise in launch slots 3 to 6.
+    Widget staged(int card, Widget child) =>
+        card < 4 ? EntranceRise(index: 3 + card, child: child) : child;
+    final heading = Padding(
+      padding: EdgeInsets.fromLTRB(gutter, 24, gutter, 10),
+      child: IrisLabel(label, color: context.palette.inkMuted),
+    );
     return [
-      Padding(
-        padding: EdgeInsets.fromLTRB(
-          gutter,
-          IrisSpace.sm,
-          gutter,
-          IrisSpace.sm,
-        ),
-        child: IrisLabel(label, color: context.palette.inkFaint),
-      ),
-      for (final conversation in rows)
-        Leaving(
+      if (firstLabel) EntranceRise(index: 2, child: heading) else heading,
+      for (final (i, conversation) in rows.indexed)
+        KeyedSubtree(
           key: ValueKey(conversation.id),
-          gone: gone.contains(conversation.id),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(gutter, 0, gutter, IrisSpace.xs),
-            child: ConversationRow(
-              title: titles[conversation.id] ?? conversation.title,
-              subtitle: _subtitle(conversation, now),
-              pinned: pinned,
-              lifted: lifted == conversation.id,
-              live: live[conversation.id],
-              onTap: open == null ? null : () => open(conversation),
-              onLongPress: onActions == null
-                  ? null
-                  : () => onActions!(conversation),
+          child: staged(
+            cardsBefore + i,
+            Leaving(
+              gone: gone.contains(conversation.id),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(gutter, 0, gutter, _cardGap),
+                child: Builder(
+                  builder: (card) => ConversationRow(
+                    title: titles[conversation.id] ?? conversation.title,
+                    subtitle: _subtitle(conversation, now),
+                    pinned: pinned,
+                    lifted: lifted == conversation.id,
+                    live: live[conversation.id],
+                    onTap: switch ((onOpenCard, open)) {
+                      (final grow?, _) => () {
+                        final box = card.findRenderObject()! as RenderBox;
+                        grow(
+                          conversation,
+                          box.localToGlobal(Offset.zero) & box.size,
+                        );
+                      },
+                      (null, final open?) => () => open(conversation),
+                      _ => null,
+                    },
+                    onLongPress: onActions == null
+                        ? null
+                        : () => onActions!(conversation),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -1591,7 +1779,7 @@ class _ConversationList extends StatelessWidget {
             for (final conversation in local)
               Padding(
                 key: ValueKey('local-${conversation.id}'),
-                padding: EdgeInsets.fromLTRB(gutter, 0, gutter, IrisSpace.xs),
+                padding: EdgeInsets.fromLTRB(gutter, 0, gutter, _cardGap),
                 child: ConversationRow(
                   title: conversation.title,
                   subtitle: _subtitle(conversation, now),
@@ -1706,7 +1894,7 @@ class _ConversationList extends StatelessWidget {
           ]
         : shown;
     String? lastProfile;
-    for (final (index, found) in ordered.indexed) {
+    for (final found in ordered) {
       if (scope == SearchScope.all &&
           found.profile != null &&
           found.profile != lastProfile) {
@@ -1738,7 +1926,7 @@ class _ConversationList extends StatelessWidget {
           child: SearchHitRow(
             query: search.text,
             now: now,
-            best: index == 0,
+
             pinned: pins.contains(found.storedId),
             hit: SearchHit(
               storedId: found.storedId,
@@ -1766,6 +1954,10 @@ class _ConversationList extends StatelessWidget {
     return rows;
   }
 
-  /// Floating bar height plus the fade above it, so the last row clears it.
-  static const double _barClearance = 130;
+  /// The composer's height, its gap to the screen edge and a card's gap, so
+  /// the last row clears it. The bottom safe area is added where it is used.
+  static const double _barClearance = 56 + 22 + 24;
+
+  /// The space between two cards.
+  static const double _cardGap = 12;
 }

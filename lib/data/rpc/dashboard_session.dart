@@ -22,6 +22,7 @@ import '../../core/json.dart';
 import '../../core/logging.dart';
 import '../../core/result.dart';
 import '../net/server_connection.dart';
+import '../offline/read_cache.dart';
 import 'rpc_client.dart';
 import 'rpc_frame.dart';
 import 'wire_socket.dart';
@@ -60,6 +61,14 @@ final class LinkState {
 
   /// When [phase] is [LinkPhase.retrying], how long until the next attempt.
   final Duration? retryIn;
+
+  /// Whether the server cannot be reached: waiting to try again, or in the
+  /// middle of a try that follows a failure (a try that cannot reach the
+  /// server can hang a long while). Signed out or blocked still reach the
+  /// server to say so, and the very first try is just starting up.
+  bool get unreachable =>
+      phase == LinkPhase.retrying ||
+      (phase == LinkPhase.connecting && attempt > 0);
 
   @override
   bool operator ==(Object other) =>
@@ -156,7 +165,8 @@ final class DashboardSession {
   /// The HTTP side of this server: cookies, Access headers, REST.
   ServerConnection get connection => _http;
 
-  bool get isLive => _state.phase == LinkPhase.live && (_client?.isOpen ?? false);
+  bool get isLive =>
+      _state.phase == LinkPhase.live && (_client?.isOpen ?? false);
 
   /// Connects. Completes once the first attempt has settled.
   Future<void> start() => _run();
@@ -169,25 +179,52 @@ final class DashboardSession {
     await _run();
   }
 
+  /// Saves the few RPC reads worth having offline. Set once per server by the
+  /// repository; null means no caching.
+  ReadCache? readCache;
+
   /// Calls [method] on the live socket. Never throws.
   Future<Result<Json>> call(
     String method, {
     Map<String, Object?>? params,
     Duration? timeout,
   }) {
+    Future<Result<Json>> send() {
+      final client = _client;
+      if (client == null || !client.isOpen) {
+        return Future.value(
+          Err(
+            IrisFailure(
+              FailureKind.offline,
+              message: 'Not connected to the dashboard.',
+              endpoint: method,
+            ),
+          ),
+        );
+      }
+      return client.call(method, params: params, timeout: timeout);
+    }
+
+    final cache = readCache;
+    return cache == null ? send() : cache.call(method, params, send);
+  }
+
+  /// Proves the live socket still reaches the gateway. Offline without a
+  /// socket, so no request is made.
+  Future<Result<void>> ping({Duration timeout = const Duration(seconds: 10)}) {
     final client = _client;
     if (client == null || !client.isOpen) {
       return Future.value(
-        Err(
+        const Err(
           IrisFailure(
             FailureKind.offline,
             message: 'Not connected to the dashboard.',
-            endpoint: method,
+            endpoint: 'ping',
           ),
         ),
       );
     }
-    return client.call(method, params: params, timeout: timeout);
+    return client.ping(timeout: timeout);
   }
 
   /// Answers server request [id] on the live socket. False when there is no
@@ -215,22 +252,8 @@ final class DashboardSession {
   }
 
   Future<Result<RpcClient>> _connectOnce() async {
-    final auth = _http.auth;
-    var ticket = await auth.mintTicket();
-    if (ticket case Err(:final failure)
-        when failure.kind == FailureKind.unauthorized) {
-      final secrets = _http.secrets;
-      if (!secrets.hasLogin) return Err(failure);
-      _log.info('session expired; signing in again');
-      final signedIn = await auth.signIn(
-        username: secrets.username!.trim(),
-        password: secrets.password!,
-      );
-      if (signedIn case Err(failure: final signInFailure)) {
-        return Err(signInFailure);
-      }
-      ticket = await auth.mintTicket();
-    }
+    // The connection renews the sign-in itself (password or refresh token).
+    final ticket = await _http.ticket();
     switch (ticket) {
       case Err(:final failure):
         return Err(failure);
@@ -254,7 +277,10 @@ final class DashboardSession {
       _ => FailureKind.unknown,
     };
     // The exception text includes the URL, and the URL includes the ticket.
-    _log.warn('socket open failed: ${kind.name}', data: IrisLog.redact('$error'));
+    _log.warn(
+      'socket open failed: ${kind.name}',
+      data: IrisLog.redact('$error'),
+    );
     return IrisFailure(
       kind,
       message: kind == FailureKind.rejected
