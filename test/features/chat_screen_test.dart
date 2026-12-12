@@ -376,6 +376,30 @@ void main() {
     expect(view.top, greaterThan(0));
   });
 
+  testWidgets('the status bar is shaded so the transcript never meets the clock', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(390, 844),
+            padding: EdgeInsets.only(top: 40),
+            viewPadding: EdgeInsets.only(top: 40),
+            disableAnimations: true,
+          ),
+          child: ChatScreen(backend: backend),
+        ),
+      ),
+    );
+    await settle(tester);
+    final shade = tester.getRect(find.byKey(const ValueKey('status-shade')));
+    expect(shade.top, 0);
+    expect(shade.bottom, greaterThanOrEqualTo(40));
+    final pill = tester.getRect(find.byKey(const ValueKey('header-pill')));
+    expect(shade.bottom, lessThanOrEqualTo(pill.center.dy));
+  });
+
   testWidgets('a new chat starts empty and is created on send', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(themed(ChatScreen(backend: backend)));

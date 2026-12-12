@@ -1246,17 +1246,14 @@ class _ChatHeader extends StatelessWidget {
           ),
         );
     final resting = state == AgentState.idle || state == AgentState.done;
-    return Column(
+    final top = context.window.safeArea.top;
+    final header = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            context.window.safeArea.top + 8,
-            16,
-            0,
-          ),
+          padding: EdgeInsets.fromLTRB(16, top + 8, 16, 0),
           child: IrisGlassBox(
+            key: const ValueKey('header-pill'),
             frosted: true,
             borderRadius: const BorderRadius.all(IrisRadius.full),
             padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -1320,6 +1317,36 @@ class _ChatHeader extends StatelessWidget {
             parentTitle: record.parentTitle,
             onOpen: onOpenParent ?? () {},
           ),
+      ],
+    );
+    return Stack(
+      children: [
+        // The transcript scrolls under the status bar; this keeps it from
+        // meeting the clock, fading out by the middle of the pill.
+        Positioned(
+          key: const ValueKey('status-shade'),
+          top: 0,
+          left: 0,
+          right: 0,
+          height: top + 36,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0, top / (top + 36), 1],
+                  colors: [
+                    palette.canvas,
+                    palette.canvas,
+                    palette.canvas.withValues(alpha: 0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        header,
       ],
     );
   }
