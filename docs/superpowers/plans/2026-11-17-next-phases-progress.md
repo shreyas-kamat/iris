@@ -30,11 +30,11 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | HM3 | Tasks 8 and 9: launch sequence, card-to-chat open and Step back | Opus | done | eb04954 |
 | HM4 | Task 10: goldens, gallery, design language | Haiku | done | c5d57f7 |
 | HM5 | Task 11: device pass | Sonnet | done | f62f578 |
-| HM6 | Task 12: final review, PR | Opus | doing | fe9e057 |
+| HM6 | Task 12: final review, PR | Opus | done | fe9e057 |
 | 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
 | CH-mock | Browser mockups, approved | Opus | todo | |
 | CH-plan | Implementation plan with segment table | Opus | todo | |
-| CH-build | Per the plan | per plan | todo | |
+| CH-build | Per the plan; its device pass re-measures 10.3's card open and Step back (deferred from HM6) | per plan | todo | |
 | 10.5 | Settings as pages (`feat/redesign-settings`) | | | |
 | ST-mock | Browser mockups of every section page, approved | Opus | todo | |
 | ST-plan | Implementation plan with segment table | Opus | todo | |
@@ -557,3 +557,18 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
   and without the blur). Accept for now, or an Opus fix (a `SnapshotWidget` over home while the route moves) before the
   PR. Then whether to push and open the PR.
 - Next: the user's ruling on the dropped frames, then the PR question.
+
+### HM6 - Home task 12 - done - 2026-12-12 - Opus
+
+- Commits: fe9e057 fix(home): refresh spinner in ink; usage page no longer says on home (Task 12)
+- Ruling (the user's, 2026-12-12): the dropped frames on card open and Step back on the G45 are **deferred, not
+  accepted**. Carried to 10.4's device pass: re-measure card-to-chat open and Step back there (the chat that grows out
+  of the card is then the new chat screen); if still over 17.5 ms, try a `SnapshotWidget` over home while the route
+  moves (Opus). The blur stays out (f62f578). The lit edge's repaint cost is also still unmeasured; check it there with
+  a running chat. 10.4's plan must carry both as device-pass items.
+- PR: the user said to push, open and merge it.
+- Next: 10.4 CH-mock (Opus).
+
+### segment HM6 complete
+
+- 10.3 Home is done. Next: 10.4 Chat, CH-mock on **Opus**, on `feat/redesign-chat` from `feat/redesign-home`.
