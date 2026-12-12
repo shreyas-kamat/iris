@@ -540,30 +540,32 @@ class _ThoughtsLink extends StatelessWidget {
       ensureTapTarget: false,
       semanticLabel: 'Thought process',
       onTap: onTap,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Thought process',
-            style: context.type.body.copyWith(
-              fontSize: 13,
-              color: palette.inkMuted,
+      child: ExcludeSemantics(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Thought process',
+              style: context.type.body.copyWith(
+                fontSize: 13,
+                color: palette.inkMuted,
+              ),
             ),
-          ),
-          const SizedBox(width: IrisSpace.xxs),
-          AnimatedRotation(
-            turns: open ? .5 : 0,
-            duration: context.reduceMotion
-                ? Duration.zero
-                : const Duration(milliseconds: 350),
-            curve: IrisCurves.standard,
-            child: Icon(
-              Icons.keyboard_arrow_down,
-              size: 14,
-              color: palette.inkMuted,
+            const SizedBox(width: IrisSpace.xxs),
+            AnimatedRotation(
+              turns: open ? .5 : 0,
+              duration: context.reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 350),
+              curve: IrisCurves.standard,
+              child: Icon(
+                Icons.keyboard_arrow_down,
+                size: 14,
+                color: palette.inkMuted,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1039,32 +1041,40 @@ class _ToolCardState extends State<ToolCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        call.name,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.code.copyWith(
-                          height: 1.3,
-                          color: palette.ink,
+                      // The card's label already says the name and state.
+                      ExcludeSemantics(
+                        child: Text(
+                          call.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.code.copyWith(
+                            height: 1.3,
+                            color: palette.ink,
+                          ),
                         ),
                       ),
                       if (arguments.isNotEmpty)
-                        Text(
-                          _clip(arguments),
-                          maxLines: _open ? null : 1,
-                          overflow: _open ? null : TextOverflow.ellipsis,
-                          style: theme.typography.codeSmall.copyWith(
-                            color: palette.inkMuted,
+                        ExcludeSemantics(
+                          excluding: !_open,
+                          child: Text(
+                            _clip(arguments),
+                            maxLines: _open ? null : 1,
+                            overflow: _open ? null : TextOverflow.ellipsis,
+                            style: theme.typography.codeSmall.copyWith(
+                              color: palette.inkMuted,
+                            ),
                           ),
                         ),
                     ],
                   ),
                 ),
                 const SizedBox(width: IrisSpace.sm),
-                Text(
-                  statusText,
-                  style: theme.typography.caption.copyWith(
-                    fontSize: 12,
-                    color: statusColor,
+                ExcludeSemantics(
+                  child: Text(
+                    statusText,
+                    style: theme.typography.caption.copyWith(
+                      fontSize: 12,
+                      color: statusColor,
+                    ),
                   ),
                 ),
               ],

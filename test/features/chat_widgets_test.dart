@@ -818,10 +818,7 @@ void main() {
     expect(of(canSend: true), ComposerAction.send);
     expect(of(running: true), ComposerAction.stop);
     expect(of(running: true, canSend: true), ComposerAction.stop);
-    expect(
-      of(running: true, canSend: true, busy: true),
-      ComposerAction.busy,
-    );
+    expect(of(running: true, canSend: true, busy: true), ComposerAction.busy);
   });
 
   group('the composer pill', () {
@@ -862,7 +859,10 @@ void main() {
       ),
     );
 
-    final palette = IrisThemeData(skin: IrisSkin.graphite, isDark: true).palette;
+    final palette = IrisThemeData(
+      skin: IrisSkin.graphite,
+      isDark: true,
+    ).palette;
 
     /// The colour of the 40 circle behind the action.
     Color circle(WidgetTester tester, String label) {
@@ -959,10 +959,7 @@ void main() {
         isNull,
       );
       expect(
-        find.ancestor(
-          of: mic,
-          matching: find.byTooltip(Composer.needsServer),
-        ),
+        find.ancestor(of: mic, matching: find.byTooltip(Composer.needsServer)),
         findsOneWidget,
       );
     });
@@ -1109,6 +1106,24 @@ void main() {
         tester.getRect(card).bottom,
         lessThanOrEqualTo(tester.getRect(pill).top),
       );
+    });
+
+    testWidgets('TalkBack reads a slash suggestion once', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        composer(
+          commands: const [
+            SlashCommand(name: '/model', description: 'Switch model'),
+          ],
+        ),
+      );
+      await tester.enterText(find.byType(EditableText), '/mo');
+      await tester.pump();
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(RegExp('^/model'))).label,
+        '/model, Switch model',
+      );
+      semantics.dispose();
     });
 
     testWidgets('offline: the pill dims; model, voice and mic need a server', (
@@ -1340,6 +1355,47 @@ void main() {
     expect(word.fontSize, 12);
     expect(word.color, palette.inkMuted);
     expect(find.bySemanticsLabel(RegExp('terminal, Done')), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('TalkBack reads a tool card once, without its arguments', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        const ToolCard(
+          ToolCall(
+            id: 't',
+            name: 'terminal',
+            arguments: 'ls -la',
+            output: 'total 0',
+          ),
+        ),
+      ),
+    );
+    final card = find.bySemanticsLabel(RegExp('^terminal'));
+    expect(tester.getSemantics(card).label, 'terminal, Done');
+    await tester.tap(find.text('terminal'));
+    await tester.pump();
+    // Open, the output is there to read.
+    expect(find.bySemanticsLabel(RegExp('total 0')), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('TalkBack reads "Thought process" once', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      themed(
+        const TranscriptEntry(
+          AssistantTurn(id: 'a', text: 'Done', reasoning: 'weighing options'),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(RegExp('Thought'))).label,
+      'Thought process',
+    );
     semantics.dispose();
   });
 

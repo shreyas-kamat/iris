@@ -282,30 +282,32 @@ class Composer extends StatelessWidget {
                           onTap: () => _choose(command),
                           semanticLabel:
                               '${command.name}, ${command.description}',
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: IrisSpace.xs,
-                            ),
-                            child: Row(
-                              children: [
-                                Text(
-                                  command.name,
-                                  style: theme.typography.code.copyWith(
-                                    color: palette.ink,
-                                  ),
-                                ),
-                                const SizedBox(width: IrisSpace.sm),
-                                Expanded(
-                                  child: Text(
-                                    command.description,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.typography.caption.copyWith(
-                                      color: palette.inkMuted,
+                          child: ExcludeSemantics(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: IrisSpace.xs,
+                              ),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    command.name,
+                                    style: theme.typography.code.copyWith(
+                                      color: palette.ink,
                                     ),
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: IrisSpace.sm),
+                                  Expanded(
+                                    child: Text(
+                                      command.description,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.typography.caption.copyWith(
+                                        color: palette.inkMuted,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
