@@ -14,7 +14,6 @@ import '../../data/chat/chat_models.dart';
 import '../../data/prefs/preferences_store.dart';
 import '../../design/components/controls.dart';
 import '../../design/components/glass.dart';
-import '../../design/components/iris_voice_orb.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/send_glyph.dart';
 import '../../design/platform/platform_feel.dart';
@@ -739,12 +738,10 @@ class ContextStrip extends StatelessWidget {
   }
 }
 
-/// The composer while dictating (frame B9): a 72 high bar. Cancel on the left,
-/// the voice orb in listening (pink) that turns to hearing as the level rises,
-/// the clock against the server's cap, and Stop. While the clip is being turned
-/// into text the orb thinks and the Stop slot stays empty, so nothing shifts.
-/// Reduced motion: the orb draws its still outlines, which follow the level in
-/// three bands, at most four times a second.
+/// The composer while dictating: the pill holds Cancel, a red dot, the clock
+/// against the server's cap, a level meter and Done. While the clip is turned
+/// into text it says so and the Done slot stays empty, so nothing shifts.
+/// Reduced motion: the meter moves at most four times a second.
 class _RecordingBar extends StatefulWidget {
   const _RecordingBar({
     required this.elapsed,
@@ -767,11 +764,8 @@ class _RecordingBar extends StatefulWidget {
 }
 
 class _RecordingBarState extends State<_RecordingBar> {
-  /// Above this the person is taken to be speaking (frame B9: listening
-  /// below, hearing above).
-  static const _speaking = .3;
-
-  final _level = ValueNotifier<double>(0);
+  /// The newest levels, oldest first; one per bar of the meter.
+  final _level = ValueNotifier<List<double>>(const []);
   StreamSubscription<double>? _sub;
   DateTime _last = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -800,7 +794,10 @@ class _RecordingBarState extends State<_RecordingBar> {
         return;
       }
       _last = now;
-      _level.value = value.clamp(0.0, 1.0);
+      final levels = [..._level.value, value.clamp(0.0, 1.0)];
+      _level.value = levels.length > _LevelPainter.bars
+          ? levels.sublist(levels.length - _LevelPainter.bars)
+          : levels;
     });
   }
 
@@ -818,118 +815,133 @@ class _RecordingBarState extends State<_RecordingBar> {
   Widget build(BuildContext context) {
     final theme = context.iris;
     final palette = theme.palette;
-    final listening = palette.voiceOrbColor(VoiceOrbMode.listening);
     _reduced = context.reduceMotion;
-    final clock =
-        '${_clock(widget.elapsed ?? Duration.zero)} / '
-        '${_clock(widget.maxRecording)}';
-    return Container(
+    final text = theme.typography.body.copyWith(
+      fontSize: 13,
+      color: palette.inkMuted,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return IrisGlassBox(
       key: const ValueKey('recording-bar'),
-      height: 72,
-      padding: const EdgeInsets.symmetric(horizontal: IrisSpace.sm),
-      decoration: BoxDecoration(
-        color: palette.surfaceRaised,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: listening.withValues(alpha: .33),
-          width: IrisStroke.hairline,
-        ),
-      ),
-      child: Row(
-        children: [
-          if (widget.transcribing)
-            const SizedBox(width: 44)
-          else
-            Flexible(
-              child: IrisPressable(
-                onTap: widget.onCancel,
-                semanticLabel: 'Cancel recording',
-                child: SizedBox(
-                  height: 44,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: ExcludeSemantics(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: IrisSpace.sm,
-                        ),
-                        child: Text(
-                          'Cancel',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.typography.label.copyWith(
-                            color: palette.inkMuted,
-                          ),
+      frosted: true,
+      borderRadius: BorderRadius.circular(28),
+      padding: const EdgeInsets.all(6),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(
+          children: widget.transcribing
+              ? [
+                  const SizedBox(width: 44, height: 44),
+                  Expanded(
+                    child: Text(
+                      'Transcribing…',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: text,
+                    ),
+                  ),
+                  const SizedBox(width: 44, height: 44),
+                ]
+              : [
+                  IrisPressable(
+                    onTap: widget.onCancel,
+                    semanticLabel: 'Cancel recording',
+                    ensureTapTarget: false,
+                    child: SizedBox.square(
+                      dimension: 44,
+                      child: Icon(
+                        Icons.close,
+                        size: 20,
+                        color: palette.inkMuted,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: IrisSpace.xs),
+                  Container(
+                    key: const ValueKey('recording-dot'),
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: palette.colorFor(AgentState.failed),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: IrisSpace.sm),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 140),
+                    child: Text(
+                      '${_clock(widget.elapsed ?? Duration.zero)} / '
+                      '${_clock(widget.maxRecording)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text,
+                    ),
+                  ),
+                  const SizedBox(width: IrisSpace.sm),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          key: const ValueKey('recording-level'),
+                          size: const Size(_LevelPainter.width, 20),
+                          painter: _LevelPainter(_level, palette.inkMuted),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-            ),
-          const Spacer(),
-          if (widget.transcribing)
-            const IrisVoiceOrb(
-              mode: VoiceOrbMode.thinking,
-              size: 46,
-              semanticLabel: 'Transcribing',
-            )
-          else
-            ValueListenableBuilder<double>(
-              valueListenable: _level,
-              builder: (context, level, _) => IrisVoiceOrb(
-                mode: level >= _speaking
-                    ? VoiceOrbMode.hearing
-                    : VoiceOrbMode.listening,
-                size: 46,
-                level: _level,
-                semanticLabel: 'Recording',
-              ),
-            ),
-          if (!widget.transcribing) ...[
-            const SizedBox(width: IrisSpace.sm),
-            Flexible(
-              flex: 2,
-              child: Text(
-                clock,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.codeSmall.copyWith(
-                  fontSize: 12,
-                  color: listening,
-                ),
-              ),
-            ),
-          ],
-          const Spacer(),
-          if (widget.transcribing)
-            const SizedBox(width: 44, height: 44)
-          else
-            IrisPressable(
-              onTap: widget.onStop,
-              semanticLabel: 'Stop recording',
-              ensureTapTarget: false,
-              child: Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: palette.accent,
-                  shape: BoxShape.circle,
-                ),
-                child: ExcludeSemantics(
-                  child: SendGlyph(
-                    SendKind.stop,
-                    color: palette.accentInk,
-                    size: 20,
+                  const SizedBox(width: IrisSpace.sm),
+                  _ActionButton(
+                    label: 'Stop recording',
+                    onTap: widget.onStop,
+                    child: Icon(
+                      Icons.check,
+                      size: 20,
+                      color: palette.inkInverse,
+                    ),
                   ),
-                ),
-              ),
-            ),
-        ],
+                ],
+        ),
       ),
     );
   }
+}
+
+/// The newest level enters at the right and the rest shift left. Bars that do
+/// not fit a narrow pill are the oldest, and are not drawn.
+class _LevelPainter extends CustomPainter {
+  _LevelPainter(this._levels, this.color) : super(repaint: _levels);
+
+  static const bars = 18;
+  static const width = bars * 6.0 - 3;
+
+  final ValueNotifier<List<double>> _levels;
+  final Color color;
+
+  List<double> get levels => _levels.value;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    for (var i = 0; i < bars; i++) {
+      final left = size.width - 3 - i * 6;
+      if (left < 0) break;
+      final level = i < levels.length ? levels[levels.length - 1 - i] : 0.0;
+      final height = 4 + 16 * level;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(left, (size.height - height) / 2, 3, height),
+          const Radius.circular(1.5),
+        ),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LevelPainter old) =>
+      old._levels != _levels || old.color != color;
 }
 
 /// The first-run tags that name the two buttons (frame A2). Shown once per
