@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1372,7 +1373,17 @@ class _Decision extends StatelessWidget {
       context.window.gutter,
       0,
     ),
-    child: child,
+    // The card floats over the transcript, so it frosts what is under it.
+    child: ClipRRect(
+      borderRadius: const BorderRadius.all(IrisRadius.card),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(
+          sigmaX: context.iris.glass.blur,
+          sigmaY: context.iris.glass.blur,
+        ),
+        child: child,
+      ),
+    ),
   );
 }
 
@@ -1442,8 +1453,8 @@ class _MissedNote extends StatelessWidget {
                 'Try again',
                 style: context.type.body.copyWith(
                   fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: palette.accent,
+                  fontWeight: FontWeight.w500,
+                  color: palette.ink,
                 ),
               ),
             ),

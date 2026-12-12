@@ -729,44 +729,40 @@ class ContextStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final needs = palette.colorFor(AgentState.waiting);
-    return Container(
-      constraints: const BoxConstraints(minHeight: 44),
-      padding: const EdgeInsets.only(left: IrisSpace.md),
-      decoration: BoxDecoration(
-        color: needs.withValues(alpha: .10),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: needs.withValues(alpha: .32),
-          width: IrisStroke.hairline,
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Context is nearly full. Older turns will be summarised.',
-              style: context.type.body.copyWith(
-                fontSize: 13,
-                color: palette.ink,
-              ),
-            ),
-          ),
-          IrisPressable(
-            onTap: onBranch,
-            semanticLabel: 'Branch with a summary',
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: IrisSpace.md),
+    return IrisCard(
+      accent: needs,
+      radius: IrisRadius.full,
+      padding: const EdgeInsets.only(left: IrisSpace.lg),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(
+          children: [
+            Expanded(
               child: Text(
-                'Branch',
+                'Context is nearly full. Older turns will be summarised.',
                 style: context.type.body.copyWith(
                   fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: palette.accent,
+                  color: palette.ink,
                 ),
               ),
             ),
-          ),
-        ],
+            IrisPressable(
+              onTap: onBranch,
+              semanticLabel: 'Branch with a summary',
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: IrisSpace.md),
+                child: Text(
+                  'Branch',
+                  style: context.type.body.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: palette.ink,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

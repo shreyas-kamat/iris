@@ -10,6 +10,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../data/chat/chat_models.dart';
+import '../../design/components/glass.dart';
 import '../../design/components/primitives.dart';
 import '../../design/theme/iris_theme.dart';
 import '../../design/tokens/metrics.dart';
@@ -49,132 +50,124 @@ class _QueueTrayState extends State<QueueTray> {
     final items = widget.items;
     final collapse = items.length > _collapsedLimit && !_expanded;
     final shown = collapse ? items.take(2).toList() : items;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: palette.lineStrong,
-          width: IrisStroke.hairline,
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
-            child: Row(
-              children: [
-                IrisLabel(
-                  widget.paused ? 'Paused' : 'Queued · after this reply',
-                  small: true,
-                ),
-                const Spacer(),
-                if (widget.paused) ...[
-                  IrisPressable(
-                    onTap: widget.onSendNext,
-                    semanticLabel: 'Send next',
-                    child: Text(
-                      'Send next',
-                      style: type.label.copyWith(color: palette.accent),
-                    ),
-                  ),
-                  const SizedBox(width: IrisSpace.md),
-                  IrisPressable(
-                    onTap: widget.onClear,
-                    semanticLabel: 'Clear',
-                    child: Text(
-                      'Clear',
-                      style: type.label.copyWith(color: palette.inkMuted),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          for (final (index, item) in shown.indexed)
-            SizedBox(
-              height: 44,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: IrisGlassBox(
+        frosted: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
               child: Row(
                 children: [
-                  const SizedBox(width: 14),
-                  Container(
-                    width: 20,
-                    height: 20,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: palette.accentQuiet,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      '${index + 1}',
-                      style: type.codeSmall.copyWith(
-                        fontSize: 11,
-                        color: palette.accent,
+                  IrisLabel(
+                    widget.paused ? 'Paused' : 'Queued · after this reply',
+                    color: palette.inkMuted,
+                  ),
+                  const Spacer(),
+                  if (widget.paused) ...[
+                    IrisPressable(
+                      onTap: widget.onSendNext,
+                      semanticLabel: 'Send next',
+                      child: Text(
+                        'Send next',
+                        style: type.label.copyWith(color: palette.ink),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: IrisSpace.md),
-                  Expanded(
-                    child: Text(
-                      item.shown,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.body.copyWith(
-                        fontSize: 14,
-                        color: palette.ink,
+                    const SizedBox(width: IrisSpace.md),
+                    IrisPressable(
+                      onTap: widget.onClear,
+                      semanticLabel: 'Clear',
+                      child: Text(
+                        'Clear',
+                        style: type.label.copyWith(color: palette.inkMuted),
                       ),
                     ),
-                  ),
-                  IrisPressable(
-                    onTap: () => widget.onRemove(item.id),
-                    semanticLabel: 'Remove message ${index + 1}',
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Icon(
-                        Icons.close,
-                        size: 16,
-                        color: palette.inkMuted,
-                      ),
-                    ),
-                  ),
+                  ],
                 ],
               ),
             ),
-          if (collapse)
-            IrisPressable(
-              onTap: () => setState(() => _expanded = true),
-              semanticLabel: '${items.length - 2} more queued messages',
-              child: SizedBox(
+            for (final (index, item) in shown.indexed)
+              SizedBox(
                 height: 44,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      '+${items.length - 2} more',
-                      style: type.codeSmall.copyWith(
-                        fontSize: 12,
-                        color: palette.accent,
+                child: Row(
+                  children: [
+                    const SizedBox(width: 14),
+                    Container(
+                      width: 20,
+                      height: 20,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: palette.ink.withValues(alpha: .08),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '${index + 1}',
+                        style: type.caption.copyWith(
+                          fontSize: 12,
+                          color: palette.inkMuted,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: IrisSpace.md),
+                    Expanded(
+                      child: Text(
+                        item.shown,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.body.copyWith(color: palette.ink),
+                      ),
+                    ),
+                    IrisPressable(
+                      onTap: () => widget.onRemove(item.id),
+                      semanticLabel: 'Remove message ${index + 1}',
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Icon(
+                          Icons.close,
+                          size: 16,
+                          color: palette.inkMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (collapse)
+              IrisPressable(
+                onTap: () => setState(() => _expanded = true),
+                semanticLabel: '${items.length - 2} more queued messages',
+                child: SizedBox(
+                  height: 44,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '+${items.length - 2} more',
+                        style: type.caption.copyWith(
+                          fontSize: 12,
+                          color: palette.inkMuted,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-            child: Text(
-              'Queued messages are held on this phone',
-              style: type.caption.copyWith(
-                fontSize: 11,
-                color: palette.inkMuted,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              child: Text(
+                'Queued messages are held on this phone',
+                style: type.caption.copyWith(
+                  fontSize: 12,
+                  color: palette.inkMuted,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

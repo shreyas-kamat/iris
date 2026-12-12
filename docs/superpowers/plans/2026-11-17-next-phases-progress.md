@@ -641,3 +641,7 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
   turn into glass, so the frame is added (`OpenUiView.framed`, not in the dock) and skipped when the display's root is
   one Card, which is already glass. A root Stack of Cards still sits glass in glass; check it on the device pass.
   Also: "Show all" under a display is grey, not the accent. Next: Task 4.
+- Task 4 done. Rulings: (1) the footer decision card is frosted by a blur in `_Decision` rather than by passing
+  `IrisPlane.overlay` through five cards; (2) a clarify card's one ink button is its first choice, and "Answer" is ink
+  only when there are no choices. Also: the settled line's detail and the secret note are Geist, not mono; "Try again"
+  on the missed-dictation note is ink. Next: the whole suite, then close CH1.

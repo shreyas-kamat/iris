@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iris/data/chat/chat_models.dart';
+import 'package:iris/design/components/glass.dart';
+import 'package:iris/design/theme/iris_theme.dart';
 import 'package:iris/features/chat/queue_tray.dart';
 
 import '../support/harness.dart';
@@ -81,5 +83,20 @@ void main() {
   testWidgets('says the messages are held on this phone', (tester) async {
     await tester.pumpWidget(tray(items(1)));
     expect(find.text('Queued messages are held on this phone'), findsOneWidget);
+  });
+
+  testWidgets('a frosted card, with Send next in ink', (tester) async {
+    await tester.pumpWidget(tray(items(1), paused: true));
+    expect(
+      tester.widget<IrisGlassBox>(find.byType(IrisGlassBox)).frosted,
+      isTrue,
+    );
+    final palette = tester.element(find.text('Send next')).palette;
+    expect(
+      tester.widget<Text>(find.text('Send next')).style!.color,
+      palette.ink,
+    );
+    final number = tester.widget<Text>(find.text('1')).style!;
+    expect(number.color, palette.inkMuted);
   });
 }

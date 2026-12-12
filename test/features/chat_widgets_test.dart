@@ -934,4 +934,100 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('terminal, Done')), findsOneWidget);
     semantics.dispose();
   });
+
+  testWidgets('an approval card: label, question, command chip, deny not red', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        ApprovalCard(
+          request: const ApprovalRequest(
+            sessionId: 'r',
+            command: 'rm -rf build',
+            description: 'Delete the build folder',
+            choices: ['once', 'deny'],
+          ),
+          onChoose: (_) {},
+        ),
+      ),
+    );
+    final palette = tester.element(find.byType(ApprovalCard)).palette;
+    final label = tester.widget<Text>(find.text('Approval needed')).style!;
+    expect(label.fontSize, 13);
+    expect(label.color, palette.colorFor(AgentState.waiting));
+    final question = tester
+        .widget<Text>(find.text('Delete the build folder'))
+        .style!;
+    expect(question.fontSize, 16);
+    expect(question.fontWeight, FontWeight.w500);
+    final tones = [
+      for (final b in tester.widgetList<IrisButton>(find.byType(IrisButton)))
+        b.tone,
+    ];
+    expect(tones, [IrisButtonTone.primary, IrisButtonTone.secondary]);
+    final chip = tester.widget<DecoratedBox>(
+      find
+          .ancestor(
+            of: find.text('rm -rf build'),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    expect(
+      (chip.decoration as BoxDecoration).borderRadius,
+      BorderRadius.circular(11),
+    );
+  });
+
+  testWidgets('a clarify card has one ink button: the first choice', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        ClarifyCard(
+          request: const ClarifyRequest(
+            sessionId: 'r',
+            requestId: 'q',
+            questions: [
+              ClarifyQuestion(
+                id: '1',
+                text: 'Which?',
+                choices: [
+                  ClarifyChoice(label: 'A', value: 'a'),
+                  ClarifyChoice(label: 'B', value: 'b'),
+                ],
+              ),
+            ],
+          ),
+          onAnswer: (_, _) {},
+        ),
+      ),
+    );
+    final tones = {
+      for (final b in tester.widgetList<IrisButton>(find.byType(IrisButton)))
+        b.label: b.tone,
+    };
+    expect(tones, {
+      'A': IrisButtonTone.primary,
+      'B': IrisButtonTone.secondary,
+      'Answer': IrisButtonTone.secondary,
+    });
+  });
+
+  testWidgets('the offline marker is a grey 12 line between hairlines', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        TranscriptEntry(
+          OfflineMarker(id: 'o', at: DateTime(2026, 1, 1, 10, 2)),
+        ),
+      ),
+    );
+    final line = find.textContaining('Server offline · ');
+    final style = tester.widget<Text>(line).style!;
+    expect(style.fontSize, 12);
+    expect(style.color, tester.element(line).palette.inkMuted);
+    expect(find.byType(Divider), findsNWidgets(2));
+  });
 }

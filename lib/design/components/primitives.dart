@@ -113,7 +113,7 @@ class IrisCard extends StatelessWidget {
       padding: padding,
       frosted: frosted,
       bright: bright,
-      border: accent?.withValues(alpha: 0.45),
+      border: accent?.withValues(alpha: 0.55),
       child: child,
     );
   }

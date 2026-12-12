@@ -953,6 +953,33 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a decision card above the composer frosts what is under it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(ChatScreen(backend: backend, conversationId: 'stored-1')),
+    );
+    await settle(tester);
+    backend.emit(
+      ApprovalAsked(
+        const ApprovalRequest(
+          sessionId: 'run-1',
+          command: 'ls',
+          description: 'List files',
+          choices: ['once', 'deny'],
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(
+      find.ancestor(
+        of: find.byType(ApprovalCard),
+        matching: find.byType(BackdropFilter),
+      ),
+      findsOneWidget,
+    );
+  });
+
   group('the redesigned header', () {
     Finder pill(String title) => find.ancestor(
       of: find.text(title),

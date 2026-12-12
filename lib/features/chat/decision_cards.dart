@@ -31,8 +31,8 @@ class ApprovalCard extends StatelessWidget {
     final theme = context.iris;
     final palette = theme.palette;
     final waiting = palette.colorFor(AgentState.waiting);
-    // The first choice that allows is the primary action; deny is marked as
-    // the destructive one, whatever order the gateway sent.
+    // The first choice that allows is the primary action, whatever order the
+    // gateway sent.
     final primary = request.choices.firstWhere(
       (choice) => choice != 'deny',
       orElse: () => '',
@@ -46,14 +46,18 @@ class ApprovalCard extends StatelessWidget {
           const SizedBox(height: IrisSpace.xs),
           Text(
             request.description,
-            style: theme.typography.body.copyWith(color: palette.ink),
+            style: theme.typography.body.copyWith(
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+              color: palette.ink,
+            ),
           ),
           if (request.command.isNotEmpty) ...[
             const SizedBox(height: IrisSpace.sm),
             DecoratedBox(
               decoration: BoxDecoration(
-                color: palette.surfaceSunken,
-                borderRadius: const BorderRadius.all(IrisRadius.xs),
+                color: palette.ink.withValues(alpha: .06),
+                borderRadius: BorderRadius.circular(11),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(IrisSpace.sm),
@@ -74,9 +78,7 @@ class ApprovalCard extends StatelessWidget {
               for (final choice in request.choices)
                 IrisButton(
                   label: ApprovalRequest.labelFor(choice),
-                  tone: choice == 'deny'
-                      ? IrisButtonTone.danger
-                      : choice == primary
+                  tone: choice == primary
                       ? IrisButtonTone.primary
                       : IrisButtonTone.secondary,
                   onPressed: () => onChoose(choice),
@@ -138,7 +140,11 @@ class _ClarifyCardState extends State<ClarifyCard> {
           const SizedBox(height: IrisSpace.xs),
           Text(
             question.text,
-            style: theme.typography.body.copyWith(color: palette.ink),
+            style: theme.typography.body.copyWith(
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+              color: palette.ink,
+            ),
           ),
           if (question.choices.isNotEmpty) ...[
             const SizedBox(height: IrisSpace.md),
@@ -149,6 +155,9 @@ class _ClarifyCardState extends State<ClarifyCard> {
                 for (final choice in question.choices)
                   IrisButton(
                     label: choice.label,
+                    tone: choice == question.choices.first
+                        ? IrisButtonTone.primary
+                        : IrisButtonTone.secondary,
                     onPressed: () => _send(question, choice.value),
                   ),
               ],
@@ -169,7 +178,10 @@ class _ClarifyCardState extends State<ClarifyCard> {
               const SizedBox(width: IrisSpace.sm),
               IrisButton(
                 label: 'Answer',
-                tone: IrisButtonTone.primary,
+                // One ink button: the first choice, or this one without any.
+                tone: question.choices.isEmpty
+                    ? IrisButtonTone.primary
+                    : IrisButtonTone.secondary,
                 onPressed: () => _send(question, _text.text),
               ),
             ],
@@ -290,12 +302,8 @@ class _InputCardState extends State<InputCard> {
           if (request.kind == InputKind.sudo && request.command.isNotEmpty) ...[
             DecoratedBox(
               decoration: BoxDecoration(
-                color: palette.surfaceSunken,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: palette.line,
-                  width: IrisStroke.hairline,
-                ),
+                color: palette.ink.withValues(alpha: .06),
+                borderRadius: BorderRadius.circular(11),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(IrisSpace.md),
@@ -330,8 +338,8 @@ class _InputCardState extends State<InputCard> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: palette.surfaceSunken,
-                borderRadius: BorderRadius.circular(10),
+                color: palette.ink.withValues(alpha: .06),
+                borderRadius: BorderRadius.circular(11),
               ),
               child: Text(
                 request.envVar,
@@ -386,7 +394,7 @@ class _InputCardState extends State<InputCard> {
             const SizedBox(height: IrisSpace.sm),
             Text(
               'Stored on your server. Iris never shows it again.',
-              style: type.codeSmall.copyWith(
+              style: type.caption.copyWith(
                 fontSize: 12,
                 color: palette.inkMuted,
               ),

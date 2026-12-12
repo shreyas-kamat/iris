@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:iris/design/components/glass.dart';
+import 'package:iris/design/components/iris_orb.dart';
 import 'package:iris/design/components/needs_you_card.dart';
+import 'package:iris/design/components/primitives.dart';
+import 'package:iris/design/theme/iris_theme.dart';
+import 'package:iris/design/tokens/metrics.dart';
+import 'package:iris/design/tokens/palette.dart';
 
 import '../support/harness.dart';
 
@@ -77,5 +83,69 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('glass with a needs-you edge, a coloured label and no orb', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        const NeedsYouCard(
+          eyebrow: 'Needs you · unlock',
+          title: '1Password is locked',
+          child: Text('body'),
+        ),
+      ),
+    );
+    final palette = tester.element(find.text('body')).palette;
+    final needs = palette.colorFor(AgentState.waiting);
+    final card = tester.widget<IrisCard>(find.byType(IrisCard));
+    expect(card.accent, needs);
+    expect(card.radius, IrisRadius.card);
+    expect(
+      tester.widget<IrisGlassBox>(find.byType(IrisGlassBox)).border,
+      needs.withValues(alpha: .55),
+    );
+    expect(find.byType(IrisOrb), findsNothing);
+    final label = tester.widget<Text>(find.text('Needs you · unlock')).style!;
+    expect(label.fontSize, 13);
+    expect(label.fontWeight, FontWeight.w500);
+    expect(label.color, needs);
+    expect(label.fontFamily, isNot(contains('Mono')));
+    final title = tester.widget<Text>(find.text('1Password is locked')).style!;
+    expect(title.fontSize, 16);
+    expect(title.fontWeight, FontWeight.w500);
+  });
+
+  testWidgets('the primary action is ink and Skip is glass', (tester) async {
+    await tester.pumpWidget(
+      themed(
+        NeedsYouActions(
+          skipLabel: 'Skip',
+          primaryLabel: 'Unlock',
+          onSkip: () {},
+          onPrimary: () {},
+        ),
+      ),
+    );
+    final palette = tester.element(find.text('Skip')).palette;
+    final fill = tester.widget<Container>(
+      find
+          .ancestor(of: find.text('Unlock'), matching: find.byType(Container))
+          .first,
+    );
+    expect((fill.decoration! as BoxDecoration).color, palette.ink);
+    expect(
+      tester.widget<Text>(find.text('Unlock')).style!.color,
+      palette.inkInverse,
+    );
+    expect(
+      find.ancestor(of: find.text('Skip'), matching: find.byType(IrisGlassBox)),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<Text>(find.text('Skip')).style!.color,
+      palette.inkMuted,
+    );
   });
 }

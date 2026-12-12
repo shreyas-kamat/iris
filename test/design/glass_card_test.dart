@@ -80,7 +80,7 @@ void main() {
 
     expect(
       _glass(tester).border,
-      const Color(0xFFFF0000).withValues(alpha: .45),
+      const Color(0xFFFF0000).withValues(alpha: .55),
     );
   });
 }

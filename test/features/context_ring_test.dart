@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iris/data/chat/chat_models.dart';
+import 'package:iris/design/components/primitives.dart';
+import 'package:iris/design/theme/iris_theme.dart';
+import 'package:iris/design/tokens/metrics.dart';
+import 'package:iris/design/tokens/palette.dart';
 import 'package:iris/features/chat/composer.dart';
 
 import '../support/harness.dart';
@@ -65,5 +69,16 @@ void main() {
     );
     await tester.tap(find.text('Branch'));
     expect(branched, isTrue);
+  });
+
+  testWidgets('the strip is glass with a needs-you edge and Branch in ink', (
+    tester,
+  ) async {
+    await tester.pumpWidget(themed(ContextStrip(onBranch: () {})));
+    final palette = tester.element(find.text('Branch')).palette;
+    final card = tester.widget<IrisCard>(find.byType(IrisCard));
+    expect(card.accent, palette.colorFor(AgentState.waiting));
+    expect(card.radius, IrisRadius.full);
+    expect(tester.widget<Text>(find.text('Branch')).style!.color, palette.ink);
   });
 }

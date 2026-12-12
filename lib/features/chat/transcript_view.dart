@@ -2,7 +2,6 @@
 library;
 
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -660,22 +659,43 @@ class _FailedCardState extends State<_FailedCard> {
     final type = context.type;
     final failed = palette.colorFor(AgentState.failed);
     final retrying = widget.retrying;
-    return AnimatedContainer(
-      duration: context.reduceMotion ? Duration.zero : IrisDurations.normal,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: retrying ? palette.surface : failed.withValues(alpha: .08),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: retrying ? palette.lineStrong : failed.withValues(alpha: .32),
-          width: IrisStroke.hairline,
-        ),
-      ),
+    return IrisCard(
+      accent: retrying ? null : failed,
       child: retrying
           ? _retrying(palette, type)
           : _failed(palette, type, failed),
     );
   }
+
+  /// The quiet second button: a glass pill.
+  Widget _glass(
+    IrisPalette palette,
+    IrisTypography type,
+    String label,
+    VoidCallback? onTap,
+  ) => IrisPressable(
+    onTap: onTap,
+    scale: .97,
+    semanticLabel: label,
+    child: SizedBox(
+      height: 44,
+      child: IrisGlassBox(
+        borderRadius: const BorderRadius.all(IrisRadius.full),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Center(
+          widthFactor: 1,
+          child: Text(
+            label,
+            style: type.body.copyWith(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: palette.ink,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
   Widget _retrying(IrisPalette palette, IrisTypography type) => Semantics(
     container: true,
@@ -699,33 +719,15 @@ class _FailedCardState extends State<_FailedCard> {
               ),
               Text(
                 'attempt ${widget.attempt}',
-                style: type.codeSmall.copyWith(color: palette.inkMuted),
+                style: type.caption.copyWith(
+                  fontSize: 12,
+                  color: palette.inkMuted,
+                ),
               ),
             ],
           ),
         ),
-        if (widget.onStop != null)
-          IrisPressable(
-            onTap: widget.onStop,
-            semanticLabel: 'Stop',
-            child: Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: palette.lineStrong),
-              ),
-              child: Text(
-                'Stop',
-                style: type.body.copyWith(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: palette.ink,
-                ),
-              ),
-            ),
-          ),
+        if (widget.onStop != null) _glass(palette, type, 'Stop', widget.onStop),
       ],
     ),
   );
@@ -735,37 +737,28 @@ class _FailedCardState extends State<_FailedCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const _Shake(
-                child: IrisOrb(state: AgentState.failed, size: 28, glow: false),
-              ),
-              const SizedBox(width: IrisSpace.md),
+              Icon(Icons.close, size: 16, color: failed),
+              const SizedBox(width: IrisSpace.xs),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'The turn stopped',
-                      style: type.body.copyWith(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                        color: palette.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _cause,
-                      style: type.body.copyWith(
-                        fontSize: 13.5,
-                        height: 1.4,
-                        color: palette.inkMuted,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  'The turn stopped',
+                  style: type.body.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: failed,
+                  ),
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: IrisSpace.xs),
+          Text(
+            _cause,
+            style: type.body.copyWith(
+              height: 1.4,
+              color: palette.ink.withValues(alpha: .9),
+            ),
           ),
           if (_details) ...[
             const SizedBox(height: IrisSpace.md),
@@ -773,8 +766,8 @@ class _FailedCardState extends State<_FailedCard> {
               key: const ValueKey('failure-details'),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: palette.surfaceSunken,
-                borderRadius: BorderRadius.circular(10),
+                color: palette.ink.withValues(alpha: .06),
+                borderRadius: BorderRadius.circular(11),
               ),
               child: SelectableText(
                 widget.notice.text,
@@ -802,7 +795,7 @@ class _FailedCardState extends State<_FailedCard> {
                     height: 44,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: failed,
+                      color: palette.ink,
                       borderRadius: BorderRadius.circular(22),
                     ),
                     child: Text(
@@ -818,53 +811,17 @@ class _FailedCardState extends State<_FailedCard> {
               ),
               const SizedBox(width: IrisSpace.sm),
               Expanded(
-                child: IrisPressable(
-                  onTap: () => setState(() => _details = !_details),
-                  scale: .97,
-                  semanticLabel: 'Details',
-                  child: Container(
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: palette.lineStrong),
-                    ),
-                    child: Text(
-                      'Details',
-                      style: type.body.copyWith(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: palette.ink,
-                      ),
-                    ),
-                  ),
+                child: _glass(
+                  palette,
+                  type,
+                  'Details',
+                  () => setState(() => _details = !_details),
                 ),
               ),
             ],
           ),
         ],
       );
-}
-
-/// The failed orb shakes once as it arrives. Still under reduced motion.
-class _Shake extends StatelessWidget {
-  const _Shake({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (context.reduceMotion) return child;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 420),
-      builder: (context, t, child) => Transform.translate(
-        offset: Offset(math.sin(t * math.pi * 4) * 3 * (1 - t), 0),
-        child: child,
-      ),
-      child: child,
-    );
-  }
 }
 
 class _NoticeLine extends StatelessWidget {
@@ -911,7 +868,7 @@ class _NoticeLine extends StatelessWidget {
   }
 }
 
-/// "Server Offline · 14:02": a quiet divider where a reply stopped because the
+/// "Server offline · 14:02": a quiet divider where a reply stopped because the
 /// server went away. The time is in the device's own format.
 class _OfflineMarkerLine extends StatelessWidget {
   const _OfflineMarkerLine(this.marker);
@@ -928,7 +885,7 @@ class _OfflineMarkerLine extends StatelessWidget {
     );
     final rule = Expanded(
       child: Divider(
-        color: palette.inkMuted.withValues(alpha: .3),
+        color: palette.ink.withValues(alpha: .12),
         thickness: IrisStroke.hairline,
         height: 1,
       ),
@@ -942,8 +899,11 @@ class _OfflineMarkerLine extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Text(
-              'Server Offline · $time',
-              style: type.caption.copyWith(color: palette.inkMuted),
+              'Server offline · $time',
+              style: type.caption.copyWith(
+                fontSize: 12,
+                color: palette.inkMuted,
+              ),
             ),
           ),
           rule,
