@@ -32,7 +32,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | HM5 | Task 11: device pass | Sonnet | done | f62f578 |
 | HM6 | Task 12: final review, PR | Opus | done | fe9e057 |
 | 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
-| CH-mock | Browser mockups, approved | Opus | todo | |
+| CH-mock | Browser mockups, approved | Opus | doing | |
 | CH-plan | Implementation plan with segment table | Opus | todo | |
 | CH-build | Per the plan; its device pass re-measures 10.3's card open and Step back (deferred from HM6) | per plan | todo | |
 | 10.5 | Settings as pages (`feat/redesign-settings`) | | | |
@@ -573,3 +573,14 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 
 - 10.3 Home is done. Next: 10.4 Chat, CH-mock on **Opus**, on `feat/redesign-chat` from `feat/redesign-home`.
 - PR #51 (`feat/redesign-home` into `feat/push`): CI passed (Analyze, Test, Android build, Gitleaks); merged at the user's word as 20c220e.
+
+### CH-mock - doing - 2026-12-12 - Opus
+
+- Branch `feat/redesign-chat` created from `feat/redesign-home` (6e09000; PR #51 merged into `feat/push` as 20c220e).
+- Mockup shown: `.superpowers/brainstorm/1897-1797065937/content/chat-v1.html` (local): chat at rest in Graphite and
+  light; the composer as two options (A glass box radius 28, B round pill with the model chip above); working (tool
+  running, tool failed, thinking pill, Stop), steer, queue tray and the busy mode word; approval, failed turn and
+  offline marker; new chat, attachment, dictation, branched; a motion player for send, think and arrive, with reduced
+  motion.
+- Open calls put to the user: composer A or B; decision and failed cards as a coloured edge on glass.
+- Next: the user's verdict on the mockup, then write the approved values into the spec's Chat section.
