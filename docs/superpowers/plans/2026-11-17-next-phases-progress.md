@@ -29,7 +29,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | HM2 | Tasks 5 to 7: list under a frosted bar, search in the bar, composer | Sonnet | done | a11f249 |
 | HM3 | Tasks 8 and 9: launch sequence, card-to-chat open and Step back | Opus | done | eb04954 |
 | HM4 | Task 10: goldens, gallery, design language | Haiku | done | c5d57f7 |
-| HM5 | Task 11: device pass | Sonnet | doing | |
+| HM5 | Task 11: device pass | Sonnet | done | f62f578 |
 | HM6 | Task 12: final review, PR | Opus | todo | |
 | 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
 | CH-mock | Browser mockups, approved | Opus | todo | |
@@ -523,3 +523,16 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 - Phone restored: night mode on, animation scales 1.0. It now has the release build of f62f578, debug re-signed.
 - Next: the user decides on the dropped frames (accept, or an Opus fix) and on the blur, and starts a running chat for
   the lit edge; then mark HM5 done and HM6 (Opus).
+
+### HM5 - Home task 11 - done - 2026-12-12 - Sonnet
+
+- Closed at the user's word, with the 13:55 entry above as the record.
+- Carried open into HM6, neither accepted nor fixed: card open and Step back drop frames on the G45 (Task 11's 60 fps
+  item fails); the lit edge was never seen on the phone (no running chat), so its repaint cost is still unmeasured; the
+  feel by hand was not reported.
+- Next: HM6 (Opus), Task 12: whole-branch review against `feat/redesign-foundation`, then ask about the PR. Rule on
+  the dropped frames there before the PR.
+
+### segment HM5 complete
+
+- Next segment: HM6 on **Opus**, Task 12 of `2026-12-12-redesign-home.md`.
