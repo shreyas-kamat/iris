@@ -825,3 +825,11 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 - Verified: `flutter analyze` clean; full suite had only those 3 failures, then the chat screen (56) and the two goldens
   passed.
 - Next: install the built, debug-signed APK on the G45 (it dropped off adb) and check the keyboard on a new chat.
+
+### CH5 - doing - 2026-12-12 - Sonnet
+
+- Branch `feat/redesign-chat` at 8a51066, matching the log. The G45 is not visible to adb.
+- Correction: the 8a51066 release APK was signed with the personal release certificate, not the debug key. A debug
+  re-signed copy was made in the session scratchpad (`iris-8a51066-debugsigned.apk`), verified as Android Debug.
+- Next: with the G45 attached, `adb install -r` that copy (rebuild and re-sign if the scratchpad is gone), then check the
+  keyboard on a new chat. After it passes, mark CH5 done.
