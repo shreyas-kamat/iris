@@ -29,7 +29,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | HM2 | Tasks 5 to 7: list under a frosted bar, search in the bar, composer | Sonnet | done | a11f249 |
 | HM3 | Tasks 8 and 9: launch sequence, card-to-chat open and Step back | Opus | done | eb04954 |
 | HM4 | Task 10: goldens, gallery, design language | Haiku | done | c5d57f7 |
-| HM5 | Task 11: device pass | Sonnet | todo | |
+| HM5 | Task 11: device pass | Sonnet | doing | |
 | HM6 | Task 12: final review, PR | Opus | todo | |
 | 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
 | CH-mock | Browser mockups, approved | Opus | todo | |
@@ -499,3 +499,27 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 ### segment HM4 complete
 
 - Next segment: HM5 on **Sonnet**, Task 11 of `2026-12-12-redesign-home.md` (device pass on the Moto G45, with the user).
+
+### HM5 - doing - 2026-12-12 13:55 - Sonnet
+
+- Commits: 9af9c7a fix(app): system bar style reaches Android; bottom inset kept without a footer; f62f578 perf(home): no
+  blur behind an opening chat (Task 11)
+- Found and fixed: (1) the HM1 system-bar fix never worked on a device: `MaterialApp` calls
+  `SystemChrome.setSystemUIOverlayStyle` on every build and won over ours. The style is now an `AnnotatedRegion` in
+  `MaterialApp.builder`. (2) `IrisScaffold` removed the body's bottom inset even with no footer, so home's composer got
+  none. Both have tests that failed first.
+- Verified: `flutter analyze` No issues found; `flutter test --exclude-tags live` 2386 passed, 4 skipped (before the
+  blur commit; after it, `conversation_list_screen_test.dart` 70 passed and analyze clean).
+- G45, pass: bars transparent with the right icons, dark and light; composer above the navigation bar; launch plays
+  once (screen recording); scroll with no frame over 17.5 ms (6 runs); search opens in the bar; compact link in the
+  top bar as the hero folds; back by button, back key and edge swipe; reduced motion cuts open and back, two screenshots 1.3 s apart are identical below the status bar.
+- G45, **fail**: card open and Step back drop frames (25 to 50 ms), with and without the blur, so the blur was not the
+  main cost. Profile timeline: UI thread fine; raster thread late (`GPURasterizer::Draw` up to 34 ms; encode and glyph
+  atlas rebuilds up to 23 ms) on Impeller OpenGLES. Blur removed anyway, as Task 11 says; reverting f62f578 restores it.
+  Candidate fix, not tried: a `SnapshotWidget` over home (and perhaps the chat) while the route moves (motion code,
+  Opus per the run book).
+- Not checked: the lit edge (no chat was running); the feel by hand; returning from a chat not replaying the launch
+  was not seen on the phone separately (covered by the Task 8 test; the after-back frames show no replay).
+- Phone restored: night mode on, animation scales 1.0. It now has the release build of f62f578, debug re-signed.
+- Next: the user decides on the dropped frames (accept, or an Opus fix) and on the blur, and starts a running chat for
+  the lit edge; then mark HM5 done and HM6 (Opus).
