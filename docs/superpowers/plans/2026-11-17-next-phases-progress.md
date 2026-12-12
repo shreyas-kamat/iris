@@ -27,10 +27,9 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | HM-plan | Implementation plan with segment table (`2026-12-12-redesign-home.md`) | Opus | done | see journal |
 | HM1 | Tasks 1 to 4: system bars, chat card, list sections, hero and top bar | Sonnet | done | df8d21b |
 | HM2 | Tasks 5 to 7: list under a frosted bar, search in the bar, composer | Sonnet | done | a11f249 |
-| HM3 | Tasks 8 and 9: launch sequence, card-to-chat open and Step back | Opus | todo | |
+| HM3 | Tasks 8 and 9: launch sequence, card-to-chat open and Step back | Opus | done | eb04954 |
 | HM4 | Task 10: goldens, gallery, design language | Haiku | todo | |
 | HM5 | Task 11: device pass | Sonnet | todo | |
-| HM6 | Task 12: review and PR | Opus | todo | |
 | HM6 | Task 12: final review, PR | Opus | todo | |
 | 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
 | CH-mock | Browser mockups, approved | Opus | todo | |
@@ -447,3 +446,35 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 ### segment HM2 complete
 
 - Next segment: HM3 on **Opus**, Tasks 8 and 9 of `2026-12-12-redesign-home.md` (launch sequence, then the card-to-chat open and Step back).
+
+### HM3 - Home tasks 8 and 9 - done - 2026-12-12 - Opus
+
+- Commits:
+  - d7d02b9 feat(home): launch sequence
+  - eb04954 feat(home): a card grows into its chat; Step back
+- Verified: `home_entrance_test.dart` failed 4 of 4 before home was wired, then passed 4 of 4; `page_route_test.dart`
+  failed to compile before `IrisRouteOrigin`, then 14 of 14; the shrink-and-blur home test failed, then passed.
+  `flutter test test/features --exclude-tags live` after Task 8: All tests passed (1158). `flutter test --exclude-tags
+  live` after Task 9: 2361 passed, 4 skipped, 23 failed, all 23 the known goldens (screens, voice settings, welcome and
+  demo; HM4 regenerates them). `flutter analyze`: No issues found.
+- Packages: none
+- Deviations: the "45 ms apart" test checks at 275 ms (slot 3 moving, slot 5 not), because slot 5 starts at 345 ms and
+  the plan's 355 ms check could not hold. The whole-layer fade runs over 0 to 300 ms, not over slot 0 (120 to 420),
+  so the orb (from 40 ms) is not hidden under it; the mockup fades the layer first too. The pop spring as a curve is
+  the Calm curve over 350 ms (it settles in 350 ms with the same critically damped shape). The replay test covers a
+  chat pop and a refresh; a tab change cannot reach `HomeEntrance`, which sits above the tab switch. Home's blur and
+  shade stay in the tree at rest (`ImageFiltered.enabled` false, scale 1, a clear shade) rather than being added
+  while the chat opens, because swapping the tree would rebuild home and lose its scroll; the tests check `enabled`.
+  `chatRoute` now returns `IrisPageRoute<void>` so home can read the route's animation. The archived-from-the-menu
+  test passed before the change and stays as a guard.
+- Decisions for later tasks: `IrisRouteOrigin` and `IrisPageRoute.stepKey` are in `platform_feel.dart`; the grow
+  clip is a `ClipRRect` with a custom clipper, the Step back is a `Transform` keyed `stepKey` under an `Opacity`.
+  A route's first frame is laid out offstage (for heroes), so route tests pump twice before reading it. Home's layer
+  is keyed `home-behind`. Launch slots: 0 greeting, 1 bar, 2 tabs or the first section label, 3 to 6 the first four
+  cards, 7 the composer. Under motion the orb never settles, so home tests with `motion: true` use timed pumps, not
+  `pumpAndSettle`. On the G45 (HM5): check the blur behind an opening chat holds 60 fps; drop it if not (plan Task 11).
+- Next: HM4 (Haiku), Task 10: goldens, gallery, design language.
+
+### segment HM3 complete
+
+- Next segment: HM4 on **Haiku**, Task 10 of `2026-12-12-redesign-home.md` (goldens, gallery, design language).
