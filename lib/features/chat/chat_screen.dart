@@ -1298,7 +1298,10 @@ class _EmptyConversation extends StatelessWidget {
     final type = context.type;
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 40),
+        padding: const EdgeInsets.symmetric(
+          horizontal: IrisSpace.md,
+          vertical: IrisSpace.lg,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1309,49 +1312,36 @@ class _EmptyConversation extends StatelessWidget {
               textAlign: TextAlign.center,
               style: type.serif.copyWith(fontSize: 30, height: 1.1),
             ),
-            const SizedBox(height: IrisSpace.sm),
-            for (final text in suggestions)
-              Padding(
-                padding: const EdgeInsets.only(top: IrisSpace.sm),
-                child: IrisPressable(
-                  onTap: () => onSuggestion(text),
-                  ensureTapTarget: false,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: IrisSpace.lg,
-                      vertical: 13,
-                    ),
-                    decoration: BoxDecoration(
-                      color: palette.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: palette.line,
-                        width: IrisStroke.hairline,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            text,
-                            style: type.body.copyWith(
-                              fontSize: 14,
-                              color: palette.ink,
-                            ),
+            const SizedBox(height: 24),
+            for (final (i, text) in suggestions.indexed) ...[
+              if (i > 0) const SizedBox(height: 12),
+              IrisPressable(
+                onTap: () => onSuggestion(text),
+                scale: .97,
+                ensureTapTarget: false,
+                child: IrisCard(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          text,
+                          style: type.body.copyWith(
+                            fontSize: 15,
+                            color: palette.ink,
                           ),
                         ),
-                        const SizedBox(width: IrisSpace.md),
-                        Icon(
-                          Icons.north_east,
-                          size: IrisSize.iconSmall,
-                          color: palette.inkFaint,
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: IrisSpace.md),
+                      Icon(
+                        Icons.north_east,
+                        size: IrisSize.iconSmall,
+                        color: palette.inkMuted,
+                      ),
+                    ],
                   ),
                 ),
               ),
+            ],
           ],
         ),
       ),

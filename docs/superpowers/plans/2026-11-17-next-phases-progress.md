@@ -673,3 +673,4 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 - Task 5 done: 181 tests in the seven touched and neighbouring files passed; analyze clean. Ruling: the chips, model and ring were moved out of the box already in this task (the pill has no row for them); Task 6 gives them their look. Next: Task 6.
 - Task 6 done: chat widget, ring, screen, attachment, offline, voice and demo tests passed; analyze clean. Rulings: (1) the under-row is 44 high, not 32, so model and ring are full-size targets; (2) offline dims the pill's contents, not the glass, which would lose its blur; (3) voice now stays, dimmed, while offline (it was hidden); (4) the chip's size line is Geist 12, not mono. Next: Task 7.
 - Task 7 done: dictation, voice, chat and demo tests passed (188); analyze clean. Next: Task 8.
+- Task 8 done: chat screen tests passed (48); analyze clean. Next: the whole suite, then close CH2.

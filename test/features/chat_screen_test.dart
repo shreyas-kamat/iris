@@ -17,6 +17,7 @@ import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/data/chat/connection_models.dart';
 import 'package:iris/design/components/glass.dart';
 import 'package:iris/design/components/iris_orb.dart';
+import 'package:iris/design/components/primitives.dart';
 import 'package:iris/design/theme/iris_theme.dart';
 import 'package:iris/design/tokens/palette.dart';
 import 'package:iris/features/chat/attachment_picker.dart';
@@ -300,6 +301,77 @@ void main() {
     await settle(tester);
     await settle(tester);
     expect(find.text('back'), findsOneWidget);
+  });
+
+  testWidgets('a new chat: the orb, the serif line, three glass suggestions', (
+    tester,
+  ) async {
+    await tester.pumpWidget(themed(ChatScreen(backend: backend)));
+    await settle(tester);
+    await settle(tester);
+    expect(
+      tester.widgetList<IrisOrb>(find.byType(IrisOrb)).map((o) => o.size),
+      contains(110),
+    );
+    final line = tester.widget<Text>(find.text('What should we\nwork on?'));
+    expect(line.style!.fontSize, 30);
+    final palette = tester.element(find.byType(ChatScreen)).palette;
+    final cards = find.ancestor(
+      of: find.byIcon(Icons.north_east),
+      matching: find.byType(IrisCard),
+    );
+    expect(cards, findsNWidgets(3));
+    for (final card in tester.widgetList<IrisCard>(cards)) {
+      expect(card.radius, const Radius.circular(28));
+    }
+    for (final icon in tester.widgetList<Icon>(find.byIcon(Icons.north_east))) {
+      expect(icon.color, palette.inkMuted);
+    }
+    final label = tester.widget<Text>(
+      find.descendant(of: cards.first, matching: find.byType(Text)),
+    );
+    expect(label.style!.fontSize, 15);
+    expect(label.style!.color, palette.ink);
+    expect(
+      tester.getRect(cards.at(1)).top - tester.getRect(cards.at(0)).bottom,
+      12,
+    );
+  });
+
+  testWidgets('a new chat at 320 pt and 200% text stays between the ends', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      themed(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 640),
+            textScaler: TextScaler.linear(2),
+            disableAnimations: true,
+          ),
+          child: ChatScreen(backend: backend),
+        ),
+      ),
+    );
+    await settle(tester);
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    final view = tester.getRect(
+      find.ancestor(
+        of: find.text('What should we\nwork on?'),
+        matching: find.byType(SingleChildScrollView),
+      ),
+    );
+    expect(
+      view.bottom,
+      lessThanOrEqualTo(
+        tester.getRect(find.byKey(const ValueKey('composer-pill'))).top,
+      ),
+    );
+    expect(view.top, greaterThan(0));
   });
 
   testWidgets('a new chat starts empty and is created on send', (tester) async {
