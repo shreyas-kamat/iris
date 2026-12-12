@@ -38,7 +38,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | CH2 | Tasks 5 to 8: composer pill and one action, under-row and states, recording bar, new chat | Sonnet | done | 557e91f |
 | CH3 | Task 9: send, think, arrive | Opus | done | dfa2f2a |
 | CH4 | Task 10: goldens, gallery, design language (10.1's B2) | Haiku | done | ab6cbb1 |
-| CH5 | Task 11: device pass (10.1's B3; 10.3's card open, Step back and lit edge) | Sonnet | blocked | see journal |
+| CH5 | Task 11: device pass (10.1's B3; 10.3's card open, Step back and lit edge) | Sonnet | blocked | e4acfc8 |
 | CH6 | Task 12: final review, PR | Opus | todo | |
 | 10.5 | Settings as pages (`feat/redesign-settings`) | | | |
 | ST-mock | Browser mockups of every section page, approved | Opus | todo | |
@@ -764,3 +764,27 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
   lit edge (no running chat); reduced motion; TalkBack. Sending needs a live turn on the user's server.
 - Phone restored: night mode on, font scale 1.0. No message was sent.
 - Next: Opus fixes card open and Step back (test first), then the rest of Task 11 with the user.
+
+### CH5 - blocked - 2026-12-12 17:05 - Opus
+
+- The user answered the 16:20 block in this chat: fix card open and Step back now, and fix the status-bar overlap too.
+- Commits: 6bb857f fix(home): hold home as a picture while a chat opens and steps back; e4acfc8 fix(chat): shade the
+  status bar so the transcript never meets the clock
+- Verified: tests that failed first, then passed: "home is held as a picture only while the chat moves"
+  (`conversation_list_screen_test.dart`), "the status bar is shaded so the transcript never meets the clock"
+  (`chat_screen_test.dart`). 18 chat goldens updated (top 60 px only, checked by eye). `flutter analyze` No issues
+  found. `flutter test --exclude-tags live`: 2444 passed, 4 skipped, 0 failed.
+- G45, release build of e4acfc8 (debug re-signed, data kept), `SurfaceFlinger --latency` as before, two long chats, 5
+  runs each: **open** 0 or 1 frames over 17.5 ms on most runs (was 1 to 14); **Step back** 0 to 2 (was 2 to 11),
+  nearly always exactly one, 25 to 34 ms, 65 to 90 ms after the input. `adb input` takes about that long to arrive,
+  so it is the transition's first frame: home comes back onstage and is drawn once, glass and all, for the snapshot.
+- Tried and reverted (no gain, measured): (1) reading home's list only after the Step back ends; (2) snapshotting the
+  stepping-back chat in `IrisPageRoute` (Step back got worse, up to 34 ms every run). Two attempts on the residue, so
+  stopped per rule 8.
+- Seen on the phone: the status shade works (clock clear over a scrolled card). **New, not fixed:** the row under the
+  composer (model name, context ring) has nothing behind it, so transcript cards scroll through it at the bottom.
+- The phone holds the build with attempt (2), now reverted; reinstall from HEAD before more checks.
+- Next: the user decides on the one first-frame drop per open and Step back (accept, or try keeping home's snapshot
+  from the open alive while the chat is up so Step back reuses it), and whether to shade the under-row. Then the rest
+  of Task 11 with the user (send, reply, 10.1's checks, recording bar, lit edge, reduced motion, TalkBack).
+
