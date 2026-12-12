@@ -33,8 +33,13 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | HM6 | Task 12: final review, PR | Opus | done | fe9e057 |
 | 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
 | CH-mock | Browser mockups, approved | Opus | done | see journal |
-| CH-plan | Implementation plan with segment table | Opus | todo | |
-| CH-build | Per the plan; its device pass re-measures 10.3's card open and Step back (deferred from HM6) | per plan | todo | |
+| CH-plan | Implementation plan with segment table (`2026-12-12-redesign-chat.md`) | Opus | done | see journal |
+| CH1 | Tasks 1 to 4: floating ends and header pill, bubbles and reply, tool cards and thinking pill, decision and failed cards | Sonnet | todo | |
+| CH2 | Tasks 5 to 8: composer pill and one action, under-row and states, recording bar, new chat | Sonnet | todo | |
+| CH3 | Task 9: send, think, arrive | Opus | todo | |
+| CH4 | Task 10: goldens, gallery, design language (10.1's B2) | Haiku | todo | |
+| CH5 | Task 11: device pass (10.1's B3; 10.3's card open, Step back and lit edge) | Sonnet | todo | |
+| CH6 | Task 12: final review, PR | Opus | todo | |
 | 10.5 | Settings as pages (`feat/redesign-settings`) | | | |
 | ST-mock | Browser mockups of every section page, approved | Opus | todo | |
 | ST-plan | Implementation plan with segment table | Opus | todo | |
@@ -604,3 +609,21 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 
 - Next segment: CH-plan on **Opus**: `superpowers:writing-plans` for 10.4 from the spec's Chat section, ending in a
   segment table that replaces the CH-build row.
+
+### CH-plan - Chat implementation plan - done - 2026-12-12 - Opus
+
+- Plan: `docs/superpowers/plans/2026-12-12-redesign-chat.md`, 12 tasks in six segments (CH1 to CH6), from the spec's
+  Chat section and `chat-v1.html` / `chat-v3.html`.
+- Verified: plan self-review against the spec's Chat section (every approved value has a task); file paths checked.
+- Deviations: none from the spec. Calls made in the plan where the spec is silent (the user can overrule): the
+  composer pill keeps radius 28 at every height (round at one line, the approved box when it grows); deny on an
+  approval is a grey glass button, not red (the spec: buttons in ink); the needs-you and failed cards lose their small
+  orb (the mockup has none); the percentage under the composer always shows; slash suggestions float in a frosted card;
+  `IrisScaffold` grows `overlayFooter` so the transcript scrolls under the composer.
+- Decisions for later tasks: CH5 carries 10.1's device checks and 10.3's card open, Step back and lit-edge items; a
+  failing card open or Step back there is `blocked` and its fix (`SnapshotWidget`) is Opus.
+- Next: CH1 (Sonnet), Task 1.
+
+### segment CH-plan complete
+
+- Next segment: CH1 on **Sonnet**: Task 1 of `2026-12-12-redesign-chat.md` (floating ends and the header pill).
