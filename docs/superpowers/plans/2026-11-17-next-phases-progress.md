@@ -37,7 +37,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | CH1 | Tasks 1 to 4: floating ends and header pill, bubbles and reply, tool cards and thinking pill, decision and failed cards | Sonnet | done | 17d9803 |
 | CH2 | Tasks 5 to 8: composer pill and one action, under-row and states, recording bar, new chat | Sonnet | done | 557e91f |
 | CH3 | Task 9: send, think, arrive | Opus | done | dfa2f2a |
-| CH4 | Task 10: goldens, gallery, design language (10.1's B2) | Haiku | todo | |
+| CH4 | Task 10: goldens, gallery, design language (10.1's B2) | Haiku | done | ab6cbb1 |
 | CH5 | Task 11: device pass (10.1's B3; 10.3's card open, Step back and lit edge) | Sonnet | todo | |
 | CH6 | Task 12: final review, PR | Opus | todo | |
 | 10.5 | Settings as pages (`feat/redesign-settings`) | | | |
@@ -722,3 +722,19 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 ### segment CH3 complete
 
 - Next segment: CH4 on **Haiku**: Task 10 of `2026-12-12-redesign-chat.md` (goldens, gallery, design language; 10.1's B2).
+
+### CH4 - Chat task 10: goldens, gallery, design language - done - 2026-12-12 - Haiku
+
+- Commits: ab6cbb1 test(chat): goldens, gallery and design language for the new chat
+- Verified: `flutter test --exclude-tags live` before the change: 2412 passed, 30 failed (all 30 goldens: gallery 7, screens 16, welcome/demo 3, GenUI data and more 4).
+- Verified: `flutter test --update-goldens` on those four files: 71 passed; then the full run: 2442 passed, 4 skipped, 0 failed.
+- Verified: `flutter analyze` No issues found.
+- Verified by eye against the approved values: the header pill frosted with grey "Ready" and "Needs you" in state colour; glass bubble and ink reply; glass code block with grey Geist labels; tool cards; the under-row (model left, percentage and ring right) and the needs-you card's coloured edge (dark, context golden); the new chat with the serif line and glass suggestions.
+- Packages: none
+- Deviations: (1) the gallery's Chat section has no approval card: there is no public approval TranscriptItem to build it from; (2) the plain-chat goldens set no model or context, so the row under the pill is empty in them; the context golden shows it.
+- Decisions for later tasks: (1) CH5 device pass: the CH1 to CH3 device items (the offline pill, the 44 under-row, the level meter, send rise, reply fade, the bubble handoff, a queued message's tag, a display whose root is a Stack of Cards, 10.3's card open and Step back). (2) In the needs-you golden the sudo password field's placeholder reads like mono; the plan limits mono to code, tool names, arguments and commands. Check on the device pass.
+- Next: CH5 (Sonnet), Task 11.
+
+### segment CH4 complete
+
+- Next segment: CH5 on **Sonnet**: Task 11 of `2026-12-12-redesign-chat.md` (device pass on the Moto G45, with the user).
