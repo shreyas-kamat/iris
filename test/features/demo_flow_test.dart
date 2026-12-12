@@ -67,6 +67,8 @@ void main() {
     expect(find.text('Check disk space on my server'), findsOneWidget);
     // The first-run voice tags sit over the prompts for 8 s; let them clear.
     await tester.pump(const Duration(seconds: 9));
+    // The list learns the shorter composer's height on the next frame.
+    await tester.pump();
     await tester.tap(find.text("Summarise this week's GitHub issues"));
     for (var i = 0; i < 60; i++) {
       await tester.pump(const Duration(milliseconds: 200));

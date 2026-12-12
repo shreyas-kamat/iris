@@ -34,7 +34,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
 | CH-mock | Browser mockups, approved | Opus | done | see journal |
 | CH-plan | Implementation plan with segment table (`2026-12-12-redesign-chat.md`) | Opus | done | see journal |
-| CH1 | Tasks 1 to 4: floating ends and header pill, bubbles and reply, tool cards and thinking pill, decision and failed cards | Sonnet | doing | |
+| CH1 | Tasks 1 to 4: floating ends and header pill, bubbles and reply, tool cards and thinking pill, decision and failed cards | Sonnet | done | 17d9803 |
 | CH2 | Tasks 5 to 8: composer pill and one action, under-row and states, recording bar, new chat | Sonnet | todo | |
 | CH3 | Task 9: send, think, arrive | Opus | todo | |
 | CH4 | Task 10: goldens, gallery, design language (10.1's B2) | Haiku | todo | |
@@ -645,3 +645,25 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
   `IrisPlane.overlay` through five cards; (2) a clarify card's one ink button is its first choice, and "Answer" is ink
   only when there are no choices. Also: the settled line's detail and the secret note are Geist, not mono; "Try again"
   on the missed-dictation note is ink. Next: the whole suite, then close CH1.
+
+### CH1 - Chat tasks 1 to 4 - done - 2026-12-12 - Sonnet
+
+- Commits: faf3e72 frosted header pill; 3fc01ae glass bubbles, reply in ink, glass code blocks; 80a392e glass tool
+  cards and thinking pill; 17d9803 decision and failed cards; plus this entry with a test fix in
+  `demo_flow_test.dart` (one more frame after the voice tags go).
+- Verified: `flutter analyze` No issues found.
+- Verified: `flutter test --exclude-tags live`: 2386 passed, 4 skipped, 31 failed: 30 goldens (gallery, screens,
+  welcome/demo, and `features/genui/open_ui_view_golden_test.dart` data and more) and the demo flow test, then fixed
+  (`demo_flow_test.dart` 10 passed). The goldens are Task 10's.
+- Packages: none
+- Deviations: the rulings in the CH1 doing entry above.
+- Decisions for later tasks: (1) `themed()` reports 390x844 while the test surface is 800x600; set `tester.view` when a
+  test taps something placed by MediaQuery. (2) The transcript's padding follows the footer one frame late; pump once
+  more in tests after the footer changes height. (3) Task 10 must also regenerate the GenUI goldens. (4) Do not run
+  `dart format` on whole folders; much of the repo is unformatted. (5) Device pass: look at a display whose root is a
+  Stack of Cards (glass in glass).
+
+### segment CH1 complete
+
+- Next segment: CH2 on **Sonnet**: Task 5 of `2026-12-12-redesign-chat.md` (composer pill and one action button).
+
