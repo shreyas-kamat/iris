@@ -28,7 +28,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | HM1 | Tasks 1 to 4: system bars, chat card, list sections, hero and top bar | Sonnet | done | df8d21b |
 | HM2 | Tasks 5 to 7: list under a frosted bar, search in the bar, composer | Sonnet | done | a11f249 |
 | HM3 | Tasks 8 and 9: launch sequence, card-to-chat open and Step back | Opus | done | eb04954 |
-| HM4 | Task 10: goldens, gallery, design language | Haiku | todo | |
+| HM4 | Task 10: goldens, gallery, design language | Haiku | done | c5d57f7 |
 | HM5 | Task 11: device pass | Sonnet | todo | |
 | HM6 | Task 12: final review, PR | Opus | todo | |
 | 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
@@ -478,3 +478,24 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 ### segment HM3 complete
 
 - Next segment: HM4 on **Haiku**, Task 10 of `2026-12-12-redesign-home.md` (goldens, gallery, design language).
+
+### HM4 - doing - 2026-12-12 11:40 - Haiku
+
+- Next: Task 10 of `2026-12-12-redesign-home.md` (goldens, gallery, design language). Starting from clean tree on `feat/redesign-home` at 82b6966.
+
+### HM4 - Home task 10 - done - 2026-12-12 11:55 - Haiku
+
+- Commits: c5d57f7 test(home): goldens, gallery and design language for the new home
+- Verified: `flutter test --exclude-tags live -r json` before the update: 23 failed, all in the known home, settings, archived, usage, voice E1a, demo and welcome goldens (the list HM3 recorded)
+- Verified: `flutter test --update-goldens` on `screens_golden_test.dart`, `welcome_demo_golden_test.dart`, `voice_golden_test.dart` and `gallery_golden_test.dart`: exit 0
+- Verified: the regenerated home goldens, viewed against `home-v3.html`: `screen_home_dark.png` (glass cards, no Live section, grey hero line, frosted top bar with search, frosted composer), `screen_home_pinned_running_dark.png` (Pinned and Recent, running card with lit edge and "Working"), `screen_home_search_dark.png` (search in the bar, matches underlined, Cancel)
+- Verified: `flutter test --exclude-tags live` after the update: exit 0, 2599 passed, 4 skipped, 0 failed
+- Verified: `flutter analyze`: first run 2 directive-ordering infos (my new imports), fixed; second run No issues found
+- Packages: none
+- Deviations: (1) `voice_golden_test.dart` was regenerated too, though Task 10 names only the screens and welcome/demo files: its voice E1a goldens failed in the baseline, and FD4 regenerated the same seven golden files; they are now `voice_e1a_*.png`. (2) `welcome, light` failed in the baseline run but its PNG did not change on regeneration, and the final full run passed; not investigated further. (3) The plan's "Live section gone" in `docs/design-language.md`: the doc had no Live section; the change is one added sentence in the motion bullet for home's launch, open and Step back. (4) The gallery "Home" entry is three `ConversationRow`s (resting, running with `LiveStatus` working, held with `lifted`); the gallery golden was regenerated for it.
+- Decisions for later tasks: the home search golden now opens search through `openSearch` before typing (the bar's Search button). Usage overrides are still set on that case; the usage rows no longer appear on home.
+- Next: HM5 (Sonnet), Task 11: device pass on the Moto G45 with the user (60 fps, launch, open and back, reduced motion, light and dark). The blur behind an opening chat is to be dropped if it does not hold 60 fps.
+
+### segment HM4 complete
+
+- Next segment: HM5 on **Sonnet**, Task 11 of `2026-12-12-redesign-home.md` (device pass on the Moto G45, with the user).
