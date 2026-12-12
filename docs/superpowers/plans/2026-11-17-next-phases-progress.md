@@ -30,7 +30,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | HM3 | Tasks 8 and 9: launch sequence, card-to-chat open and Step back | Opus | done | eb04954 |
 | HM4 | Task 10: goldens, gallery, design language | Haiku | done | c5d57f7 |
 | HM5 | Task 11: device pass | Sonnet | done | f62f578 |
-| HM6 | Task 12: final review, PR | Opus | todo | |
+| HM6 | Task 12: final review, PR | Opus | doing | fe9e057 |
 | 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
 | CH-mock | Browser mockups, approved | Opus | todo | |
 | CH-plan | Implementation plan with segment table | Opus | todo | |
@@ -536,3 +536,24 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 ### segment HM5 complete
 
 - Next segment: HM6 on **Opus**, Task 12 of `2026-12-12-redesign-home.md`.
+
+### HM6 - doing - 2026-12-12 - Opus
+
+- Commits: fe9e057 fix(home): refresh spinner in ink; usage page no longer says on home (Task 12)
+- Review: self-review of `git diff feat/redesign-foundation...HEAD -- lib` against the spec's Home section and the
+  plan's Global Constraints and Review Focus (no subagents, per the user's rule). Two gaps found and fixed, each with a
+  test that failed first: (1) home's pull-to-refresh spinner used `palette.accent` (Global Constraints: nothing on home
+  uses the accent); now `palette.ink` ("pull to refresh spins in ink, not the accent"). (2) the usage page's group was
+  still titled "Shown on home" (Task 3: the words must not say "on home"); now "Shown first" ("nothing on the page says
+  the usage is on home"). The two usage settings goldens regenerated for the new title and viewed.
+- Checked, no change: no mono, no accent elsewhere on home, the card, hero, bar, search, composer and section values
+  match the plan; the route keeps only the rect (Review Focus 3); back closes search (4); `liveWordOf` covers every
+  `LiveStatus` value.
+- Verified: `flutter test --exclude-tags live` 2386 passed, 4 skipped, 2 failed (the two usage settings goldens, then
+  regenerated; `screens_golden_test.dart` 50 passed); `flutter analyze` No issues found.
+- Deferred minor: `dart format` would reflow `design_gallery.dart`, `screens_golden_test.dart` and
+  `usage_settings_screen_test.dart` (much of the repo is the same; CI does not check format).
+- Open, for the user: the dropped frames on card open and Step back on the G45 (HM5: raster thread, 25 to 50 ms, with
+  and without the blur). Accept for now, or an Opus fix (a `SnapshotWidget` over home while the route moves) before the
+  PR. Then whether to push and open the PR.
+- Next: the user's ruling on the dropped frames, then the PR question.
