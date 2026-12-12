@@ -38,7 +38,7 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | CH2 | Tasks 5 to 8: composer pill and one action, under-row and states, recording bar, new chat | Sonnet | done | 557e91f |
 | CH3 | Task 9: send, think, arrive | Opus | done | dfa2f2a |
 | CH4 | Task 10: goldens, gallery, design language (10.1's B2) | Haiku | done | ab6cbb1 |
-| CH5 | Task 11: device pass (10.1's B3; 10.3's card open, Step back and lit edge) | Sonnet | todo | |
+| CH5 | Task 11: device pass (10.1's B3; 10.3's card open, Step back and lit edge) | Sonnet | blocked | see journal |
 | CH6 | Task 12: final review, PR | Opus | todo | |
 | 10.5 | Settings as pages (`feat/redesign-settings`) | | | |
 | ST-mock | Browser mockups of every section page, approved | Opus | todo | |
@@ -738,3 +738,29 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 ### segment CH4 complete
 
 - Next segment: CH5 on **Sonnet**: Task 11 of `2026-12-12-redesign-chat.md` (device pass on the Moto G45, with the user).
+
+### CH5 - doing - 2026-12-12 - Sonnet
+
+- Branch `feat/redesign-chat` at a208e8b, matching the log. Moto G45 attached (ZN4226ZPW5).
+- Next: release build, install on the G45, run Task 11's checklist.
+
+### CH5 - blocked - 2026-12-12 16:20 - Sonnet
+
+- Commits: none (no code changed). Release build of a208e8b, debug re-signed, installed on the G45 with data kept.
+- Frame times from `SurfaceFlinger --latency`, over = above 17.5 ms. The buffer holds 127 frames (about 1 s at
+  120 Hz), so clear, act and dump in one `adb shell` command, dumping 0.5 to 0.6 s after the input. A longer wait
+  evicts the start of a transition and reads as a false pass.
+- **Fail: card open and Step back** (10.3's carried item), 5 runs each on one long chat: open had 1 to 14 frames over
+  per run (worst 33.5 to 33.8 ms), Step back 2 to 11 (worst 33.8 ms). Per Task 11 this is `blocked`: the next step is a
+  `SnapshotWidget` over home while the route moves, on **Opus**.
+- Pass: scrolling the long chat under the frosted header and composer, 6 runs, no frame over 17.5 ms; mic becomes send
+  as you type and back when cleared; voice mode steps aside and returns; long text grows the pill; the keyboard carries
+  it and the newest reply stays visible; light and dark; 200% text in the chat with no overflow (title ellipsised).
+- Seen, not fixed: (1) the transcript scrolls behind the status bar with nothing between them, so card text and the
+  clock overlap, dark and light; (2) on a reopened chat the model name appears only once the resume returns (absent for
+  more than 8 s) and no context percentage or ring showed at all, probably because the server sends no context until a
+  turn runs (not verified).
+- Not checked: send rise, reply fade and no replay on reopening; all of 10.1's checks; the recording bar and level; the
+  lit edge (no running chat); reduced motion; TalkBack. Sending needs a live turn on the user's server.
+- Phone restored: night mode on, font scale 1.0. No message was sent.
+- Next: Opus fixes card open and Step back (test first), then the rest of Task 11 with the user.
