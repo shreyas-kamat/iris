@@ -82,7 +82,8 @@ class IrisScaffold extends StatelessWidget {
               child: MediaQuery.removePadding(
                 context: context,
                 removeTop: true,
-                removeBottom: true,
+                // Only a footer consumes the bottom inset; without one the body needs it.
+                removeBottom: footer != null,
                 child: Column(
                   children: [
                     Expanded(child: body),
@@ -126,7 +127,7 @@ class IrisScaffold extends StatelessWidget {
             // The header and footer have already accounted for these; leaving
             // them in would pad the body a second time.
             removeTop: header != null,
-            removeBottom: true,
+            removeBottom: footer != null,
             child: body,
           ),
         ),

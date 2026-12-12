@@ -59,10 +59,6 @@ class IrisApp extends ConsumerWidget {
           MediaQuery.platformBrightnessOf(context),
         );
 
-        // The status bar belongs to the page it sits on, so its icon brightness
-        // follows the resolved theme rather than the platform's.
-        SystemChrome.setSystemUIOverlayStyle(irisSystemBars(dark: theme.isDark));
-
         return MaterialApp(
           title: 'Iris',
           // For a tap on a notification, which opens a screen from outside any widget.
@@ -79,22 +75,28 @@ class IrisApp extends ConsumerWidget {
           // ancestor for text to render normally — without one every Text gets
           // the yellow "missing material" underline. Transparent, so it
           // contributes nothing but that.
-          builder: (context, navigator) => AnimatedIrisTheme(
-            data: theme,
-            // Hosts the person said to load images from without asking.
-            child: ImageHostScope(
-              hosts: ref.watch(imageHostsProvider),
-              onAllow: ref.read(imageHostsProvider.notifier).allow,
-              child: _SavedImages(
-                child: _OfflineHost(
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: navigator,
+          // The bars are declared as a region, not set from build: MaterialApp calls
+          // SystemChrome itself on every build and would win.
+          builder: (context, navigator) =>
+              AnnotatedRegion<SystemUiOverlayStyle>(
+                value: irisSystemBars(dark: theme.isDark),
+                child: AnimatedIrisTheme(
+                  data: theme,
+                  // Hosts the person said to load images from without asking.
+                  child: ImageHostScope(
+                    hosts: ref.watch(imageHostsProvider),
+                    onAllow: ref.read(imageHostsProvider.notifier).allow,
+                    child: _SavedImages(
+                      child: _OfflineHost(
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: navigator,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
           home: ServerGate(
             // Conversations are home; the link status screen opens from the
             // list's header.

@@ -55,4 +55,32 @@ void main() {
     await tester.pump();
     expect(extent.value, 60);
   });
+
+  testWidgets('a floating header leaves the body its bottom inset', (
+    tester,
+  ) async {
+    late EdgeInsets inner;
+    await tester.pumpWidget(
+      themed(
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(padding: const EdgeInsets.only(bottom: 24)),
+            child: IrisScaffold(
+              overlayHeader: true,
+              header: const SizedBox(height: 60),
+              body: Builder(
+                builder: (context) {
+                  inner = MediaQuery.paddingOf(context);
+                  return const SizedBox();
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(inner.bottom, 24);
+  });
 }
