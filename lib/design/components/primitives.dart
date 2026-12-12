@@ -74,10 +74,14 @@ class IrisCard extends StatelessWidget {
     this.radius = IrisRadius.card,
     this.accent,
     this.live,
+    this.bright = false,
     super.key,
   });
 
   final Widget child;
+
+  /// The brighter glass, for a card held under its action sheet.
+  final bool bright;
 
   /// Only [IrisPlane.overlay] changes the look: it floats, so it is frosted.
   final IrisPlane plane;
@@ -100,6 +104,7 @@ class IrisCard extends StatelessWidget {
         borderRadius: borderRadius,
         padding: padding,
         frosted: frosted,
+        bright: bright,
         child: child,
       );
     }
@@ -107,6 +112,7 @@ class IrisCard extends StatelessWidget {
       borderRadius: borderRadius,
       padding: padding,
       frosted: frosted,
+      bright: bright,
       border: accent?.withValues(alpha: 0.45),
       child: child,
     );
@@ -120,6 +126,7 @@ class _LitGlass extends StatefulWidget {
     required this.borderRadius,
     required this.padding,
     required this.frosted,
+    required this.bright,
     required this.child,
   });
 
@@ -127,6 +134,7 @@ class _LitGlass extends StatefulWidget {
   final BorderRadius borderRadius;
   final EdgeInsetsGeometry padding;
   final bool frosted;
+  final bool bright;
   final Widget child;
 
   @override
@@ -178,6 +186,7 @@ class _LitGlassState extends State<_LitGlass>
             borderRadius: widget.borderRadius,
             padding: widget.padding,
             frosted: widget.frosted,
+            bright: widget.bright,
             border: widget.color.withValues(alpha: _alpha.value),
             child: child!,
           ),

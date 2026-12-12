@@ -15,8 +15,16 @@ import 'package:iris/core/result.dart';
 import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/rpc/dashboard_session.dart';
+import 'package:iris/demo/demo_mode.dart';
+import 'package:iris/design/components/controls.dart';
+import 'package:iris/design/components/glass.dart';
+import 'package:iris/design/components/iris_orb.dart';
+import 'package:iris/design/components/primitives.dart';
+import 'package:iris/design/components/send_glyph.dart';
+import 'package:iris/design/components/settings_list.dart';
 import 'package:iris/design/theme/iris_theme.dart';
 import 'package:iris/design/tokens/palette.dart';
+import 'package:iris/design/tokens/typography.dart';
 import 'package:iris/features/chat/chat_screen.dart';
 import 'package:iris/features/chat/conversation_list_screen.dart';
 import 'package:iris/features/chat/conversation_search.dart';
@@ -36,6 +44,9 @@ void main() {
     int? total,
     List<AgentProfile> profiles = const [],
     List<Override> overrides = const [],
+    bool loading = false,
+    LinkPhase phase = LinkPhase.live,
+    bool motion = false,
   }) => ProviderScope(
     overrides: [
       activeServerProvider.overrideWithValue(
@@ -45,24 +56,78 @@ void main() {
           label: 'Home',
         ),
       ),
-      activeLinkProvider.overrideWith(
-        (ref) => Stream.value(const LinkState(LinkPhase.live)),
-      ),
+      activeLinkProvider.overrideWith((ref) => Stream.value(LinkState(phase))),
       activeChatProvider.overrideWith((ref) async => backend),
       conversationsProvider.overrideWith(
-        (ref) async => ConversationPage(
-          items: conversations,
-          total: total ?? conversations.length,
-        ),
+        (ref) async => loading
+            ? Completer<ConversationPage?>().future
+            : ConversationPage(
+                items: conversations,
+                total: total ?? conversations.length,
+              ),
       ),
       profilesProvider.overrideWith((ref) async => profiles),
       ...overrides,
     ],
-    child: themed(const ConversationListScreen()),
+    child: themed(const ConversationListScreen(), motion: motion),
   );
 
   Future<void> settle(WidgetTester tester) =>
       tester.pump(const Duration(milliseconds: 50));
+
+  group('a chat opened from a card', () {
+    Transform behind(WidgetTester tester) =>
+        tester.widget<Transform>(find.byKey(const ValueKey('home-behind')));
+    Future<void> popChat(WidgetTester tester) async {
+      unawaited(
+        Navigator.of(tester.element(find.byType(ChatScreen))).maybePop(),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+    }
+
+    testWidgets('home shrinks behind it, and returns', (tester) async {
+      await tester.pumpWidget(
+        home(const [
+          ConversationSummary(id: 'a', title: 'Fix the build'),
+        ], motion: true),
+      );
+      await tester.pump(const Duration(milliseconds: 1100));
+      expect(behind(tester).transform.entry(0, 0), 1);
+
+      await tester.tap(find.text('Fix the build'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 550));
+      expect(behind(tester).transform.entry(0, 0), closeTo(.94, 1e-6));
+
+      await popChat(tester);
+      expect(behind(tester).transform.entry(0, 0), 1);
+    });
+
+    testWidgets('archived from the chat menu, it still steps back cleanly', (
+      tester,
+    ) async {
+      final items = [
+        const ConversationSummary(id: 'a', title: 'Fix the build'),
+      ];
+      await tester.pumpWidget(home(items, motion: true));
+      await tester.pump(const Duration(milliseconds: 1100));
+      await tester.tap(find.text('Fix the build'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      final menu = tester.widget<ChatScreen>(find.byType(ChatScreen)).menu!;
+      expect(await menu.onArchive(), isTrue);
+      items.clear();
+      await popChat(tester);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ChatScreen), findsNothing);
+      expect(find.text('Fix the build'), findsNothing);
+    });
+  });
 
   testWidgets('the archive toast stays five seconds', (tester) async {
     await tester.pumpWidget(
@@ -134,8 +199,8 @@ void main() {
   testWidgets('the header names the server and the link', (tester) async {
     await tester.pumpWidget(home(const []));
     await settle(tester);
-    // The gateway line names the host of the server and the link headline.
-    expect(find.text('h.example · Connected'), findsOneWidget);
+    // One grey line: ready when the link is up, with the host.
+    expect(find.text('Iris is ready · h.example'), findsOneWidget);
   });
 
   testWidgets('lists conversations with when and where they started', (
@@ -154,7 +219,7 @@ void main() {
     );
     await settle(tester);
     expect(find.text('Fix the build'), findsOneWidget);
-    expect(find.text('3h ago · telegram · 12 messages'), findsOneWidget);
+    expect(find.text('3h ago · telegram'), findsOneWidget);
   });
 
   testWidgets('an empty profile invites a first conversation', (tester) async {
@@ -235,7 +300,7 @@ void main() {
     expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
   });
 
-  testWidgets('the usage strip sits under the hero when a provider reports', (
+  testWidgets('home shows no usage rows even when a provider reports', (
     tester,
   ) async {
     backend.modelOptionsResult = const Ok(
@@ -256,7 +321,118 @@ void main() {
     );
     await tester.pumpWidget(home(const []));
     await tester.pumpAndSettle();
-    expect(find.text('OpenAI Codex'), findsOneWidget);
+    expect(find.text('OpenAI Codex'), findsNothing);
+  });
+
+  test('the hero line says ready and the host when live, else the link', () {
+    expect(
+      homeLinkLine(live: true, headline: 'Connected', host: 'h.example'),
+      'Iris is ready · h.example',
+    );
+    expect(
+      homeLinkLine(live: false, headline: 'Reconnecting', host: 'h.example'),
+      'Reconnecting · h.example',
+    );
+    expect(
+      homeLinkLine(live: true, headline: 'Connected', host: ''),
+      'Iris is ready',
+    );
+  });
+
+  testWidgets('the hero has the orb, the serif greeting at 34 and no mono', (
+    tester,
+  ) async {
+    await tester.pumpWidget(home(const []));
+    await settle(tester);
+    expect(tester.getSize(find.byType(IrisOrb)).width, 84);
+    final greeting = tester.widget<Text>(find.textContaining(RegExp('^Good ')));
+    expect(greeting.style!.fontSize, 34);
+    expect(greeting.style!.fontFamily, IrisFonts.serif);
+    final mono = find.byWidgetPredicate(
+      (w) => w is Text && w.style?.fontFamily == IrisFonts.mono,
+    );
+    expect(mono, findsNothing);
+    expect(find.textContaining(RegExp(r'\d+ conversations')), findsNothing);
+  });
+
+  testWidgets(
+    'the top bar has search and settings at 44, and a grey Demo chip',
+    (tester) async {
+      await tester.pumpWidget(
+        home(const [], overrides: [demoModeProvider.overrideWithValue(true)]),
+      );
+      await settle(tester);
+      for (final icon in [Icons.search, Icons.tune]) {
+        final button = find.ancestor(
+          of: find.byIcon(icon),
+          matching: find.byType(IrisCircleButton),
+        );
+        expect(tester.getSize(button), const Size(44, 44));
+      }
+      final palette = tester.element(find.text('Demo')).palette;
+      expect(
+        tester.widget<Text>(find.text('Demo')).style!.color,
+        palette.inkMuted,
+      );
+    },
+  );
+
+  testWidgets(
+    'the profile pill reads Profile over the name, chevron with several',
+    (tester) async {
+      await tester.pumpWidget(
+        home(
+          const [],
+          profiles: const [
+            AgentProfile(name: 'default', isDefault: true),
+            AgentProfile(name: 'ananta'),
+          ],
+        ),
+      );
+      await settle(tester);
+      final palette = tester.element(find.text('Profile')).palette;
+      expect(tester.widget<Text>(find.text('Profile')).style!.fontSize, 12);
+      final name = tester.widget<Text>(find.text('default')).style!;
+      expect(name.fontSize, 15);
+      expect(name.fontWeight, FontWeight.w500);
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+      final tinted = find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration! as BoxDecoration).color == palette.accentQuiet,
+      );
+      expect(tinted, findsNothing);
+    },
+  );
+
+  testWidgets('a link in trouble colours its word; connecting does not', (
+    tester,
+  ) async {
+    Future<Color?> lineColour(LinkPhase phase) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(home(const [], phase: phase));
+      await settle(tester);
+      return tester.widget<Text>(find.textContaining('h.example')).style?.color;
+    }
+
+    final retrying = await lineColour(LinkPhase.retrying);
+    final connecting = await lineColour(LinkPhase.connecting);
+    final palette = tester.element(find.byType(ConversationListScreen)).palette;
+    expect(retrying, palette.colorFor(AgentState.offline));
+    expect(connecting, palette.inkMuted);
+  });
+
+  testWidgets('pull to refresh spins in ink, not the accent', (tester) async {
+    await tester.pumpWidget(
+      home(const [ConversationSummary(id: 'a', title: 'Fix the build')]),
+    );
+    await settle(tester);
+    final palette = tester.element(find.byType(RefreshIndicator)).palette;
+    expect(
+      tester.widget<RefreshIndicator>(find.byType(RefreshIndicator)).color,
+      palette.ink,
+    );
   });
 
   group('the bar folds in the hero', () {
@@ -325,6 +501,162 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(LinkStatusScreen), findsOneWidget);
+    });
+  });
+
+  group('the list passes under the bar', () {
+    final rows = [
+      for (var i = 0; i < 20; i++)
+        ConversationSummary(id: '$i', title: 'Conversation $i'),
+    ];
+
+    testWidgets(
+      'the bar is clear at rest and frosted once the hero is under it',
+      (tester) async {
+        await tester.pumpWidget(home(rows));
+        await settle(tester);
+        expect(find.byKey(const Key('home-bar-frost')), findsNothing);
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('home-bar-frost')), findsOneWidget);
+      },
+    );
+
+    testWidgets('at 200% text the hero starts below the bar', (tester) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(390, 844),
+            disableAnimations: true,
+            textScaler: TextScaler.linear(2),
+          ),
+          child: home(rows),
+        ),
+      );
+      await settle(tester);
+      await tester.pump();
+      final bar = tester.getBottomLeft(find.byType(IrisCircleButton).first).dy;
+      expect(
+        tester.getTopLeft(find.byType(IrisOrb)).dy,
+        greaterThanOrEqualTo(bar),
+      );
+    });
+
+    testWidgets('offline, the line sits under the bar and the hero below it', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            activeServerProvider.overrideWithValue(
+              const ServerConfig(
+                id: 's',
+                baseUrl: 'https://h.example',
+                label: 'Home',
+              ),
+            ),
+            activeLinkProvider.overrideWith(
+              (ref) => Stream.value(const LinkState(LinkPhase.live)),
+            ),
+            activeChatProvider.overrideWith((ref) async => backend),
+            conversationsProvider.overrideWith(
+              (ref) async => ConversationPage(items: rows, total: rows.length),
+            ),
+            profilesProvider.overrideWith(
+              (ref) async => const <AgentProfile>[],
+            ),
+          ],
+          child: themed(const ConversationListScreen(), offline: true),
+        ),
+      );
+      await settle(tester);
+      await tester.pump();
+      final line = find.text('Offline · saved 2h ago');
+      expect(line, findsOneWidget);
+      final bar = tester.getBottomLeft(find.byType(IrisCircleButton).first).dy;
+      expect(tester.getTopLeft(line).dy, greaterThanOrEqualTo(bar));
+      expect(
+        tester.getTopLeft(find.byType(IrisOrb)).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(line).dy),
+      );
+    });
+  });
+
+  group('the composer', () {
+    final rows = [
+      for (var i = 0; i < 12; i++)
+        ConversationSummary(id: '$i', title: 'Conversation $i'),
+    ];
+    final palette = IrisThemeData(
+      skin: IrisSkin.graphite,
+      isDark: true,
+    ).palette;
+
+    Finder pill() => find.ancestor(
+      of: find.text('Ask Iris anything…'),
+      matching: find.byType(IrisGlassBox),
+    );
+
+    testWidgets('is a frosted pill with a near-white send circle', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(390, 844)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(home(rows));
+      await settle(tester);
+      final box = tester.widget<IrisGlassBox>(pill());
+      expect(box.frosted, isTrue);
+      final rect = tester.getRect(pill());
+      expect(rect.height, 56);
+      expect(rect.left, 16);
+      expect(rect.right, 390 - 16);
+      expect(rect.bottom, 844 - 22);
+      final circle = find.ancestor(
+        of: find.byType(SendGlyph),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).color == palette.ink,
+        ),
+      );
+      expect(circle, findsOneWidget);
+      expect(tester.getSize(circle), const Size(40, 40));
+      expect(
+        tester.widget<SendGlyph>(find.byType(SendGlyph)).color,
+        palette.inkInverse,
+      );
+      expect(
+        tester.widget<Text>(find.text('Ask Iris anything…')).style!.color,
+        palette.inkMuted,
+      );
+      expect(find.bySemanticsLabel('New conversation'), findsOneWidget);
+    });
+
+    testWidgets('is half there while the link is not up', (tester) async {
+      await tester.pumpWidget(home(rows, phase: LinkPhase.connecting));
+      await settle(tester);
+      final opacity = tester.widget<Opacity>(
+        find.ancestor(of: pill(), matching: find.byType(Opacity)).first,
+      );
+      expect(opacity.opacity, .5);
+    });
+
+    testWidgets('the last card scrolls clear of the composer', (tester) async {
+      tester.view
+        ..physicalSize = const Size(390, 844)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(home(rows));
+      await settle(tester);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -6000));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getBottomLeft(find.text('Archived')).dy,
+        lessThanOrEqualTo(tester.getTopLeft(pill()).dy - 12),
+      );
     });
   });
 
@@ -544,6 +876,131 @@ void main() {
     });
   });
 
+  group('search in the bar', () {
+    final rows = [
+      const ConversationSummary(id: 'a', title: 'Fix the build'),
+      const ConversationSummary(id: 'b', title: 'Plan the week'),
+    ];
+
+    testWidgets('the search button swaps the bar for a field and Cancel', (
+      tester,
+    ) async {
+      await tester.pumpWidget(home(rows));
+      await settle(tester);
+      expect(find.byType(SearchField), findsNothing);
+      await openSearch(tester);
+      expect(find.byType(SearchField), findsOneWidget);
+      final editable = tester.widget<EditableText>(find.byType(EditableText));
+      expect(editable.focusNode.hasFocus, isTrue);
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.bySemanticsLabel('Settings'), findsNothing);
+      expect(find.byType(IrisOrb), findsNothing);
+      expect(find.text('Recent'), findsNothing);
+    });
+
+    testWidgets(
+      'Cancel clears the query, closes search and restores the list',
+      (tester) async {
+        await tester.pumpWidget(home(rows));
+        await settle(tester);
+        await openSearch(tester);
+        await tester.enterText(find.byType(EditableText), 'plan');
+        await tester.pump();
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SearchField), findsNothing);
+        expect(find.text('Recent'), findsOneWidget);
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(ConversationListScreen)),
+        );
+        expect(container.read(searchScopeProvider), SearchScope.here);
+      },
+    );
+
+    testWidgets('system back closes search before it leaves home', (
+      tester,
+    ) async {
+      await tester.pumpWidget(home(rows));
+      await settle(tester);
+      await openSearch(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchField), findsNothing);
+      expect(find.byType(ConversationListScreen), findsOneWidget);
+    });
+
+    testWidgets('recent searches are glass chips and Clear is grey', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        home(
+          rows,
+          overrides: [
+            recentSearchesProvider.overrideWith(
+              () => _RecentAlready(['heartbeat']),
+            ),
+          ],
+        ),
+      );
+      await settle(tester);
+      await openSearch(tester);
+      expect(
+        find.ancestor(
+          of: find.text('heartbeat'),
+          matching: find.byType(IrisGlassBox),
+        ),
+        findsOneWidget,
+      );
+      final clear = tester.widget<Text>(find.text('Clear'));
+      final palette = IrisThemeData(
+        skin: IrisSkin.graphite,
+        isDark: true,
+      ).palette;
+      expect(clear.style!.color, palette.inkMuted);
+    });
+
+    testWidgets('hits are cards and the match is underlined, not coloured', (
+      tester,
+    ) async {
+      backend.searchResult = const Ok([
+        SearchHit(
+          storedId: 'c',
+          title: 'Build notes',
+          snippet: [SnippetRun('the '), SnippetRun('build', matched: true)],
+        ),
+      ]);
+      await tester.pumpWidget(home(rows));
+      await settle(tester);
+      await openSearch(tester);
+      await tester.enterText(find.byType(EditableText), 'build');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(SearchHitRow),
+          matching: find.byType(IrisCard),
+        ),
+        findsOneWidget,
+      );
+      final title = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(SearchHitRow),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is Text &&
+                w.textSpan != null &&
+                w.textSpan!.toPlainText() == 'Build notes',
+          ),
+        ),
+      );
+      final spans = (title.textSpan! as TextSpan).children!.cast<TextSpan>();
+      final match = spans.firstWhere(
+        (s) => s.style?.decoration == TextDecoration.underline,
+      );
+      expect(match.style!.color, isNull);
+    });
+  });
+
   group('search', () {
     final rows = [
       const ConversationSummary(id: 'a', title: 'Fix the build'),
@@ -551,6 +1008,7 @@ void main() {
     ];
 
     Future<void> search(WidgetTester tester, String query) async {
+      if (find.byType(SearchField).evaluate().isEmpty) await openSearch(tester);
       await tester.enterText(
         find.descendant(
           of: find.byType(SearchField),
@@ -658,12 +1116,15 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
 
-    testWidgets('clearing the field brings the list back', (tester) async {
+    testWidgets('Cancel clears the query and brings the list back', (
+      tester,
+    ) async {
       await tester.pumpWidget(home(rows));
       await settle(tester);
       await search(tester, 'week');
-      await tester.tap(find.bySemanticsLabel('Clear search'));
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
+      expect(find.byType(SearchField), findsNothing);
       expect(find.text('Fix the build'), findsOneWidget);
       expect(find.text('Plan the week'), findsOneWidget);
     });
@@ -800,27 +1261,80 @@ void main() {
     },
   );
 
-  testWidgets('replying chats show in Live with a state chip', (tester) async {
-    await tester.pumpWidget(
-      home(
-        twoChats,
-        overrides: [
-          liveChatsProvider.overrideWith(
-            (ref) => Stream.value({
-              'stored-1': const LiveStatus(
-                runtimeId: 'r1',
-                storedId: 'stored-1',
-                status: 'working',
-              ),
-            }),
-          ),
-        ],
-      ),
+  testWidgets(
+    'a running chat stays in its section, lit, with no Live section',
+    (tester) async {
+      await tester.pumpWidget(
+        home(
+          twoChats,
+          overrides: [
+            liveChatsProvider.overrideWith(
+              (ref) => Stream.value({
+                'stored-1': const LiveStatus(
+                  runtimeId: 'r1',
+                  storedId: 'stored-1',
+                  status: 'working',
+                ),
+              }),
+            ),
+          ],
+        ),
+      );
+      await settle(tester);
+      await settle(tester);
+      expect(find.text('Live'), findsNothing);
+      expect(find.text('Recent'), findsOneWidget);
+      expect(find.text('Working'), findsOneWidget);
+      expect(find.text('Weekly planning'), findsOneWidget);
+    },
+  );
+
+  testWidgets('sections are 24 below what is above and cards 12 apart', (
+    tester,
+  ) async {
+    await tester.pumpWidget(home(twoChats));
+    await settle(tester);
+    final cards = find.byType(IrisCard);
+    expect(
+      tester.getTopLeft(cards.at(1)).dy - tester.getBottomLeft(cards.at(0)).dy,
+      12,
     );
+    expect(
+      tester.getTopLeft(cards.first).dy -
+          tester.getBottomLeft(find.text('Recent')).dy,
+      closeTo(10, 4), // the label's line box sits inside its 10 px gap
+    );
+  });
+
+  testWidgets('Archived is a glass row with an icon tile', (tester) async {
+    await tester.pumpWidget(home(twoChats));
     await settle(tester);
+    expect(find.widgetWithText(IrisSettingsRow, 'Archived'), findsOneWidget);
+  });
+
+  testWidgets('loading shows glass cards with grey bars', (tester) async {
+    await tester.pumpWidget(home(const [], loading: true));
     await settle(tester);
-    expect(find.text('Live'), findsOneWidget);
-    expect(find.text('Replying'), findsOneWidget);
+    expect(find.byType(IrisCard), findsNWidgets(4));
+    expect(
+      find.descendant(
+        of: find.byType(IrisCard).first,
+        matching: find.byType(IrisSkeleton),
+      ),
+      findsNWidgets(2),
+    );
+  });
+
+  testWidgets('an empty list is a glass card', (tester) async {
+    await tester.pumpWidget(home(const []));
+    await settle(tester);
+    expect(
+      find.descendant(
+        of: find.byType(IrisCard),
+        matching: find.text('No conversations yet'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets(
@@ -923,16 +1437,19 @@ void main() {
 
     /// Types [query] and lets the 200 ms debounce and the server answer land.
     Future<void> type(WidgetTester tester, String query) async {
+      if (find.byType(SearchField).evaluate().isEmpty) await openSearch(tester);
       await tester.enterText(find.byType(EditableText), query);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    bool marked(InlineSpan span, Color color) {
+    bool marked(InlineSpan span) {
       var found = false;
       span.visitChildren((s) {
-        if (s is TextSpan && s.style?.backgroundColor == color) found = true;
+        if (s is TextSpan && s.style?.decoration == TextDecoration.underline) {
+          found = true;
+        }
         return true;
       });
       return found;
@@ -977,13 +1494,9 @@ void main() {
       await tester.pumpWidget(home(threeChats));
       await settle(tester);
       await type(tester, 'backup');
-      final quiet = IrisThemeData(
-        skin: IrisSkin.aperture,
-        isDark: true,
-      ).palette.accentQuiet;
       expect(
         find.byWidgetPredicate(
-          (w) => w is Text && w.textSpan != null && marked(w.textSpan!, quiet),
+          (w) => w is Text && w.textSpan != null && marked(w.textSpan!),
         ),
         findsWidgets,
       );
@@ -1003,8 +1516,7 @@ void main() {
         ),
       );
       await settle(tester);
-      await tester.tap(find.byType(EditableText));
-      await tester.pumpAndSettle();
+      await openSearch(tester);
       expect(find.text('Recent searches'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('heartbeat')).dx,
@@ -1048,8 +1560,7 @@ void main() {
         ),
       );
       await settle(tester);
-      await tester.tap(find.byType(EditableText));
-      await tester.pumpAndSettle();
+      await openSearch(tester);
       await tester.tap(find.text('Clear'));
       await tester.pumpAndSettle();
       expect(find.text('heartbeat'), findsNothing);

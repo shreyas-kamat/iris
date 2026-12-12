@@ -74,7 +74,7 @@ void main() {
   }
 
   Future<void> type(WidgetTester tester, String text) async {
-    await tester.tap(find.byType(SearchField));
+    if (find.byType(SearchField).evaluate().isEmpty) await openSearch(tester);
     await tester.pump();
     await tester.enterText(find.byType(EditableText).first, text);
     await settle(tester);
@@ -87,7 +87,7 @@ void main() {
     await tester.pumpWidget(home());
     await settle(tester);
     expect(find.byType(IrisSegmented<SearchScope>), findsNothing);
-    await tester.tap(find.byType(SearchField));
+    await openSearch(tester);
     await settle(tester);
     expect(find.byType(IrisSegmented<SearchScope>), findsOneWidget);
     expect(find.text('This profile'), findsOneWidget);
@@ -97,7 +97,7 @@ void main() {
   testWidgets('a single profile never shows the scope bar', (tester) async {
     await tester.pumpWidget(home(profiles: [two.first]));
     await settle(tester);
-    await tester.tap(find.byType(SearchField));
+    await openSearch(tester);
     await settle(tester);
     expect(find.byType(IrisSegmented<SearchScope>), findsNothing);
   });
@@ -120,7 +120,7 @@ void main() {
     ]);
     await tester.pumpWidget(home());
     await settle(tester);
-    await tester.tap(find.byType(SearchField));
+    await openSearch(tester);
     await settle(tester);
     await tester.tap(find.text('All profiles'));
     await settle(tester);
@@ -148,7 +148,7 @@ void main() {
     ]);
     await tester.pumpWidget(home());
     await settle(tester);
-    await tester.tap(find.byType(SearchField));
+    await openSearch(tester);
     await settle(tester);
     await tester.tap(find.text('All profiles'));
     await settle(tester);
@@ -179,7 +179,7 @@ void main() {
       ]);
       await tester.pumpWidget(home());
       await settle(tester);
-      await tester.tap(find.byType(SearchField));
+      await openSearch(tester);
       await settle(tester);
       await tester.tap(find.text('All profiles'));
       await settle(tester);
@@ -209,7 +209,7 @@ void main() {
     ]);
     await tester.pumpWidget(home(switching: switching.future));
     await settle(tester);
-    await tester.tap(find.byType(SearchField));
+    await openSearch(tester);
     await settle(tester);
     await tester.tap(find.text('All profiles'));
     await settle(tester);
@@ -237,7 +237,7 @@ void main() {
     ]);
     await tester.pumpWidget(home());
     await settle(tester);
-    await tester.tap(find.byType(SearchField));
+    await openSearch(tester);
     await settle(tester);
     await tester.tap(find.text('All profiles'));
     await settle(tester);
@@ -256,7 +256,7 @@ void main() {
   ) async {
     await tester.pumpWidget(home());
     await settle(tester);
-    await tester.tap(find.byType(SearchField));
+    await openSearch(tester);
     await settle(tester);
     await tester.tap(find.text('All profiles'));
     await settle(tester);
@@ -264,7 +264,7 @@ void main() {
       tester.element(find.byType(ConversationListScreen)),
     );
     expect(container.read(searchScopeProvider), SearchScope.all);
-    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.tap(find.text('Cancel'));
     await settle(tester);
     expect(container.read(searchScopeProvider), SearchScope.here);
   });

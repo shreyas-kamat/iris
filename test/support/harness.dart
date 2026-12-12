@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:iris/design/components/offline_line.dart';
 import 'package:iris/design/theme/iris_theme.dart';
 import 'package:iris/design/tokens/palette.dart';
@@ -32,4 +33,10 @@ Widget themed(Widget child, {bool offline = false, bool motion = false}) {
       home: child,
     ),
   );
+}
+
+/// Opens home's search: taps the bar's Search button, so the field is in the bar.
+Future<void> openSearch(WidgetTester tester) async {
+  await tester.tap(find.bySemanticsLabel('Search'));
+  await tester.pumpAndSettle();
 }

@@ -22,6 +22,22 @@ import 'push_router.dart';
 import 'theme_controller.dart';
 import 'usage_widget_host.dart';
 
+/// Both bars transparent so the page draws behind them; icons follow the resolved theme, not the platform's.
+/// The contrast flags off stop Android drawing its own scrim.
+SystemUiOverlayStyle irisSystemBars({required bool dark}) {
+  final icons = dark ? Brightness.light : Brightness.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: const Color(0x00000000),
+    statusBarIconBrightness: icons,
+    statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+    systemNavigationBarColor: const Color(0x00000000),
+    systemNavigationBarDividerColor: const Color(0x00000000),
+    systemNavigationBarIconBrightness: icons,
+    systemNavigationBarContrastEnforced: false,
+    systemStatusBarContrastEnforced: false,
+  );
+}
+
 class IrisApp extends ConsumerWidget {
   const IrisApp({super.key});
 
@@ -43,24 +59,6 @@ class IrisApp extends ConsumerWidget {
           MediaQuery.platformBrightnessOf(context),
         );
 
-        // The status bar belongs to the page it sits on, so its icon brightness
-        // follows the resolved theme rather than the platform's.
-        SystemChrome.setSystemUIOverlayStyle(
-          SystemUiOverlayStyle(
-            statusBarColor: const Color(0x00000000),
-            statusBarIconBrightness: theme.isDark
-                ? Brightness.light
-                : Brightness.dark,
-            statusBarBrightness: theme.isDark
-                ? Brightness.dark
-                : Brightness.light,
-            systemNavigationBarColor: theme.palette.canvas,
-            systemNavigationBarIconBrightness: theme.isDark
-                ? Brightness.light
-                : Brightness.dark,
-          ),
-        );
-
         return MaterialApp(
           title: 'Iris',
           // For a tap on a notification, which opens a screen from outside any widget.
@@ -77,22 +75,28 @@ class IrisApp extends ConsumerWidget {
           // ancestor for text to render normally — without one every Text gets
           // the yellow "missing material" underline. Transparent, so it
           // contributes nothing but that.
-          builder: (context, navigator) => AnimatedIrisTheme(
-            data: theme,
-            // Hosts the person said to load images from without asking.
-            child: ImageHostScope(
-              hosts: ref.watch(imageHostsProvider),
-              onAllow: ref.read(imageHostsProvider.notifier).allow,
-              child: _SavedImages(
-                child: _OfflineHost(
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: navigator,
+          // The bars are declared as a region, not set from build: MaterialApp calls
+          // SystemChrome itself on every build and would win.
+          builder: (context, navigator) =>
+              AnnotatedRegion<SystemUiOverlayStyle>(
+                value: irisSystemBars(dark: theme.isDark),
+                child: AnimatedIrisTheme(
+                  data: theme,
+                  // Hosts the person said to load images from without asking.
+                  child: ImageHostScope(
+                    hosts: ref.watch(imageHostsProvider),
+                    onAllow: ref.read(imageHostsProvider.notifier).allow,
+                    child: _SavedImages(
+                      child: _OfflineHost(
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: navigator,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
           home: ServerGate(
             // Conversations are home; the link status screen opens from the
             // list's header.

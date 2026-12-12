@@ -139,4 +139,32 @@ void main() {
     );
     expect(find.byType(BackdropFilter), findsNothing);
   });
+
+  testWidgets('a circle button takes its diameter, 40 by default', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      themed(
+        Column(
+          children: [
+            IrisCircleButton(
+              icon: Icons.add,
+              semanticLabel: 'A',
+              onPressed: () {},
+            ),
+            IrisCircleButton(
+              icon: Icons.add,
+              semanticLabel: 'B',
+              diameter: 44,
+              onPressed: () {},
+            ),
+          ],
+        ),
+      ),
+    );
+    // The press area is at least 44 either way; the glass itself takes the diameter.
+    final glass = find.byType(IrisGlassBox);
+    expect(tester.getSize(glass.at(0)), const Size(40, 40));
+    expect(tester.getSize(glass.at(1)), const Size(44, 44));
+  });
 }

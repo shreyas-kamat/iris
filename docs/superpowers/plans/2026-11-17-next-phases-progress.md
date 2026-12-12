@@ -23,13 +23,18 @@ bottom, newest last. Models are the minimum (Opus, Sonnet or Haiku); a higher on
 | FD5 | Task 14: device pass | Sonnet | done | see journal |
 | FD6 | Task 15: final review, PR | Opus | done | 9c3df3f |
 | 10.3 | Home and the chat list (`feat/redesign-home`) | | | |
-| HM-mock | Browser mockups of home in the new look, approved by the user | Opus | todo | |
-| HM-plan | Implementation plan with segment table | Opus | todo | |
-| HM-build | Per the plan (Opus for the card-to-chat route) | per plan | todo | |
+| HM-mock | Browser mockups of home in the new look, approved by the user | Opus | done | see journal |
+| HM-plan | Implementation plan with segment table (`2026-12-12-redesign-home.md`) | Opus | done | see journal |
+| HM1 | Tasks 1 to 4: system bars, chat card, list sections, hero and top bar | Sonnet | done | df8d21b |
+| HM2 | Tasks 5 to 7: list under a frosted bar, search in the bar, composer | Sonnet | done | a11f249 |
+| HM3 | Tasks 8 and 9: launch sequence, card-to-chat open and Step back | Opus | done | eb04954 |
+| HM4 | Task 10: goldens, gallery, design language | Haiku | done | c5d57f7 |
+| HM5 | Task 11: device pass | Sonnet | done | f62f578 |
+| HM6 | Task 12: final review, PR | Opus | done | fe9e057 |
 | 10.4 | Chat (`feat/redesign-chat`; includes 10.1's goldens and device checks) | | | |
 | CH-mock | Browser mockups, approved | Opus | todo | |
 | CH-plan | Implementation plan with segment table | Opus | todo | |
-| CH-build | Per the plan | per plan | todo | |
+| CH-build | Per the plan; its device pass re-measures 10.3's card open and Step back (deferred from HM6) | per plan | todo | |
 | 10.5 | Settings as pages (`feat/redesign-settings`) | | | |
 | ST-mock | Browser mockups of every section page, approved | Opus | todo | |
 | ST-plan | Implementation plan with segment table | Opus | todo | |
@@ -355,3 +360,215 @@ Checked on the Moto G45 over adb (screenshots, screen recordings, SurfaceFlinger
 
 - Subphase 10.2 is built and reviewed. Next: the PR when the user says so, then HM-mock on **Opus** (10.3, Home),
   on a new branch `feat/redesign-home` from `feat/redesign-foundation`.
+
+### 10.2 PR - merged - 2026-12-11 - Opus
+
+- PR #50 `feat/redesign-foundation` -> `feat/push` (the stack's open base; `feat/thinking-bubble` was never pushed, so
+  10.1's B1 commits ride in it). CI: Analyze, Test, Build Android, Gitleaks all pass. Merged by the user's word:
+  MERGED 2026-12-11T14:31:56Z 6abd2dd.
+- Next: HM-mock (Opus), 10.3 Home, on `feat/redesign-home` from `feat/redesign-foundation`.
+
+### HM-mock - doing - 2026-12-12 00:50 - Opus
+
+- Branch `feat/redesign-home` created from `feat/redesign-foundation` (4593b02).
+- Mockup shown: `.superpowers/brainstorm/60217-1797016473/content/home-v3.html` (local): home at rest in Graphite
+  and light, scrolled (frosted bar, compact link), search open, loading, held card, empty, and a motion player for the
+  launch, card-to-chat open and Step back, with reduced motion.
+- Open calls put to the user: keep the Live section or leave running chats in place; greeting line with the
+  conversation count or the server name.
+- Next: the user's verdict on the mockup, then write the approved values into the spec's Home section.
+
+### HM-mock - Home mockups - done - 2026-12-12 - Opus
+
+- The user answered the mockup's two calls: running chats stay in place (no Live section; the lit edge marks them),
+  and the greeting line shows the server name, as the spec said. No other change asked for; the rest of
+  `home-v3.html` stands as shown.
+- Approved values written into the spec's Home section ("Approved in mockups").
+- Deviations: none.
+- Decisions for later tasks: the Live section and the conversation count leave home; the system bars from 10.2 are in
+  the Home section; the lit edge's repaint cost is to be measured on the G45 (from FD6).
+- Next: HM-plan (Opus).
+
+### segment HM-mock complete
+
+- Next segment: HM-plan on **Opus**: `superpowers:writing-plans` for 10.3 from the spec's Home section, ending in a
+  segment table that replaces the HM-build row.
+
+### HM-plan - Home implementation plan - done - 2026-12-12 - Opus
+
+- Plan: `docs/superpowers/plans/2026-12-12-redesign-home.md`, 12 tasks in six segments (HM1 to HM6), from the spec's
+  Home section ("Approved in mockups") and the motion values in `home-v3.html`.
+- Verified: read the current home (`conversation_list_screen.dart`, `conversation_row.dart`, `conversation_search.dart`),
+  the 10.2 pieces (`IrisCard` lit edge, `IrisGlassBox`, `IrisPageRoute`, `IrisPage`, `IrisScaffold`) and the home
+  tests; every file and name the plan cites exists. No product code changed.
+- Deviations: none from the spec. Calls made in the plan (the user can overrule): the usage rows leave home and sit
+  at the top of today's usage settings screen until 10.5 (its row renamed "Usage"); "Starting" is drawn only if
+  `liveChatsProvider` passes it (it keeps only replying chats, and also guards delete), so in practice cards say
+  Working or Needs you; the card-to-chat open is an `origin` on `IrisPageRoute` so the edge swipe and reduced motion
+  carry over; home's blur behind an opening chat is to be dropped if the G45 drops frames (Task 11).
+- Decisions for later tasks: `windows/flutter/` generated files are modified in the tree from a Windows build and are
+  never committed. Archived rows become cards here because they share `ConversationRow`.
+- Next: HM1 (Sonnet), Task 1 of `2026-12-12-redesign-home.md`.
+
+### segment HM-plan complete
+
+- Next segment: HM1 on **Sonnet**, Task 1 of `2026-12-12-redesign-home.md` (system bars edge to edge).
+
+### HM1 - Home tasks 1 to 4 - done - 2026-12-12 - Sonnet
+
+- Commits:
+  - df8d21b feat(home): glass top bar and a quiet hero
+  - f5f31c3 feat(home): Pinned and Recent cards; usage leaves home
+  - ce54fbd feat(home): chat cards in glass with the lit edge
+  - 763bfca fix(app): transparent system bars, edge to edge
+- Verified: `flutter test test/features test/design test/app --exclude-tags live` - only the 23 golden tests fail (screens, voice settings, welcome and demo goldens; HM4 regenerates them); `flutter analyze` - No issues found (after the last tearoff fix, `flutter analyze lib/features/chat` - No issues found).
+- Packages: none
+- Deviations: none from the plan. Test harness changes: `home(...)` in `conversation_list_screen_test.dart` gained `loading` and `phase`, because a provider cannot be overridden twice in one scope. `dart format` on a whole directory touched unrelated files; those were reverted, only files this segment changed are committed. Removed the now-unused `sheet.dart` import from the list screen (`IrisListRow` left with the old Archived row).
+- Decisions for later tasks: the bar's search button is wired to `_searchFocus.requestFocus` as a stand-in; Task 6 moves search into the bar. The old `SearchField` is still in the list until then. `_HomeBar` takes `onSearch` (null off the Sessions tab). `homeLinkLine` and `liveWordOf` are top-level for tests. The hero no longer shows the replying count; `headlineText` was removed.
+- Next: HM2 (Sonnet), Task 5: the list under a frosted bar (`IrisScaffold.overlayHeader`).
+
+### segment HM1 complete
+
+- Next segment: HM2 on **Sonnet**, Tasks 5 to 7 of `2026-12-12-redesign-home.md`, starting at Task 5.
+
+### HM2 - Home tasks 5 to 7 - done - 2026-12-12 - Sonnet
+
+- Commits:
+  - 083b00c feat(home): the list passes under a frosted top bar
+  - a4878d3 feat(home): search opens in the top bar
+  - a11f249 feat(home): frosted composer
+- Verified: new tests failed first (Task 5: two home tests and the bar-frost test; Task 7: all three composer tests), then passed. `flutter analyze` - No issues found. `flutter test --exclude-tags live` - only the 23 golden tests fail (screens, voice settings, welcome and demo; HM4 regenerates them); in that full run two `connect_screen_test` cases also failed (the known timing flake: they pass alone, and the file passed 15 of 15 on this branch and on 65e472f when the machine was quiet).
+- Packages: none
+- Deviations: `IrisScaffold` gained a second option, `headerExtent` (a `ValueNotifier<double>` the scaffold fills with the floating header's height, re-measured on size change), because the scaffold owns the offline line and the status inset and home must pad its list for both. In overlay mode the header takes the status-bar inset itself, so the frosted bar reaches under the clock. The frosted fill is `palette.canvas` at 55% x collapse (the page ground is a gradient with no single top colour). `SearchField` also carries the Cancel button (its `onCancel` is required) rather than `_HomeBar`. `SearchHitRow` lost its `best` flag and orb tile; its match is underlined (title and snippet), meta line in caption grey. The search field, progress line and cursor use ink, not the accent. Existing tests: the search tests now open search first (`openSearch` in `test/support/harness.dart`); "clearing the field" became "Cancel clears the query and brings the list back"; the focus-loss scope-reset test now closes with Cancel.
+- Decisions for later tasks: `_searchOpen` hides the hero, the tab control and the Pinned/Recent/Archived sections; opening search resets the scroll to 0. `_barClearance` is 102 plus the bottom safe area. The bar's blur is built only while the hero is under it (key `home-bar-frost`).
+- Next: HM3 (Opus), Tasks 8 and 9: launch sequence, card-to-chat open and Step back.
+
+### segment HM2 complete
+
+- Next segment: HM3 on **Opus**, Tasks 8 and 9 of `2026-12-12-redesign-home.md` (launch sequence, then the card-to-chat open and Step back).
+
+### HM3 - Home tasks 8 and 9 - done - 2026-12-12 - Opus
+
+- Commits:
+  - d7d02b9 feat(home): launch sequence
+  - eb04954 feat(home): a card grows into its chat; Step back
+- Verified: `home_entrance_test.dart` failed 4 of 4 before home was wired, then passed 4 of 4; `page_route_test.dart`
+  failed to compile before `IrisRouteOrigin`, then 14 of 14; the shrink-and-blur home test failed, then passed.
+  `flutter test test/features --exclude-tags live` after Task 8: All tests passed (1158). `flutter test --exclude-tags
+  live` after Task 9: 2361 passed, 4 skipped, 23 failed, all 23 the known goldens (screens, voice settings, welcome and
+  demo; HM4 regenerates them). `flutter analyze`: No issues found.
+- Packages: none
+- Deviations: the "45 ms apart" test checks at 275 ms (slot 3 moving, slot 5 not), because slot 5 starts at 345 ms and
+  the plan's 355 ms check could not hold. The whole-layer fade runs over 0 to 300 ms, not over slot 0 (120 to 420),
+  so the orb (from 40 ms) is not hidden under it; the mockup fades the layer first too. The pop spring as a curve is
+  the Calm curve over 350 ms (it settles in 350 ms with the same critically damped shape). The replay test covers a
+  chat pop and a refresh; a tab change cannot reach `HomeEntrance`, which sits above the tab switch. Home's blur and
+  shade stay in the tree at rest (`ImageFiltered.enabled` false, scale 1, a clear shade) rather than being added
+  while the chat opens, because swapping the tree would rebuild home and lose its scroll; the tests check `enabled`.
+  `chatRoute` now returns `IrisPageRoute<void>` so home can read the route's animation. The archived-from-the-menu
+  test passed before the change and stays as a guard.
+- Decisions for later tasks: `IrisRouteOrigin` and `IrisPageRoute.stepKey` are in `platform_feel.dart`; the grow
+  clip is a `ClipRRect` with a custom clipper, the Step back is a `Transform` keyed `stepKey` under an `Opacity`.
+  A route's first frame is laid out offstage (for heroes), so route tests pump twice before reading it. Home's layer
+  is keyed `home-behind`. Launch slots: 0 greeting, 1 bar, 2 tabs or the first section label, 3 to 6 the first four
+  cards, 7 the composer. Under motion the orb never settles, so home tests with `motion: true` use timed pumps, not
+  `pumpAndSettle`. On the G45 (HM5): check the blur behind an opening chat holds 60 fps; drop it if not (plan Task 11).
+- Next: HM4 (Haiku), Task 10: goldens, gallery, design language.
+
+### segment HM3 complete
+
+- Next segment: HM4 on **Haiku**, Task 10 of `2026-12-12-redesign-home.md` (goldens, gallery, design language).
+
+### HM4 - doing - 2026-12-12 11:40 - Haiku
+
+- Next: Task 10 of `2026-12-12-redesign-home.md` (goldens, gallery, design language). Starting from clean tree on `feat/redesign-home` at 82b6966.
+
+### HM4 - Home task 10 - done - 2026-12-12 11:55 - Haiku
+
+- Commits: c5d57f7 test(home): goldens, gallery and design language for the new home
+- Verified: `flutter test --exclude-tags live -r json` before the update: 23 failed, all in the known home, settings, archived, usage, voice E1a, demo and welcome goldens (the list HM3 recorded)
+- Verified: `flutter test --update-goldens` on `screens_golden_test.dart`, `welcome_demo_golden_test.dart`, `voice_golden_test.dart` and `gallery_golden_test.dart`: exit 0
+- Verified: the regenerated home goldens, viewed against `home-v3.html`: `screen_home_dark.png` (glass cards, no Live section, grey hero line, frosted top bar with search, frosted composer), `screen_home_pinned_running_dark.png` (Pinned and Recent, running card with lit edge and "Working"), `screen_home_search_dark.png` (search in the bar, matches underlined, Cancel)
+- Verified: `flutter test --exclude-tags live` after the update: exit 0, 2599 passed, 4 skipped, 0 failed
+- Verified: `flutter analyze`: first run 2 directive-ordering infos (my new imports), fixed; second run No issues found
+- Packages: none
+- Deviations: (1) `voice_golden_test.dart` was regenerated too, though Task 10 names only the screens and welcome/demo files: its voice E1a goldens failed in the baseline, and FD4 regenerated the same seven golden files; they are now `voice_e1a_*.png`. (2) `welcome, light` failed in the baseline run but its PNG did not change on regeneration, and the final full run passed; not investigated further. (3) The plan's "Live section gone" in `docs/design-language.md`: the doc had no Live section; the change is one added sentence in the motion bullet for home's launch, open and Step back. (4) The gallery "Home" entry is three `ConversationRow`s (resting, running with `LiveStatus` working, held with `lifted`); the gallery golden was regenerated for it.
+- Decisions for later tasks: the home search golden now opens search through `openSearch` before typing (the bar's Search button). Usage overrides are still set on that case; the usage rows no longer appear on home.
+- Next: HM5 (Sonnet), Task 11: device pass on the Moto G45 with the user (60 fps, launch, open and back, reduced motion, light and dark). The blur behind an opening chat is to be dropped if it does not hold 60 fps.
+
+### segment HM4 complete
+
+- Next segment: HM5 on **Sonnet**, Task 11 of `2026-12-12-redesign-home.md` (device pass on the Moto G45, with the user).
+
+### HM5 - doing - 2026-12-12 13:55 - Sonnet
+
+- Commits: 9af9c7a fix(app): system bar style reaches Android; bottom inset kept without a footer; f62f578 perf(home): no
+  blur behind an opening chat (Task 11)
+- Found and fixed: (1) the HM1 system-bar fix never worked on a device: `MaterialApp` calls
+  `SystemChrome.setSystemUIOverlayStyle` on every build and won over ours. The style is now an `AnnotatedRegion` in
+  `MaterialApp.builder`. (2) `IrisScaffold` removed the body's bottom inset even with no footer, so home's composer got
+  none. Both have tests that failed first.
+- Verified: `flutter analyze` No issues found; `flutter test --exclude-tags live` 2386 passed, 4 skipped (before the
+  blur commit; after it, `conversation_list_screen_test.dart` 70 passed and analyze clean).
+- G45, pass: bars transparent with the right icons, dark and light; composer above the navigation bar; launch plays
+  once (screen recording); scroll with no frame over 17.5 ms (6 runs); search opens in the bar; compact link in the
+  top bar as the hero folds; back by button, back key and edge swipe; reduced motion cuts open and back, two screenshots 1.3 s apart are identical below the status bar.
+- G45, **fail**: card open and Step back drop frames (25 to 50 ms), with and without the blur, so the blur was not the
+  main cost. Profile timeline: UI thread fine; raster thread late (`GPURasterizer::Draw` up to 34 ms; encode and glyph
+  atlas rebuilds up to 23 ms) on Impeller OpenGLES. Blur removed anyway, as Task 11 says; reverting f62f578 restores it.
+  Candidate fix, not tried: a `SnapshotWidget` over home (and perhaps the chat) while the route moves (motion code,
+  Opus per the run book).
+- Not checked: the lit edge (no chat was running); the feel by hand; returning from a chat not replaying the launch
+  was not seen on the phone separately (covered by the Task 8 test; the after-back frames show no replay).
+- Phone restored: night mode on, animation scales 1.0. It now has the release build of f62f578, debug re-signed.
+- Next: the user decides on the dropped frames (accept, or an Opus fix) and on the blur, and starts a running chat for
+  the lit edge; then mark HM5 done and HM6 (Opus).
+
+### HM5 - Home task 11 - done - 2026-12-12 - Sonnet
+
+- Closed at the user's word, with the 13:55 entry above as the record.
+- Carried open into HM6, neither accepted nor fixed: card open and Step back drop frames on the G45 (Task 11's 60 fps
+  item fails); the lit edge was never seen on the phone (no running chat), so its repaint cost is still unmeasured; the
+  feel by hand was not reported.
+- Next: HM6 (Opus), Task 12: whole-branch review against `feat/redesign-foundation`, then ask about the PR. Rule on
+  the dropped frames there before the PR.
+
+### segment HM5 complete
+
+- Next segment: HM6 on **Opus**, Task 12 of `2026-12-12-redesign-home.md`.
+
+### HM6 - doing - 2026-12-12 - Opus
+
+- Commits: fe9e057 fix(home): refresh spinner in ink; usage page no longer says on home (Task 12)
+- Review: self-review of `git diff feat/redesign-foundation...HEAD -- lib` against the spec's Home section and the
+  plan's Global Constraints and Review Focus (no subagents, per the user's rule). Two gaps found and fixed, each with a
+  test that failed first: (1) home's pull-to-refresh spinner used `palette.accent` (Global Constraints: nothing on home
+  uses the accent); now `palette.ink` ("pull to refresh spins in ink, not the accent"). (2) the usage page's group was
+  still titled "Shown on home" (Task 3: the words must not say "on home"); now "Shown first" ("nothing on the page says
+  the usage is on home"). The two usage settings goldens regenerated for the new title and viewed.
+- Checked, no change: no mono, no accent elsewhere on home, the card, hero, bar, search, composer and section values
+  match the plan; the route keeps only the rect (Review Focus 3); back closes search (4); `liveWordOf` covers every
+  `LiveStatus` value.
+- Verified: `flutter test --exclude-tags live` 2386 passed, 4 skipped, 2 failed (the two usage settings goldens, then
+  regenerated; `screens_golden_test.dart` 50 passed); `flutter analyze` No issues found.
+- Deferred minor: `dart format` would reflow `design_gallery.dart`, `screens_golden_test.dart` and
+  `usage_settings_screen_test.dart` (much of the repo is the same; CI does not check format).
+- Open, for the user: the dropped frames on card open and Step back on the G45 (HM5: raster thread, 25 to 50 ms, with
+  and without the blur). Accept for now, or an Opus fix (a `SnapshotWidget` over home while the route moves) before the
+  PR. Then whether to push and open the PR.
+- Next: the user's ruling on the dropped frames, then the PR question.
+
+### HM6 - Home task 12 - done - 2026-12-12 - Opus
+
+- Commits: fe9e057 fix(home): refresh spinner in ink; usage page no longer says on home (Task 12)
+- Ruling (the user's, 2026-12-12): the dropped frames on card open and Step back on the G45 are **deferred, not
+  accepted**. Carried to 10.4's device pass: re-measure card-to-chat open and Step back there (the chat that grows out
+  of the card is then the new chat screen); if still over 17.5 ms, try a `SnapshotWidget` over home while the route
+  moves (Opus). The blur stays out (f62f578). The lit edge's repaint cost is also still unmeasured; check it there with
+  a running chat. 10.4's plan must carry both as device-pass items.
+- PR: the user said to push, open and merge it.
+- Next: 10.4 CH-mock (Opus).
+
+### segment HM6 complete
+
+- 10.3 Home is done. Next: 10.4 Chat, CH-mock on **Opus**, on `feat/redesign-chat` from `feat/redesign-home`.

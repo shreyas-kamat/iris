@@ -48,6 +48,7 @@ import 'package:iris/features/settings/usage_settings_screen.dart';
 import '../support/fake_automation.dart';
 import '../support/fake_chat_backend.dart';
 import '../support/fonts.dart';
+import '../support/harness.dart';
 
 /// A phone's logical size. The goldens are captured at this size and no other.
 const _phone = Size(390, 844);
@@ -458,7 +459,7 @@ void main() {
       );
     });
 
-    testWidgets('home with usage rows and the search open, $mode', (
+    testWidgets('home with the search open, $mode', (
       tester,
     ) async {
       final backend = FakeChatBackend()
@@ -496,8 +497,9 @@ void main() {
             (ref) async => ConversationPage(items: _conversations, total: 7),
           ),
         ],
-        name: 'home_usage_search',
+        name: 'home_search',
         after: () async {
+          await openSearch(tester);
           await tester.enterText(
             find.descendant(
               of: find.byType(SearchField),
@@ -695,7 +697,7 @@ void main() {
       });
     }
 
-    testWidgets('home with pinned and live chats, $mode', (tester) async {
+    testWidgets('home with pinned and running chats, $mode', (tester) async {
       final backend = FakeChatBackend()
         ..conversationsResult = Ok(_conversations);
       addTearDown(backend.close);
@@ -719,7 +721,7 @@ void main() {
             }),
           ),
         ],
-        name: 'home_pinned_live',
+        name: 'home_pinned_running',
       );
     });
 
