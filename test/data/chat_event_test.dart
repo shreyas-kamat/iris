@@ -7,6 +7,7 @@ import 'package:iris/core/json.dart';
 import 'package:iris/data/chat/chat_event.dart';
 import 'package:iris/data/chat/chat_models.dart';
 import 'package:iris/data/chat/connection_models.dart';
+import 'package:iris/data/plugin/plugin_release.dart';
 import 'package:iris/data/rpc/rpc_frame.dart';
 
 RpcEvent event(String type, {Map<String, Object?> payload = const {}}) =>
@@ -24,6 +25,29 @@ RpcServerRequest request(
 ) => RpcServerRequest(id: id, method: method, params: Json.of(params));
 
 void main() {
+  test('a stopped turn completes as an interruption, not a reply', () {
+    final event = ChatEvent.fromEvent(
+      RpcEvent(
+        type: 'message.complete',
+        sessionId: 'run-1',
+        payload: Json.of({
+          'status': 'interrupted',
+          'text': 'Operation interrupted: waiting for model response.',
+        }),
+        raw: Json.of(const <String, Object?>{}),
+      ),
+    );
+    expect(event, isA<TurnInterrupted>());
+  });
+
+  test('only a numbered Hermes older than the minimum is told to update', () {
+    expect(hermesUpdateNotice('0.22.1'), contains('1.0.0'));
+    expect(hermesUpdateNotice('1.0.0'), isNull);
+    expect(hermesUpdateNotice('1.0.3'), isNull);
+    expect(hermesUpdateNotice('demo'), isNull);
+    expect(hermesUpdateNotice(null), isNull);
+  });
+
   test('a delta carries its text and session', () {
     final parsed = ChatEvent.fromEvent(
       event('message.delta', payload: {'text': 'Hel'}),

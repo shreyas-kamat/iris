@@ -105,127 +105,137 @@ class SearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final type = context.type;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: IrisGlassBox(
-                frosted: true,
-                borderRadius: const BorderRadius.all(IrisRadius.full),
-                padding: const EdgeInsets.symmetric(horizontal: IrisSpace.md),
-                child: SizedBox(
-                  height: IrisSize.control,
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.search,
-                        size: IrisSize.iconSmall,
-                        color: palette.inkMuted,
-                      ),
-                      const SizedBox(width: IrisSpace.sm),
-                      Expanded(
-                        child: Semantics(
-                          textField: true,
-                          label: 'Search conversations',
-                          child: Stack(
-                            alignment: Alignment.centerLeft,
-                            children: [
-                              // The hint is drawn underneath in the same
-                              // metrics, as IrisField does, so it lines up with
-                              // the first typed character.
-                              Positioned.fill(
-                                child: IgnorePointer(
-                                  child:
-                                      ValueListenableBuilder<TextEditingValue>(
-                                        valueListenable: controller,
-                                        builder: (context, value, _) => Align(
-                                          alignment: Alignment.centerLeft,
-                                          child: Opacity(
-                                            opacity: value.text.isEmpty ? 1 : 0,
-                                            child: Text(
-                                              'Search conversations',
-                                              style: type.body.copyWith(
-                                                color: palette.inkFaint,
+    // Clear and Cancel are part of the field: they keep the keyboard.
+    return TextFieldTapRegion(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: IrisGlassBox(
+                  frosted: true,
+                  borderRadius: const BorderRadius.all(IrisRadius.full),
+                  padding: const EdgeInsets.symmetric(horizontal: IrisSpace.md),
+                  child: SizedBox(
+                    height: IrisSize.control,
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.search,
+                          size: IrisSize.iconSmall,
+                          color: palette.inkMuted,
+                        ),
+                        const SizedBox(width: IrisSpace.sm),
+                        Expanded(
+                          child: Semantics(
+                            textField: true,
+                            label: 'Search conversations',
+                            child: Stack(
+                              alignment: Alignment.centerLeft,
+                              children: [
+                                // The hint is drawn underneath in the same
+                                // metrics, as IrisField does, so it lines up with
+                                // the first typed character.
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child:
+                                        ValueListenableBuilder<
+                                          TextEditingValue
+                                        >(
+                                          valueListenable: controller,
+                                          builder: (context, value, _) => Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: Opacity(
+                                              opacity: value.text.isEmpty
+                                                  ? 1
+                                                  : 0,
+                                              child: Text(
+                                                'Search conversations',
+                                                style: type.body.copyWith(
+                                                  color: palette.inkFaint,
+                                                ),
                                               ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                ),
-                              ),
-                              EditableText(
-                                controller: controller,
-                                focusNode: focusNode,
-                                style: type.body.copyWith(color: palette.ink),
-                                cursorColor: palette.ink,
-                                backgroundCursorColor: palette.inkFaint,
-                                selectionColor: palette.ink.withValues(
-                                  alpha: .22,
-                                ),
-                                textInputAction: TextInputAction.search,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: controller,
-                        builder: (context, value, _) => value.text.isEmpty
-                            ? const SizedBox.shrink()
-                            // Its own semantics node, so it is not folded into
-                            // the list's.
-                            : Semantics(
-                                container: true,
-                                child: IrisPressable(
-                                  onTap: controller.clear,
-                                  semanticLabel: 'Clear search',
-                                  child: Icon(
-                                    Icons.close,
-                                    size: IrisSize.iconSmall,
-                                    color: palette.inkMuted,
                                   ),
                                 ),
-                              ),
+                                EditableText(
+                                  controller: controller,
+                                  focusNode: focusNode,
+                                  style: type.body.copyWith(color: palette.ink),
+                                  cursorColor: palette.ink,
+                                  backgroundCursorColor: palette.inkFaint,
+                                  selectionColor: palette.ink.withValues(
+                                    alpha: .22,
+                                  ),
+                                  textInputAction: TextInputAction.search,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: controller,
+                          builder: (context, value, _) => value.text.isEmpty
+                              ? const SizedBox.shrink()
+                              // Its own semantics node, so it is not folded into
+                              // the list's.
+                              : Semantics(
+                                  container: true,
+                                  child: IrisPressable(
+                                    onTap: controller.clear,
+                                    semanticLabel: 'Clear search',
+                                    child: Icon(
+                                      Icons.close,
+                                      size: IrisSize.iconSmall,
+                                      color: palette.inkMuted,
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              IrisPressable(
+                onTap: onCancel,
+                semanticLabel: 'Cancel',
+                child: Padding(
+                  padding: const EdgeInsets.only(left: IrisSpace.md),
+                  child: ExcludeSemantics(
+                    child: Text(
+                      'Cancel',
+                      style: type.body.copyWith(
+                        fontSize: 15,
+                        color: palette.ink,
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            IrisPressable(
-              onTap: onCancel,
-              semanticLabel: 'Cancel',
-              child: Padding(
-                padding: const EdgeInsets.only(left: IrisSpace.md),
-                child: ExcludeSemantics(
-                  child: Text(
-                    'Cancel',
-                    style: type.body.copyWith(fontSize: 15, color: palette.ink),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        SizedBox(
-          height: 2,
-          child: AnimatedOpacity(
-            opacity: searching ? 1 : 0,
-            duration: context.reduceMotion
-                ? Duration.zero
-                : IrisDurations.quick,
-            child: searching && !context.reduceMotion
-                ? LinearProgressIndicator(
-                    minHeight: 1.5,
-                    color: palette.ink,
-                    backgroundColor: const Color(0x00000000),
-                  )
-                : const SizedBox.shrink(),
+            ],
           ),
-        ),
-      ],
+          SizedBox(
+            height: 2,
+            child: AnimatedOpacity(
+              opacity: searching ? 1 : 0,
+              duration: context.reduceMotion
+                  ? Duration.zero
+                  : IrisDurations.quick,
+              child: searching && !context.reduceMotion
+                  ? LinearProgressIndicator(
+                      minHeight: 1.5,
+                      color: palette.ink,
+                      backgroundColor: const Color(0x00000000),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

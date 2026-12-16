@@ -759,8 +759,11 @@ final class ChatController extends ValueNotifier<ChatState> {
     onToast?.call('Queued for after this reply');
   }
 
-  /// Interrupt mode: Hermes applies its own policy to the submit, and says
-  /// what it did.
+  /// True between stopping a turn to send over it and that turn's last event.
+  bool _replacingTurn = false;
+
+  /// Interrupt mode: the message goes first, so it is never lost, and the
+  /// reply is stopped if Hermes held it.
   Future<void> _interruptWith(String text) async {
     final runtimeId = _runtimeId;
     if (runtimeId == null) return;
@@ -774,8 +777,18 @@ final class ChatController extends ValueNotifier<ChatState> {
         _update(value.withSteer(text));
         onToast?.call('Steered');
       case Ok(value: SubmitOutcome.queued):
-        // Hermes held it for after the turn. Accepted, not an error.
-        onToast?.call('Queued for after this reply');
+        // Hermes 1.0 queues every mid-reply send; stopping the turn runs it
+        // now. That turn's "Stopped." arrives afterwards and is not news.
+        _replacingTurn = true;
+        final stopped = await _backend.interrupt(runtimeId);
+        if (_disposed) return;
+        if (stopped.isOk) {
+          _update(value.withRedirect(text));
+          onToast?.call('Redirected');
+        } else {
+          _replacingTurn = false;
+          onToast?.call('Queued for after this reply');
+        }
       case Ok():
         // The turn had already ended: this started a new one.
         _update(value.withUserTurn(text));
@@ -1498,6 +1511,11 @@ final class ChatController extends ValueNotifier<ChatState> {
   void _onEvent(ChatEvent event) {
     final id = event.sessionId;
     if (id.isEmpty || (id != _runtimeId && id != _storedId)) return;
+    if (event is MessageStarted) _replacingTurn = false;
+    if (event is TurnInterrupted && _replacingTurn) {
+      _replacingTurn = false;
+      return;
+    }
     final withdrawn = event is RequestWithdrawn ? event : null;
     final inputBefore = withdrawn == null
         ? null

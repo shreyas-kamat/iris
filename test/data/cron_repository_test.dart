@@ -169,12 +169,14 @@ void main() {
       http.on('PUT', '/api/cron/jobs/a', (_) => FakeReply.json({'id': 'a'}));
       await repo().update('a', const JobDraft(schedule: '30m', prompt: 'p'));
       expect(http.requests.single.data, {
-        'schedule': '30m',
-        'prompt': 'p',
-        'name': '',
-        'model': '',
-        'provider': '',
-        'deliver': '',
+        'updates': {
+          'schedule': '30m',
+          'prompt': 'p',
+          'name': '',
+          'model': '',
+          'provider': '',
+          'deliver': '',
+        },
       });
     });
 

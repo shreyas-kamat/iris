@@ -50,6 +50,11 @@ sealed class ChatEvent {
             '';
         return thought.isEmpty ? null : ReasoningDelta(session, thought);
       case 'message.complete':
+        // A stopped turn completes with "Operation interrupted: …", which is
+        // not a reply.
+        if (payload['status'].string() == 'interrupted') {
+          return TurnInterrupted(session);
+        }
         return MessageCompleted(
           session,
           content: payload.any(const [
@@ -348,6 +353,8 @@ sealed class ChatEvent {
     }
     return ClarifyRequest(
       requestId: id,
+      // Only a server request passes its frame id in.
+      fromServerRequest: requestId != null,
       sessionId: sessionId,
       questions: questions,
     );

@@ -396,20 +396,26 @@ final class ClarifyRequest {
     required this.requestId,
     required this.sessionId,
     required this.questions,
+    this.fromServerRequest = false,
   });
 
-  /// `srq-…` for a server request; otherwise a legacy `clarify.request` id.
+  /// A server request's id (`srq-…`, or `relay-prompt-…` from Hermes 2026.9);
+  /// otherwise a legacy `clarify.request` id.
   final String requestId;
+
+  /// Set by the parser: an id's shape does not say how it must be answered.
+  final bool fromServerRequest;
   final String sessionId;
 
   /// Still unanswered, in the order asked.
   final List<ClarifyQuestion> questions;
 
-  bool get isServerRequest => requestId.startsWith('srq-');
+  bool get isServerRequest => fromServerRequest || requestId.startsWith('srq-');
 
   /// This request with question [questionId] answered.
   ClarifyRequest without(String questionId) => ClarifyRequest(
     requestId: requestId,
+    fromServerRequest: fromServerRequest,
     sessionId: sessionId,
     questions: [
       for (final question in questions)

@@ -38,6 +38,7 @@ import '../chat/profile_picker.dart';
 import '../home/link_status_screen.dart';
 import '../profiles/profiles_screen.dart';
 import '../servers/server_switcher.dart';
+import '../servers/sign_out.dart';
 import 'genui_settings_section.dart';
 import 'notifications_settings_section.dart';
 import 'plugin_settings_section.dart';
@@ -250,6 +251,12 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  if (server != null)
+                    IrisSettingsRow(
+                      label: 'Sign out',
+                      sub: 'Remove this server from this phone',
+                      onTap: () => unawaited(confirmSignOut(context, server)),
+                    ),
                 ],
               ),
             const SizedBox(height: 22),

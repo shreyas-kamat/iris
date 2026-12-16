@@ -74,8 +74,9 @@ export function Support() {
 
   <details>
     <summary>How do I start over or remove my saved login?</summary>
-    <p>Uninstall and reinstall Iris. On an iPhone, a saved login can remain in the Keychain after deletion, so
-    to make it unusable, change that password or revoke that service token on your server.</p>
+    <p>Open Settings and tap Sign out. That removes the server, its saved login and its offline copies from your
+    phone; your chats stay on the server. To make the login unusable everywhere, change that password or revoke
+    that service token on your server.</p>
   </details>
 
   <details>

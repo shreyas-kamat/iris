@@ -93,19 +93,39 @@ void main() {
       expect(toasts, ['Redirected']);
     });
 
-    test(
-      'interrupt mode: a gateway that says queued is accepted, not an error',
-      () async {
-        backend.submitOutcome = const Ok(SubmitOutcome.queued);
-        final controller = await running();
-        await controller.send('later');
-        expect(toasts, ['Queued for after this reply']);
-        expect(
-          controller.value.items.whereType<Notice>().where((n) => n.isError),
-          isEmpty,
-        );
-      },
-    );
+    test('interrupt mode: a queued send stops the reply to run now', () async {
+      backend.submitOutcome = const Ok(SubmitOutcome.queued);
+      final controller = await running();
+      backend.emit(const TextDelta('run-1', 'Three things broke'));
+      await settle();
+      await controller.send('later');
+      expect(backend.calls, contains('interrupt run-1'));
+      expect(toasts, ['Redirected']);
+      // The stopped turn's own end is not a "Stopped." line.
+      backend.emit(const TurnInterrupted('run-1'));
+      await settle();
+      expect(controller.value.items.last, isA<UserTurn>());
+      expect(controller.value.running, isTrue);
+      // A later Stop is shown as usual.
+      backend.emit(const MessageStarted('run-1'));
+      backend.emit(const TurnInterrupted('run-1'));
+      await settle();
+      expect(controller.value.items.last, isA<Notice>());
+    });
+
+    test('interrupt mode: a queued send stays queued if Stop fails', () async {
+      backend.submitOutcome = const Ok(SubmitOutcome.queued);
+      backend.interruptResult = const Err(
+        IrisFailure(FailureKind.rejected, message: 'stale'),
+      );
+      final controller = await running();
+      await controller.send('later');
+      expect(toasts, ['Queued for after this reply']);
+      expect(
+        controller.value.items.whereType<Notice>().where((n) => n.isError),
+        isEmpty,
+      );
+    });
 
     test('a 4009 on an interrupt falls back to the steer path', () async {
       backend.submitResult = const Err(

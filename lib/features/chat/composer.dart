@@ -262,237 +262,243 @@ class Composer extends StatelessWidget {
             ],
           ),
         };
-        return Padding(
-          // The scaffold already clears the home indicator and the keyboard,
-          // so only the gutter and a little air are added here.
-          padding: const EdgeInsets.fromLTRB(16, IrisSpace.sm, 16, 0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (matching.isNotEmpty) ...[
-                IrisGlassBox(
-                  frosted: true,
-                  borderRadius: BorderRadius.circular(20),
-                  padding: const EdgeInsets.symmetric(horizontal: IrisSpace.md),
-                  child: Column(
-                    children: [
-                      for (final command in matching)
-                        IrisPressable(
-                          onTap: () => _choose(command),
-                          semanticLabel:
-                              '${command.name}, ${command.description}',
-                          child: ExcludeSemantics(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: IrisSpace.xs,
-                              ),
-                              child: Row(
-                                children: [
-                                  Text(
-                                    command.name,
-                                    style: theme.typography.code.copyWith(
-                                      color: palette.ink,
-                                    ),
-                                  ),
-                                  const SizedBox(width: IrisSpace.sm),
-                                  Expanded(
-                                    child: Text(
-                                      command.description,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.typography.caption.copyWith(
-                                        color: palette.inkMuted,
+        // Send, attach and the rest belong to the field: they keep the keyboard.
+        return TextFieldTapRegion(
+          child: Padding(
+            // The scaffold already clears the home indicator and the keyboard,
+            // so only the gutter and a little air are added here.
+            padding: const EdgeInsets.fromLTRB(16, IrisSpace.sm, 16, 0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (matching.isNotEmpty) ...[
+                  IrisGlassBox(
+                    frosted: true,
+                    borderRadius: BorderRadius.circular(20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: IrisSpace.md,
+                    ),
+                    child: Column(
+                      children: [
+                        for (final command in matching)
+                          IrisPressable(
+                            onTap: () => _choose(command),
+                            semanticLabel:
+                                '${command.name}, ${command.description}',
+                            child: ExcludeSemantics(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: IrisSpace.xs,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Text(
+                                      command.name,
+                                      style: theme.typography.code.copyWith(
+                                        color: palette.ink,
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: IrisSpace.sm),
-              ],
-              if (attachments.isNotEmpty) ...[
-                SizedBox(
-                  height: 52,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: attachments.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(width: IrisSpace.xs),
-                    itemBuilder: (context, i) => AttachmentChip(
-                      name: attachments[i].name,
-                      bytes: attachments[i].bytes,
-                      size: attachments[i].bytes.length,
-                      onRemove: onRemoveAttachment == null
-                          ? null
-                          : () => onRemoveAttachment!(i),
-                    ),
-                  ),
-                ),
-                if (attachments.length >= Attachment.maxPerMessage)
-                  Text(
-                    '5 / 5 files',
-                    style: theme.typography.body.copyWith(
-                      fontSize: 12,
-                      color: palette.inkMuted,
-                    ),
-                  ),
-                const SizedBox(height: IrisSpace.sm),
-              ],
-              if (showVoice &&
-                  !offline &&
-                  action == ComposerAction.mic &&
-                  !transcribing)
-                const _VoiceTags(key: ValueKey('voice-tags')),
-              if (recording != null || transcribing)
-                _RecordingBar(
-                  elapsed: recording,
-                  maxRecording: maxRecording,
-                  transcribing: transcribing,
-                  level: level,
-                  onStop: onStopRecording ?? () {},
-                  onCancel: onCancelRecording ?? () {},
-                )
-              else
-                IrisGlassBox(
-                  key: const ValueKey('composer-pill'),
-                  frosted: true,
-                  // Round at one line, a rounded box once the field grows.
-                  borderRadius: BorderRadius.circular(28),
-                  padding: const EdgeInsets.all(6),
-                  // The contents dim, not the glass: an Opacity around a
-                  // BackdropFilter would lose the blur.
-                  child: Opacity(
-                    opacity: offline ? .6 : 1,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        if (onAttach != null && !running)
-                          SizedBox.square(
-                            dimension: 44,
-                            child: _AttachButton(
-                              enabled: enabled,
-                              full:
-                                  attachments.length >=
-                                  Attachment.maxPerMessage,
-                              onPick: onAttach!,
-                            ),
-                          )
-                        else
-                          const SizedBox(width: IrisSpace.sm),
-                        Expanded(
-                          child: Container(
-                            constraints: const BoxConstraints(minHeight: 44),
-                            alignment: Alignment.centerLeft,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: IrisSpace.xs,
-                              vertical: IrisSpace.xs,
-                            ),
-                            // Borderless: the pill is the chrome.
-                            child: TextField(
-                              controller: controller,
-                              minLines: 1,
-                              maxLines: 5,
-                              keyboardType: TextInputType.multiline,
-                              cursorColor: palette.ink,
-                              style: fieldStyle,
-                              decoration: InputDecoration(
-                                isCollapsed: true,
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                disabledBorder: InputBorder.none,
-                                contentPadding: EdgeInsets.zero,
-                                hintText: 'Message Iris…',
-                                hintStyle: fieldStyle.copyWith(
-                                  color: palette.inkMuted,
+                                    const SizedBox(width: IrisSpace.sm),
+                                    Expanded(
+                                      child: Text(
+                                        command.description,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.typography.caption
+                                            .copyWith(color: palette.inkMuted),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        AnimatedSwitcher(
-                          duration: motion,
-                          child: showVoice
-                              ? _needsServer(
-                                  key: const ValueKey('voice'),
-                                  child: IrisPressable(
-                                    onTap: offline || !enabled ? null : onVoice,
-                                    semanticLabel: 'Talk hands-free',
-                                    ensureTapTarget: false,
-                                    child: SizedBox.square(
-                                      dimension: 44,
-                                      child: ExcludeSemantics(
-                                        child: Icon(
-                                          Icons.graphic_eq,
-                                          size: 20,
-                                          color: palette.inkMuted,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: IrisSpace.sm),
+                ],
+                if (attachments.isNotEmpty) ...[
+                  SizedBox(
+                    height: 52,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: attachments.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(width: IrisSpace.xs),
+                      itemBuilder: (context, i) => AttachmentChip(
+                        name: attachments[i].name,
+                        bytes: attachments[i].bytes,
+                        size: attachments[i].bytes.length,
+                        onRemove: onRemoveAttachment == null
+                            ? null
+                            : () => onRemoveAttachment!(i),
+                      ),
+                    ),
+                  ),
+                  if (attachments.length >= Attachment.maxPerMessage)
+                    Text(
+                      '5 / 5 files',
+                      style: theme.typography.body.copyWith(
+                        fontSize: 12,
+                        color: palette.inkMuted,
+                      ),
+                    ),
+                  const SizedBox(height: IrisSpace.sm),
+                ],
+                if (showVoice &&
+                    !offline &&
+                    action == ComposerAction.mic &&
+                    !transcribing)
+                  const _VoiceTags(key: ValueKey('voice-tags')),
+                if (recording != null || transcribing)
+                  _RecordingBar(
+                    elapsed: recording,
+                    maxRecording: maxRecording,
+                    transcribing: transcribing,
+                    level: level,
+                    onStop: onStopRecording ?? () {},
+                    onCancel: onCancelRecording ?? () {},
+                  )
+                else
+                  IrisGlassBox(
+                    key: const ValueKey('composer-pill'),
+                    frosted: true,
+                    // Round at one line, a rounded box once the field grows.
+                    borderRadius: BorderRadius.circular(28),
+                    padding: const EdgeInsets.all(6),
+                    // The contents dim, not the glass: an Opacity around a
+                    // BackdropFilter would lose the blur.
+                    child: Opacity(
+                      opacity: offline ? .6 : 1,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          if (onAttach != null && !running)
+                            SizedBox.square(
+                              dimension: 44,
+                              child: _AttachButton(
+                                enabled: enabled,
+                                full:
+                                    attachments.length >=
+                                    Attachment.maxPerMessage,
+                                onPick: onAttach!,
+                              ),
+                            )
+                          else
+                            const SizedBox(width: IrisSpace.sm),
+                          Expanded(
+                            child: Container(
+                              constraints: const BoxConstraints(minHeight: 44),
+                              alignment: Alignment.centerLeft,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: IrisSpace.xs,
+                                vertical: IrisSpace.xs,
+                              ),
+                              // Borderless: the pill is the chrome.
+                              child: TextField(
+                                controller: controller,
+                                minLines: 1,
+                                maxLines: 5,
+                                keyboardType: TextInputType.multiline,
+                                cursorColor: palette.ink,
+                                style: fieldStyle,
+                                decoration: InputDecoration(
+                                  isCollapsed: true,
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  disabledBorder: InputBorder.none,
+                                  contentPadding: EdgeInsets.zero,
+                                  hintText: 'Message Iris…',
+                                  hintStyle: fieldStyle.copyWith(
+                                    color: palette.inkMuted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          AnimatedSwitcher(
+                            duration: motion,
+                            child: showVoice
+                                ? _needsServer(
+                                    key: const ValueKey('voice'),
+                                    child: IrisPressable(
+                                      onTap: offline || !enabled
+                                          ? null
+                                          : onVoice,
+                                      semanticLabel: 'Talk hands-free',
+                                      ensureTapTarget: false,
+                                      child: SizedBox.square(
+                                        dimension: 44,
+                                        child: ExcludeSemantics(
+                                          child: Icon(
+                                            Icons.graphic_eq,
+                                            size: 20,
+                                            color: palette.inkMuted,
+                                          ),
                                         ),
                                       ),
                                     ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                          AnimatedSwitcher(
+                            duration: motion,
+                            switchInCurve: IrisCurves.standard,
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(
+                                  opacity: animation,
+                                  child: ScaleTransition(
+                                    scale: Tween(
+                                      begin: .9,
+                                      end: 1.0,
+                                    ).animate(animation),
+                                    child: child,
                                   ),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                        AnimatedSwitcher(
-                          duration: motion,
-                          switchInCurve: IrisCurves.standard,
-                          transitionBuilder: (child, animation) =>
-                              FadeTransition(
-                                opacity: animation,
-                                child: ScaleTransition(
-                                  scale: Tween(
-                                    begin: .9,
-                                    end: 1.0,
-                                  ).animate(animation),
-                                  child: child,
+                                ),
+                            child: action == ComposerAction.mic
+                                ? _needsServer(
+                                    key: const ValueKey('mic-slot'),
+                                    child: button,
+                                  )
+                                : button,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                // The model and the context, under the pill. 44 high, not the
+                // mockup's 32, so both are full-size targets.
+                SizedBox(
+                  height: 44,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: switch (model) {
+                              null => null,
+                              final model => _needsServer(
+                                child: _ModelChip(
+                                  model: model,
+                                  onTap: offline ? null : onModel,
                                 ),
                               ),
-                          child: action == ComposerAction.mic
-                              ? _needsServer(
-                                  key: const ValueKey('mic-slot'),
-                                  child: button,
-                                )
-                              : button,
+                            },
+                          ),
                         ),
+                        if (contextUsage case final usage?)
+                          _ContextRing(usage: usage, onTap: onContext),
                       ],
                     ),
                   ),
                 ),
-              // The model and the context, under the pill. 44 high, not the
-              // mockup's 32, so both are full-size targets.
-              SizedBox(
-                height: 44,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: switch (model) {
-                            null => null,
-                            final model => _needsServer(
-                              child: _ModelChip(
-                                model: model,
-                                onTap: offline ? null : onModel,
-                              ),
-                            ),
-                          },
-                        ),
-                      ),
-                      if (contextUsage case final usage?)
-                        _ContextRing(usage: usage, onTap: onContext),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

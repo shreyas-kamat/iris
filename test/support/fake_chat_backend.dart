@@ -156,6 +156,7 @@ final class FakeChatBackend
     NewConversation(runtimeId: 'run-branch', storedId: 'stored-branch'),
   );
   Result<void> compressResult = const Ok(null);
+  Result<void> interruptResult = const Ok(null);
   Result<BusyMode> busyModeResult = const Ok(BusyMode.interrupt);
   Result<void> setBusyResult = const Ok(null);
   Result<void> effortResult = const Ok(null);
@@ -297,7 +298,7 @@ final class FakeChatBackend
   @override
   Future<Result<void>> interrupt(String runtimeId) async {
     calls.add('interrupt $runtimeId');
-    return const Ok(null);
+    return interruptResult;
   }
 
   @override

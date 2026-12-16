@@ -85,7 +85,8 @@ export function Privacy() {
   knowingly collect information from anyone, including children.</p>
 
   <h2>Deleting your data</h2>
-  <p>Because the data is on your phone and your own server, you are in control of it. Uninstalling Iris
+  <p>Because the data is on your phone and your own server, you are in control of it. Signing out of a server
+  in Settings removes its saved login and offline copies from your phone. Uninstalling Iris
   removes its saved server addresses and settings from your phone. On an iPhone, items in the Keychain can
   outlast an app’s deletion, so if you want a saved login to be unusable, change that password or revoke
   that service token on your server. Conversations live on your Hermes server and are deleted there.</p>

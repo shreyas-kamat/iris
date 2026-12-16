@@ -1,6 +1,7 @@
 /// The real chat backend against a scripted socket and HTTP server.
 library;
 
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -16,6 +17,7 @@ import 'package:iris/data/net/server_config.dart';
 import 'package:iris/data/net/server_connection.dart';
 import 'package:iris/data/offline/history_sync.dart';
 import 'package:iris/data/rpc/dashboard_session.dart';
+import 'package:iris/data/rpc/rpc_frame.dart';
 
 import '../support/fake_http.dart';
 import '../support/fake_wire_socket.dart';
@@ -58,6 +60,24 @@ void main() {
     socket.replyToLast(result: result);
     return sent;
   }
+
+  /// [answer] for a call that reads the row over REST before it sends.
+  Future<Json> answerEdit(Object? result) async {
+    final before = socket.sent.length;
+    for (var i = 0; i < 200 && socket.sent.length == before; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    final sent = socket.lastSent;
+    socket.replyToLast(result: result);
+    return sent;
+  }
+
+  /// The row an edit reads its revision from.
+  void editable(String id) => http.on(
+    'GET',
+    '/api/sessions/$id',
+    (_) => FakeReply.json({'runtime_revision': 4, 'runtime_generation': 2}),
+  );
 
   List<Map<String, Object?>> rows(int from, int to) => [
     for (var i = from; i <= to; i++)
@@ -246,29 +266,41 @@ void main() {
         serve(latest: true);
         await chat.messageCount('abc');
 
-        final first = (await chat.rowsFrom('abc', start: 0, count: 120))
-            .valueOrNull!;
+        final first = (await chat.rowsFrom(
+          'abc',
+          start: 0,
+          count: 120,
+        )).valueOrNull!;
         expect(ids(first).first, 1);
         expect(ids(first).last, 120);
         expect(first.total, 290);
 
-        final last = (await chat.rowsFrom('abc', start: 240, count: 120))
-            .valueOrNull!;
+        final last = (await chat.rowsFrom(
+          'abc',
+          start: 240,
+          count: 120,
+        )).valueOrNull!;
         expect(ids(last).first, 241);
         expect(ids(last).last, 290, reason: 'a short last window is clipped');
         expect(last.rows, hasLength(50));
       });
 
-      test('a dashboard that pages from the oldest uses the start as is', () async {
-        serve(latest: false);
-        await chat.messageCount('abc');
+      test(
+        'a dashboard that pages from the oldest uses the start as is',
+        () async {
+          serve(latest: false);
+          await chat.messageCount('abc');
 
-        final page = (await chat.rowsFrom('abc', start: 120, count: 120))
-            .valueOrNull!;
+          final page = (await chat.rowsFrom(
+            'abc',
+            start: 120,
+            count: 120,
+          )).valueOrNull!;
 
-        expect(ids(page).first, 121);
-        expect(ids(page).last, 240);
-      });
+          expect(ids(page).first, 121);
+          expect(ids(page).last, 240);
+        },
+      );
 
       test('rows come from the route scoped to the profile', () async {
         serve(latest: true);
@@ -426,12 +458,30 @@ void main() {
     });
   });
 
-  test('interrupt stops the runtime session', () async {
-    final future = chat.interrupt('run-1');
-    final sent = await answer({'ok': true});
+  test('stop and steer name the turn their events carry', () async {
+    socket.serverSends({
+      'jsonrpc': '2.0',
+      'method': 'event',
+      'params': {
+        'type': 'message.start',
+        'session_id': 'run-1',
+        'execution_generation': 7,
+        'payload': <String, Object?>{},
+      },
+    });
+    await Future<void>.delayed(Duration.zero);
+
+    final stop = chat.interrupt('run-1');
+    var sent = await answer({'ok': true});
     expect(sent['method'].stringOrNull, 'session.interrupt');
     expect(sent['params']['session_id'].stringOrNull, 'run-1');
-    expect((await future).isOk, isTrue);
+    expect(sent['params']['execution_generation'].intOrNull, 7);
+    expect((await stop).isOk, isTrue);
+
+    final steer = chat.steer('run-1', 'go left');
+    sent = await answer({'status': 'queued'});
+    expect(sent['params']['execution_generation'].intOrNull, 7);
+    await steer;
   });
 
   test('an approval answer names its queue entry', () async {
@@ -494,6 +544,37 @@ void main() {
   });
 
   test(
+    'a relayed server request is locked, whatever its id looks like',
+    () async {
+      // Hermes 2026.9 asks an older client through a relay, with its own ids.
+      final asked = ChatEvent.fromServerRequest(
+        RpcServerRequest(
+          id: 'relay-prompt-ab12',
+          method: 'clarify',
+          params: Json.of({
+            'session_id': 'run-1',
+            'questions': [
+              {'qid': 'ab12', 'question': 'What name?'},
+            ],
+          }),
+        ),
+      );
+      final request = (asked! as ClarifyAsked).request;
+      final future = chat.answerClarify(
+        request.without('other'),
+        request.questions.single,
+        'atlas',
+      );
+      final sent = await answer({'status': 'ok', 'remaining': <String>[]});
+      expect(sent['method'].stringOrNull, 'clarify.lock');
+      expect(sent['params']['request_id'].stringOrNull, 'relay-prompt-ab12');
+      expect(sent['params']['question_id'].stringOrNull, 'ab12');
+      expect(sent['params']['answer'].stringOrNull, 'atlas');
+      expect((await future).isOk, isTrue);
+    },
+  );
+
+  test(
     'a legacy clarify uses clarify.respond without a made-up question id',
     () async {
       const request = ClarifyRequest(
@@ -539,24 +620,27 @@ void main() {
     });
 
     test('a switch that needs confirming, then confirmed', () async {
+      editable('run-1');
       final first = chat.switchModel(
         'run-1',
         model: 'gpt-6-luna',
         provider: 'openai-codex',
         confirmed: false,
       );
-      final asked = await answer({
+      final asked = await answerEdit({
+        'status': 'confirmation_required',
         'confirm_required': true,
+        'confirm': 'token-1',
         'confirm_message': 'Expensive.',
       });
-      expect(asked['method'].stringOrNull, 'config.set');
-      expect(asked['params']['key'].stringOrNull, 'model');
-      expect(asked['params']['session_id'].stringOrNull, 'run-1');
-      expect(
-        asked['params']['value'].stringOrNull,
-        'gpt-6-luna --provider openai-codex --session',
-      );
-      expect(asked['params']['confirm_expensive_model'].exists, isFalse);
+      expect(asked['method'].stringOrNull, 'session.mutate');
+      expect(asked['params']['operation'].string(), 'model');
+      expect(asked['params']['expected_revision'].intOrNull, 4);
+      expect(asked['params']['expected_generation'].intOrNull, 2);
+      expect(asked['params']['payload'].raw, {
+        'model': 'gpt-6-luna',
+        'provider': 'openai-codex',
+      });
       final outcome = (await first).valueOrNull!;
       expect(outcome.confirmRequired, isTrue);
       expect(outcome.confirmMessage, 'Expensive.');
@@ -567,11 +651,11 @@ void main() {
         provider: 'openai-codex',
         confirmed: true,
       );
-      final again = await answer({
-        'value': 'gpt-6-luna --provider openai-codex --session',
-      });
-      expect(again['params']['confirm_expensive_model'].boolOrNull, isTrue);
-      expect((await second).valueOrNull?.model, 'gpt-6-luna');
+      final again = await answerEdit({'status': 'deferred'});
+      expect(again['params']['payload']['confirm'].string(), 'token-1');
+      final switched = (await second).valueOrNull!;
+      expect(switched.model, 'gpt-6-luna');
+      expect(switched.deferred, isTrue);
     });
   });
 
@@ -750,7 +834,45 @@ void main() {
       expect(result.failureOrNull?.kind, FailureKind.offline);
     });
 
+    /// The row as `GET /api/sessions/abc` answers; without revisions it is an
+    /// older Hermes.
+    void row([Map<String, Object?> fields = const {}]) => http.on(
+      'GET',
+      '/api/sessions/abc',
+      (_) => FakeReply.json({'id': 'abc', ...fields}),
+    );
+
+    test('an edit names itself and the revision it was made against', () async {
+      row({'runtime_revision': 4, 'runtime_generation': 2});
+      final bodies = <Map<String, Object?>>[];
+      Map<String, String>? deleted;
+      http
+        ..on('PATCH', '/api/sessions/abc', (request) {
+          bodies.add(request.data as Map<String, Object?>);
+          return FakeReply.json({'ok': true});
+        })
+        ..on('DELETE', '/api/sessions/abc', (request) {
+          deleted = request.uri.queryParameters;
+          return FakeReply.json({'ok': true});
+        });
+      expect((await chat.rename('abc', 'Deploy notes')).isOk, isTrue);
+      expect((await chat.setArchived('abc', archived: true)).isOk, isTrue);
+      expect((await chat.delete('abc')).isOk, isTrue);
+
+      expect(bodies.map((b) => b['expected_revision']), [4, 4]);
+      expect(bodies.any((b) => b.containsKey('expected_generation')), isFalse);
+      expect(deleted, containsPair('expected_revision', '4'));
+      expect(deleted, containsPair('expected_generation', '2'));
+      final ids = [
+        for (final b in bodies) b['request_id'] as String,
+        deleted!['request_id']!,
+      ];
+      expect(ids.every((id) => id.isNotEmpty), isTrue);
+      expect(ids.toSet(), hasLength(3), reason: 'each edit is its own');
+    });
+
     test('rename and archive patch the stored session', () async {
+      row();
       final bodies = <Object?>[];
       http.on('PATCH', '/api/sessions/abc', (request) {
         bodies.add(request.data);
@@ -765,6 +887,7 @@ void main() {
     });
 
     test('a named profile carries itself in the patch body', () async {
+      row();
       final named = DashboardChat(session, profile: 'ananta');
       addTearDown(named.dispose);
       Object? body;
@@ -774,6 +897,10 @@ void main() {
       });
       await named.setArchived('abc', archived: false);
       expect(body, {'archived': false, 'profile': 'ananta'});
+      expect(
+        http.to('/api/sessions/abc').first.uri.queryParameters['profile'],
+        'ananta',
+      );
     });
 
     test('archived conversations ask for archived only', () async {
@@ -956,6 +1083,14 @@ void main() {
   });
 
   group('Phase 6 calls', () {
+    setUp(
+      () => http.on(
+        'GET',
+        '/api/sessions/abc',
+        (_) => FakeReply.json({'id': 'abc'}),
+      ),
+    );
+
     test('delete is a REST DELETE, scoped to the profile', () async {
       Uri? seen;
       String? method;
@@ -985,53 +1120,93 @@ void main() {
       expect(seen?.queryParameters['profile'], 'ananta');
     });
 
-    test('undo returns how many messages were removed', () async {
+    Map<String, Object?> row(
+      int id,
+      String role,
+      String content, [
+      String? kind,
+    ]) => {'id': id, 'role': role, 'content': content, 'display_kind': kind};
+
+    void history(List<Map<String, Object?>> rows) => http.on(
+      'GET',
+      '/api/sessions/run-1/messages',
+      (_) => FakeReply.json({'messages': rows}),
+    );
+
+    test('undo rewinds to the last message the person sent', () async {
+      editable('run-1');
+      history([
+        row(1, 'user', 'first'),
+        row(2, 'assistant', 'ok'),
+        row(3, 'user', 'second'),
+        row(4, 'user', 'nudge', 'steer'),
+        row(5, 'assistant', 'done'),
+      ]);
       final pending = chat.undo('run-1');
-      final sent = await answer({'removed': 2});
-      expect(sent['method'].string(), 'session.undo');
-      expect(sent['params']['session_id'].string(), 'run-1');
-      expect((await pending).valueOrNull, 2);
+      final sent = await answerEdit({});
+      expect(sent['method'].string(), 'session.mutate');
+      expect(sent['params']['operation'].string(), 'rewind');
+      expect(sent['params']['payload']['target_message_id'].intOrNull, 3);
+      expect((await pending).valueOrNull, 1);
     });
 
     test(
-      'branchWhole copies a stored parent and returns the child ids',
+      '/retry takes the last exchange back and hands over its prompt',
       () async {
-        final pending = chat.branchWhole('parent-1');
-        final sent = await answer({
-          'session_id': 'run-9',
-          'stored_session_id': 'stored-9',
-        });
-        expect(sent['method'].string(), 'session.branch_stored');
-        expect(sent['params']['parent_session_id'].string(), 'parent-1');
-        final child = (await pending).valueOrNull!;
-        expect(child.runtimeId, 'run-9');
-        expect(child.storedId, 'stored-9');
+        editable('run-1');
+        history([row(1, 'user', 'try this'), row(2, 'assistant', 'broke')]);
+        final pending = chat.runSlash('run-1', '/retry');
+        final sent = await answerEdit({});
+        expect(sent['params']['operation'].string(), 'rewind');
+        final outcome = (await pending).valueOrNull!;
+        expect(outcome.kind, SlashKind.send);
+        expect(outcome.text, 'try this');
       },
     );
 
-    test('branchFrom seeds a new session with the prefix', () async {
-      final pending = chat.branchFrom('parent-1', const [
-        SeedMessage('user', 'hi'),
-        SeedMessage('assistant', 'hello'),
-      ], title: 'Branch of x');
-      final sent = await answer({
-        'session_id': 'run-9',
-        'stored_session_id': 'stored-9',
-      });
-      expect(sent['method'].string(), 'session.create');
-      expect(sent['params']['parent_session_id'].string(), 'parent-1');
-      expect(sent['params']['title'].string(), 'Branch of x');
-      expect(sent['params']['messages'].list.map((m) => m['role'].string()), [
-        'user',
-        'assistant',
-      ]);
-      expect((await pending).valueOrNull?.storedId, 'stored-9');
+    test('undo with nothing said changes nothing', () async {
+      history([]);
+      expect((await chat.undo('run-1')).valueOrNull, 0);
     });
 
-    test('compress asks the session to summarise itself', () async {
+    test('branchWhole copies a stored parent and returns the child', () async {
+      editable('run-1');
+      final pending = chat.branchWhole('run-1');
+      final sent = await answerEdit({'branched_session_id': 'child-1'});
+      expect(sent['params']['operation'].string(), 'branch');
+      expect(sent['params']['payload'].raw, <String, Object?>{});
+      expect((await pending).valueOrNull?.storedId, 'child-1');
+    });
+
+    test('branchFrom cuts at the row of the chosen reply', () async {
+      editable('run-1');
+      history([
+        row(1, 'user', 'hi'),
+        row(2, 'assistant', 'same'),
+        row(3, 'user', 'again'),
+        row(4, 'assistant', 'same'),
+        row(5, 'user', 'more'),
+        row(6, 'assistant', 'later'),
+      ]);
+      final pending = chat.branchFrom('run-1', const [
+        SeedMessage('user', 'hi'),
+        SeedMessage('assistant', 'same'),
+        SeedMessage('user', 'again'),
+        SeedMessage('assistant', 'same'),
+      ], title: 'Branch of x');
+      final sent = await answerEdit({'branched_session_id': 'child-1'});
+      expect(sent['params']['payload'].raw, {
+        'title': 'Branch of x',
+        'through_message_id': 4,
+      });
+      expect((await pending).isOk, isTrue);
+    });
+
+    test('compress is a mutation of the chat', () async {
+      editable('run-1');
       final pending = chat.compress('run-1');
-      final sent = await answer({'status': 'ok'});
-      expect(sent['method'].string(), 'session.compress');
+      final sent = await answerEdit({'status': 'ok'});
+      expect(sent['params']['operation'].string(), 'compress');
       expect((await pending).isOk, isTrue);
     });
 
@@ -1084,17 +1259,26 @@ void main() {
       expect(sent['params']['voice_turn'].exists, isFalse);
     });
 
-    test('the busy mode is read with status and written by name', () async {
-      final read = chat.busyMode();
-      var sent = await answer({'value': 'queue'});
-      expect(sent['params']['key'].string(), 'busy');
-      expect(sent['params']['value'].string(), 'status');
-      expect((await read).valueOrNull, BusyMode.queue);
-
-      final write = chat.setBusyMode(BusyMode.steer);
-      sent = await answer({'value': 'steer'});
-      expect(sent['params']['value'].string(), 'steer');
-      expect((await write).isOk, isTrue);
+    test('the busy mode is the profile setting, read and written', () async {
+      Object? written;
+      http.on(
+        'GET',
+        '/api/config',
+        (_) => FakeReply.json({
+          'display': {'busy_input_mode': 'queue'},
+        }),
+      );
+      http.on('PUT', '/api/config', (request) {
+        written = request.data;
+        return FakeReply.json({'ok': true});
+      });
+      expect((await chat.busyMode()).valueOrNull, BusyMode.queue);
+      expect((await chat.setBusyMode(BusyMode.steer)).isOk, isTrue);
+      expect(Json.decode(jsonEncode(written)).raw, {
+        'config': {
+          'display': {'busy_input_mode': 'steer'},
+        },
+      });
     });
 
     test('reasoning and fast are session-scoped config', () async {

@@ -14,6 +14,7 @@ import '../../app/providers.dart';
 import '../../core/failure.dart';
 import '../../data/net/capabilities.dart';
 import '../../data/net/server_config.dart';
+import '../../data/plugin/plugin_release.dart';
 import '../../data/rpc/dashboard_session.dart';
 import '../../demo/demo_mode.dart';
 import '../../design/components/controls.dart';
@@ -132,6 +133,11 @@ class LinkStatusScreen extends ConsumerWidget {
               if (capabilities.serverVersion case final version?) ...[
                 const SizedBox(height: IrisSpace.sm),
                 IrisChip.state('Hermes $version', AgentState.done, palette),
+              ],
+              if (hermesUpdateNotice(capabilities.serverVersion)
+                  case final notice?) ...[
+                const SizedBox(height: IrisSpace.sm),
+                IrisChip.state(notice, AgentState.waiting, palette),
               ],
               const SizedBox(height: IrisSpace.lg),
               const IrisLabel('On this server'),

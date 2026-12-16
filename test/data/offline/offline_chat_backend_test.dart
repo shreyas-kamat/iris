@@ -338,9 +338,11 @@ void main() {
     });
 
     test('online rename goes straight to the server', () async {
-      http.on('PATCH', '/api/sessions/a', (_) => FakeReply.json({'ok': true}));
+      http
+        ..on('GET', '/api/sessions/a', (_) => FakeReply.json({'id': 'a'}))
+        ..on('PATCH', '/api/sessions/a', (_) => FakeReply.json({'ok': true}));
       expect((await chat.rename('a', 'Renamed')).isOk, isTrue);
-      expect(http.to('/api/sessions/a'), hasLength(1));
+      expect(http.to('/api/sessions/a').map((r) => r.method), ['GET', 'PATCH']);
       expect(await outbox.pending('default'), isEmpty);
     });
 

@@ -97,7 +97,11 @@ final class DashboardCronRepository implements CronRepository {
 
   @override
   Future<Result<CronJob>> update(String id, JobDraft draft) async => _asJob(
-    await _client.put(_path(id), body: draft.toUpdateBody(), query: _query),
+    await _client.put(
+      _path(id),
+      body: {'updates': draft.toUpdateBody()},
+      query: _query,
+    ),
   );
 
   @override

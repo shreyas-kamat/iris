@@ -91,7 +91,9 @@ abstract final class CatalogParser {
       confirmMessage:
           HistoryParser.firstText(result, const ['confirm_message', 'warning']) ??
           '',
-      deferred: result['deferred'].boolean(),
+      deferred:
+          result['deferred'].boolean() ||
+          result['status'].string() == 'deferred',
     );
   }
 

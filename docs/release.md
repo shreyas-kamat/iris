@@ -82,7 +82,7 @@ Phase 6 adds none: deleting, pinning, branching and the prompts use the existing
   `PERMISSION_MICROPHONE=1` in the Podfile's `GCC_PREPROCESSOR_DEFINITIONS`, or it reports the microphone as
   denied; add it when the iOS project is first built.
 - **Data safety:** audio. Voice and dictation clips go to the user's own server and are not collected or stored
-  by Iris. For GPT-Live calls, the audio goes from the phone to OpenAI; the work and history stay on the server.
+  by Iris. GPT-Live is not in the build (add `--dart-define=IRIS_GPT_LIVE=true` to put it back; its audio then goes from the phone to OpenAI).
 - **Privacy policy:** the voice paragraphs in `site-src/src/pages/Privacy.tsx` (effective 19 October 2026).
 - Still to check on a device (Phase 8 Task 18): earpiece routing, echo cancellation during playback, the iOS
   audio session after playback setup, and `flutter_webrtc` with the audio route for GPT-Live.

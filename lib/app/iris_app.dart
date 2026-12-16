@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/net/web_image.dart';
 import '../demo/demo_mode.dart';
 import '../design/components/image_host_scope.dart';
+import '../design/components/keyboard_dismiss.dart';
 import '../design/components/offline_line.dart';
 import '../design/components/saved_image_scope.dart';
 import '../design/platform/platform_feel.dart';
@@ -90,7 +91,7 @@ class IrisApp extends ConsumerWidget {
                       child: _OfflineHost(
                         child: Material(
                           type: MaterialType.transparency,
-                          child: navigator,
+                          child: KeyboardDismiss(child: navigator!),
                         ),
                       ),
                     ),

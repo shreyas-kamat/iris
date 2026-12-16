@@ -5,6 +5,13 @@ import 'dart:async';
 
 import 'dart:math' as math;
 
+import 'package:flutter/material.dart'
+    show
+        Material,
+        MaterialType,
+        TextField,
+        TextSelectionTheme,
+        TextSelectionThemeData;
 import 'package:flutter/widgets.dart';
 
 import '../platform/platform_feel.dart';
@@ -309,103 +316,123 @@ class _IrisFieldState extends State<IrisField> {
     TextStyle textStyle,
   ) {
     final hasError = widget.errorText != null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (widget.label case final label?) ...[
-          IrisLabel(label),
-          const SizedBox(height: IrisSpace.sm),
-        ],
-        AnimatedContainer(
-          duration: context.reduceMotion ? Duration.zero : IrisDurations.quick,
-          curve: IrisCurves.standard,
-          padding: const EdgeInsets.symmetric(
-            horizontal: IrisSpace.md,
-            vertical: IrisSpace.sm,
-          ),
-          constraints: const BoxConstraints(minHeight: IrisSize.control),
-          decoration: BoxDecoration(
-            color: palette.surfaceSunken,
-            borderRadius: const BorderRadius.all(IrisRadius.sm),
-            border: Border.all(
-              color: borderColor,
-              width: _focused || hasError ? IrisStroke.thick : IrisStroke.thin,
+    // The trailing control is part of the field: it keeps the keyboard.
+    return TextFieldTapRegion(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.label case final label?) ...[
+            IrisLabel(label),
+            const SizedBox(height: IrisSpace.sm),
+          ],
+          AnimatedContainer(
+            duration: context.reduceMotion
+                ? Duration.zero
+                : IrisDurations.quick,
+            curve: IrisCurves.standard,
+            padding: const EdgeInsets.symmetric(
+              horizontal: IrisSpace.md,
+              vertical: IrisSpace.sm,
             ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Stack(
-                  children: [
-                    // EditableText has no decoration layer, so the hint is drawn
-                    // underneath in the same metrics — which is also why it lines up
-                    // exactly with the first typed character.
-                    if (widget.hint case final hint?)
-                      if (_controller.text.isEmpty)
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: Align(
-                              alignment: widget.maxLines == 1
-                                  ? Alignment.centerLeft
-                                  : Alignment.topLeft,
-                              child: Text(
-                                hint,
-                                style: textStyle.copyWith(
-                                  color: palette.inkFaint,
+            constraints: const BoxConstraints(minHeight: IrisSize.control),
+            decoration: BoxDecoration(
+              color: palette.surfaceSunken,
+              borderRadius: const BorderRadius.all(IrisRadius.sm),
+              border: Border.all(
+                color: borderColor,
+                width: _focused || hasError
+                    ? IrisStroke.thick
+                    : IrisStroke.thin,
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Stack(
+                    children: [
+                      // EditableText has no decoration layer, so the hint is drawn
+                      // underneath in the same metrics — which is also why it lines up
+                      // exactly with the first typed character.
+                      if (widget.hint case final hint?)
+                        if (_controller.text.isEmpty)
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: Align(
+                                alignment: widget.maxLines == 1
+                                    ? Alignment.centerLeft
+                                    : Alignment.topLeft,
+                                child: Text(
+                                  hint,
+                                  style: textStyle.copyWith(
+                                    color: palette.inkFaint,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
+                      ExcludeSemantics(
+                        // The wrapping Semantics node already describes this field;
+                        // leaving EditableText's own node in place produces two
+                        // announcements for one control.
+                        // A TextField, not a bare EditableText: it brings the
+                        // long-press selection and the Copy/Paste menu.
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: TextSelectionTheme(
+                            data: TextSelectionThemeData(
+                              selectionColor: palette.ink.withValues(
+                                alpha: 0.2,
+                              ),
+                              selectionHandleColor: palette.ink,
+                            ),
+                            child: TextField(
+                              controller: _controller,
+                              focusNode: _focus,
+                              decoration: null,
+                              autofocus: widget.autofocus,
+                              obscureText: widget.obscure,
+                              maxLines: widget.maxLines,
+                              minLines: widget.minLines,
+                              keyboardType: widget.keyboardType,
+                              onSubmitted: widget.onSubmitted,
+                              onChanged: widget.onChanged,
+                              style: textStyle,
+                              cursorColor: palette.ink,
+                              cursorWidth: 1.5,
+                              cursorRadius: const Radius.circular(1),
+                              // A password must never be learned, suggested or
+                              // "corrected" by the keyboard.
+                              autocorrect:
+                                  widget.autocorrect && !widget.obscure,
+                              enableSuggestions:
+                                  widget.enableSuggestions && !widget.obscure,
+                            ),
+                          ),
                         ),
-                    ExcludeSemantics(
-                      // The wrapping Semantics node already describes this field;
-                      // leaving EditableText's own node in place produces two
-                      // announcements for one control.
-                      child: EditableText(
-                        controller: _controller,
-                        focusNode: _focus,
-                        autofocus: widget.autofocus,
-                        obscureText: widget.obscure,
-                        maxLines: widget.maxLines,
-                        minLines: widget.minLines,
-                        keyboardType: widget.keyboardType,
-                        onSubmitted: widget.onSubmitted,
-                        onChanged: widget.onChanged,
-                        style: textStyle,
-                        cursorColor: palette.ink,
-                        backgroundCursorColor: palette.inkFaint,
-                        selectionColor: palette.ink.withValues(alpha: 0.2),
-                        cursorWidth: 1.5,
-                        cursorRadius: const Radius.circular(1),
-                        // A password must never be learned, suggested or
-                        // "corrected" by the keyboard.
-                        autocorrect: widget.autocorrect && !widget.obscure,
-                        enableSuggestions:
-                            widget.enableSuggestions && !widget.obscure,
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              if (widget.trailing case final trailing?) ...[
-                const SizedBox(width: IrisSpace.xs),
-                // Its own semantics node, so a screen reader can reach it
-                // instead of hearing it folded into the field's label.
-                Semantics(container: true, child: trailing),
+                if (widget.trailing case final trailing?) ...[
+                  const SizedBox(width: IrisSpace.xs),
+                  // Its own semantics node, so a screen reader can reach it
+                  // instead of hearing it folded into the field's label.
+                  Semantics(container: true, child: trailing),
+                ],
               ],
-            ],
-          ),
-        ),
-        if (widget.errorText case final error?) ...[
-          const SizedBox(height: IrisSpace.xs),
-          Text(
-            error,
-            style: theme.typography.caption.copyWith(
-              color: palette.colorFor(AgentState.failed),
             ),
           ),
+          if (widget.errorText case final error?) ...[
+            const SizedBox(height: IrisSpace.xs),
+            Text(
+              error,
+              style: theme.typography.caption.copyWith(
+                color: palette.colorFor(AgentState.failed),
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

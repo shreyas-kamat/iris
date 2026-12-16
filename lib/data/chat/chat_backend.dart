@@ -286,6 +286,7 @@ final class DashboardChat
        _everLive = _session.state.phase == LinkPhase.live {
     _linkSubscription = _session.states.listen(_onLink);
     _eventSubscription = _session.events.listen((event) {
+      _noteTurn(event.sessionId, event.raw['execution_generation']);
       if (ChatEvent.fromEvent(event) case final parsed?) _events.add(parsed);
       if (ChatEvent.contextFromEvent(event) case final context?) {
         _events.add(context);
@@ -326,6 +327,22 @@ final class DashboardChat
   /// The stored id of each live conversation, by its runtime id: a send names the runtime one, the server's push
   /// hooks only know the stored one.
   final _storedByRuntime = <String, String>{};
+
+  /// The running turn's number per chat, from its events and from a resume.
+  /// Stop and steer must name it.
+  final _turns = <String, int>{};
+
+  void _noteTurn(String? sessionId, Json generation) {
+    if ((sessionId, generation.intOrNull) case (final String id, final int n)) {
+      _turns[id] = n;
+    }
+  }
+
+  /// What a call about the running turn of [runtimeId] names.
+  Map<String, Object?> _turn(String runtimeId) => _scoped({
+    'session_id': runtimeId,
+    'execution_generation': ?_turns[runtimeId],
+  });
 
   /// The stored id of the chat attached or created under [runtimeId], once
   /// this connection has done so.
@@ -667,6 +684,7 @@ final class DashboardChat
           case final card?) {
         pending.add(ConnectionAsked(card));
       }
+      _noteTurn(runtime, json['execution_generation']);
       final info = json['info'];
       return ResumedConversation(
         runtimeId: runtime,
@@ -734,69 +752,228 @@ final class DashboardChat
   )).map((json) => SubmitOutcome.fromStatus(json['status'].stringOrNull));
 
   @override
-  Future<Result<void>> delete(String storedId) async =>
-      (await _session.connection.client.delete(
-        '/api/sessions/${Uri.encodeComponent(storedId)}',
-        query: _scoped(const {}),
-      )).map((_) {});
+  Future<Result<void>> delete(String storedId) async {
+    final path = '/api/sessions/${Uri.encodeComponent(storedId)}';
+    switch (await _editIdentity(path, generation: true)) {
+      case Err(:final failure):
+        return Err(failure);
+      case Ok(:final value):
+        return (await _session.connection.client.delete(
+          path,
+          query: _scoped(value),
+        )).map((_) {});
+    }
+  }
 
-  @override
-  Future<Result<int>> undo(String runtimeId) async => (await _session.call(
-    'session.undo',
-    params: {'session_id': runtimeId},
-  )).map((json) => json['removed'].integer());
-
-  @override
-  Future<Result<NewConversation>> branchWhole(String storedId) async =>
-      _newConversation(
-        await _session.call(
-          'session.branch_stored',
+  /// Hermes 1.0's one call for model, undo, branch and compress. Like a
+  /// REST edit it names the row's revision and generation, read just before.
+  Future<Result<Json>> _mutate(
+    String sessionId,
+    String operation,
+    Map<String, Object?> payload, {
+    Duration? timeout,
+  }) async {
+    switch (await _editIdentity(
+      '/api/sessions/${Uri.encodeComponent(sessionId)}',
+      generation: true,
+    )) {
+      case Err(:final failure):
+        return Err(failure);
+      case Ok(:final value):
+        return _session.call(
+          'session.mutate',
           params: _scoped({
-            'parent_session_id': storedId,
-            'cols': 96,
-            'source': 'desktop',
+            ...value,
+            'session_id': sessionId,
+            'operation': operation,
+            'payload': payload,
           }),
-        ),
-        endpoint: 'session.branch_stored',
-      );
+          timeout: timeout,
+        );
+    }
+  }
+
+  /// The newest row the person sent, or null when there is none.
+  Future<Result<Json?>> _lastPrompt(String runtimeId) async {
+    final path = '/api/sessions/${Uri.encodeComponent(runtimeId)}';
+    return (await _messages(path, offset: 0, limit: historyPage)).map(
+      (body) => body['messages'].list
+          .where(
+            (row) =>
+                row['role'].string() == 'user' &&
+                row['display_kind'].string().isEmpty &&
+                row['id'].intOrNull != null,
+          )
+          .lastOrNull,
+    );
+  }
+
+  Future<Result<void>> _rewind(String runtimeId, Json row) async =>
+      (await _mutate(runtimeId, 'rewind', {
+        'target_message_id': row['id'].intOrNull,
+      })).map((_) {});
+
+  @override
+  Future<Result<int>> undo(String runtimeId) async {
+    switch (await _lastPrompt(runtimeId)) {
+      case Err(:final failure):
+        return Err(failure);
+      case Ok(value: null):
+        return const Ok(0);
+      case Ok(value: final row?):
+        return (await _rewind(runtimeId, row)).map((_) => 1);
+    }
+  }
+
+  /// Hermes 1.0 runs `/retry` only for messaging chats, so Iris takes the last
+  /// exchange back and hands its prompt to be sent again.
+  /// shortcut: only the prompt's text is resent, resend its images too if
+  /// Hermes offers a retry to apps.
+  Future<Result<SlashOutcome>> _retry(String runtimeId) async {
+    switch (await _lastPrompt(runtimeId)) {
+      case Err(:final failure):
+        return Err(failure);
+      case Ok(value: null):
+        return const Ok(
+          SlashOutcome(kind: SlashKind.exec, text: 'Nothing to retry'),
+        );
+      case Ok(value: final row?):
+        final text = HistoryParser.contentOf(row);
+        return (await _rewind(
+          runtimeId,
+          row,
+        )).map((_) => SlashOutcome(kind: SlashKind.send, text: text));
+    }
+  }
+
+  @override
+  Future<Result<NewConversation>> branchWhole(String storedId) =>
+      _branch(storedId, const {});
 
   @override
   Future<Result<NewConversation>> branchFrom(
     String storedId,
     List<SeedMessage> prefix, {
     required String title,
-  }) async => _newConversation(
-    await _session.call(
-      'session.create',
-      params: _scoped({
-        'cols': 96,
-        'source': 'desktop',
-        'parent_session_id': storedId,
-        'title': title,
-        'messages': [for (final message in prefix) message.toWire()],
-      }),
-    ),
-    endpoint: 'session.create',
-  );
+  }) async {
+    switch (await _rowThrough(storedId, prefix)) {
+      case Err(:final failure):
+        return Err(failure);
+      case Ok(:final value):
+        return _branch(storedId, {'title': title, 'through_message_id': value});
+    }
+  }
+
+  Future<Result<NewConversation>> _branch(
+    String storedId,
+    Map<String, Object?> payload,
+  ) async {
+    switch (await _mutate(storedId, 'branch', payload)) {
+      case Err(:final failure):
+        return Err(failure);
+      case Ok(:final value):
+        final id = value['branched_session_id'].stringOrNull;
+        if (id == null) {
+          return const Err(
+            IrisFailure.malformed(
+              message: 'The dashboard did not return a session id.',
+              endpoint: 'session.mutate',
+            ),
+          );
+        }
+        _storedByRuntime[id] = id;
+        return Ok(NewConversation(runtimeId: id, storedId: id));
+    }
+  }
+
+  /// The stored row the last message of [prefix] ends at. Rows are read the
+  /// way the transcript reads them; a repeated text is told apart by its
+  /// count, and a reply streamed live may span several rows.
+  Future<Result<int>> _rowThrough(
+    String storedId,
+    List<SeedMessage> prefix,
+  ) async {
+    final path = '/api/sessions/${Uri.encodeComponent(storedId)}';
+    var rows = <Json>[];
+    while (true) {
+      switch (await _messages(path, offset: rows.length, limit: historyPage)) {
+        case Err(:final failure):
+          return Err(failure);
+        case Ok(:final value):
+          final page = value['messages'].list;
+          rows = [...page, ...rows];
+          if (page.length < historyPage) break;
+          continue;
+      }
+      break;
+    }
+    final last = prefix.lastOrNull;
+    final seeds = [
+      for (final item in HistoryParser.transcript(
+        Json.of([for (final row in rows) row.raw]),
+      ))
+        if (item is UserTurn && last?.role == 'user')
+          (item.id, item.text.trim())
+        else if (item is AssistantTurn &&
+            last?.role == 'assistant' &&
+            item.text.trim().isNotEmpty)
+          (item.id, item.text.trim()),
+    ];
+    final want = last?.content.trim() ?? '';
+    final same = [
+      for (final (id, text) in seeds)
+        if (text == want) id,
+    ];
+    final nth = prefix
+        .where((m) => m.role == last?.role && m.content.trim() == want)
+        .length;
+    final found = same.isEmpty
+        ? seeds.where((s) => want.endsWith(s.$2)).lastOrNull?.$1
+        : same[(nth - 1).clamp(0, same.length - 1)];
+    final id = int.tryParse(found ?? '');
+    return id == null
+        ? const Err(
+            IrisFailure(
+              FailureKind.rejected,
+              message: "That message isn't in this chat any more.",
+            ),
+          )
+        : Ok(id);
+  }
 
   @override
-  Future<Result<void>> compress(String runtimeId) async => (await _session.call(
-    'session.compress',
-    params: {'session_id': runtimeId},
+  Future<Result<void>> compress(String runtimeId) async => (await _mutate(
+    runtimeId,
+    'compress',
+    const {},
     timeout: const Duration(seconds: 120),
   )).map((_) {});
 
+  /// One Hermes setting per profile. A mid-reply send is Iris's to act on:
+  /// Hermes 1.0 queues every one.
   @override
-  Future<Result<BusyMode>> busyMode() async => (await _session.call(
-    'config.set',
-    params: _scoped({'key': 'busy', 'value': 'status'}),
-  )).map((json) => BusyMode.fromWire(json['value'].stringOrNull));
+  Future<Result<BusyMode>> busyMode() async =>
+      (await _session.connection.client.get(
+        '/api/config',
+        query: _scoped(const {}),
+      )).map(
+        (config) => BusyMode.fromWire(
+          config['display']['busy_input_mode'].stringOrNull,
+        ),
+      );
 
+  /// The dashboard merges this over the file, so only the one key is sent.
   @override
-  Future<Result<void>> setBusyMode(BusyMode mode) async => (await _session.call(
-    'config.set',
-    params: _scoped({'key': 'busy', 'value': mode.wire}),
-  )).map((_) {});
+  Future<Result<void>> setBusyMode(BusyMode mode) async =>
+      (await _session.connection.client.put(
+        '/api/config',
+        body: {
+          'config': {
+            'display': {'busy_input_mode': mode.wire},
+          },
+        },
+        query: _scoped(const {}),
+      )).map((_) {});
 
   @override
   Future<Result<void>> setReasoning(
@@ -955,7 +1132,7 @@ final class DashboardChat
   Future<Result<void>> interrupt(String runtimeId) async =>
       (await _session.call(
         'session.interrupt',
-        params: {'session_id': runtimeId},
+        params: _turn(runtimeId),
       )).map((_) {});
 
   @override
@@ -1040,15 +1217,23 @@ final class DashboardChat
     required String model,
     required String provider,
     required bool confirmed,
-  }) async => (await _session.call(
-    'config.set',
-    params: {
-      'key': 'model',
-      'session_id': runtimeId,
-      'value': '$model --provider $provider --session',
-      if (confirmed) 'confirm_expensive_model': true,
-    },
-  )).map((json) => CatalogParser.modelSwitch(json, requested: model));
+  }) async {
+    final pick = '$runtimeId $provider $model';
+    final result = await _mutate(runtimeId, 'model', {
+      'model': model,
+      if (provider.isNotEmpty) 'provider': provider,
+      // Hermes applies a guarded model only when given back its own token.
+      if (confirmed) 'confirm': ?_confirmTokens[pick],
+    });
+    return result.map((json) {
+      if (json['confirm'].stringOrNull case final token?) {
+        _confirmTokens[pick] = token;
+      }
+      return CatalogParser.modelSwitch(json, requested: model);
+    });
+  }
+
+  final _confirmTokens = <String, String>{};
 
   @override
   Future<Result<List<SlashCommand>>> commands() async =>
@@ -1060,6 +1245,7 @@ final class DashboardChat
     String command,
   ) async {
     final cleaned = command.replaceFirst(RegExp('^/+'), '').trim();
+    if (cleaned == 'retry') return _retry(runtimeId);
     final result = await _session.call(
       'slash.exec',
       params: {'session_id': runtimeId, 'command': cleaned},
@@ -1094,7 +1280,7 @@ final class DashboardChat
   Future<Result<SteerOutcome>> steer(String runtimeId, String text) async =>
       (await _session.call(
         'session.steer',
-        params: {'session_id': runtimeId, 'text': text},
+        params: {..._turn(runtimeId), 'text': text},
       )).map(
         (json) => json['status'].string() == 'rejected'
             ? SteerOutcome.rejected
@@ -1125,10 +1311,46 @@ final class DashboardChat
   Future<Result<void>> _patchSession(
     String storedId,
     Map<String, Object?> body,
-  ) async => (await _session.connection.client.patch(
-    '/api/sessions/${Uri.encodeComponent(storedId)}',
-    body: _scoped(body),
-  )).map((_) {});
+  ) async {
+    final path = '/api/sessions/${Uri.encodeComponent(storedId)}';
+    switch (await _editIdentity(path)) {
+      case Err(:final failure):
+        return Err(failure);
+      case Ok(:final value):
+        return (await _session.connection.client.patch(
+          path,
+          body: _scoped({...body, ...value}),
+        )).map((_) {});
+    }
+  }
+
+  /// Hermes since 2026.9 refuses an edit (409 `client_upgrade_required`) that
+  /// does not carry its own id and the row's revision, plus the generation for
+  /// a delete. Both change under us, so they are read just before the edit. An
+  /// older dashboard's row has neither, and is edited as before.
+  Future<Result<Map<String, Object?>>> _editIdentity(
+    String path, {
+    bool generation = false,
+  }) async =>
+      (await _session.connection.client.get(
+        path,
+        query: _scoped(const {}),
+        // A saved copy would name a revision that has moved on.
+        fresh: true,
+      )).map((row) {
+        final revision = row['runtime_revision'].intOrNull;
+        if (revision == null) return const <String, Object?>{};
+        final random = math.Random.secure();
+        return <String, Object?>{
+          'request_id': [
+            for (var i = 0; i < 16; i++)
+              random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+          ].join(),
+          'expected_revision': revision,
+          if (generation)
+            'expected_generation': row['runtime_generation'].intOrNull,
+        };
+      });
 
   /// A two-minute clip is about 5 MB as base64; transcription can take a
   /// while on a small host.

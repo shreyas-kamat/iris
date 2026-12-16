@@ -3,13 +3,18 @@
 [![CI](https://github.com/shreyas-kamat/iris/actions/workflows/ci.yml/badge.svg)](https://github.com/shreyas-kamat/iris/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-A free, open-source phone app for [Hermes Agent](https://github.com/NousResearch/hermes-agent). It
+A free, open-source app for Android and iPhone, for [Hermes Agent](https://github.com/NousResearch/hermes-agent). It
 talks to your own Hermes dashboard (the agent's built-in web dashboard, default port 9119).
 
 The phone is a control plane, not a compute plane. The agent, its tools and your data stay on your
 hardware. Iris connects directly to your server: **no relay, no account, no analytics, no crash
 reporting.** It needs a Hermes dashboard to talk to; it does not include an agent or a hosted service.
 There is an offline demo if you want a look first.
+
+## Install
+
+- **Android:** download the APK from the [latest release](https://github.com/shreyas-kamat/iris/releases/latest).
+- **iPhone:** available on the App Store.
 
 ## What it does
 
@@ -27,8 +32,8 @@ There is an offline demo if you want a look first.
 - **Passwords and connections.** Unlock the password manager, enter a one-time code, or save a login when
   Hermes asks; connect connectors and MCP servers from a card in the chat.
 - **Voice.** Talk to your agent in a live call from any chat: hands-free or push to talk, with captions,
-  approvals and questions answered by voice, and calls that keep going in the background. Works with chained
-  servers and GPT-Live.
+  approvals and questions answered by voice, and calls that keep going in the background. Uses the server's
+  speech-to-text and text-to-speech; GPT-Live is not in this build.
 - **Scheduled and Tasks.** On servers that have them, home gets tabs for cron jobs (pause, run now, create,
   edit, delete, past runs) and the Kanban board (columns, task detail, move and create tasks).
 - **Chat menu.** Rename, pin, branch, archive, compress, undo, export as Markdown, session info and delete,
@@ -41,6 +46,11 @@ There is an offline demo if you want a look first.
   work on your server and proposes a profile and displays; you keep, rename or drop each one, and a weekly
   refinement (off by default) proposes changes to the ones you keep. See
   [`server/hermes-iris/README.md`](server/hermes-iris/README.md).
+- **Offline.** Chats are copied to your phone while the app is open, so you can read them when the server is
+  unreachable; messages you write then wait in an outbox.
+- **Notifications and widgets.** Alerts for replies, approvals and jobs (with the `hermes-iris` plugin on your
+  server), usage alerts, and home-screen usage widgets on Android.
+- **Sign-in.** Username and password or browser sign-in, and sign out from Settings.
 - **Look and feel.** Ten skins, light and dark, honours reduced motion and large text, touch targets of at
   least 44 points. See [`docs/design-language.md`](docs/design-language.md).
 - **Try the demo.** From the first screen, with no server and no network: sample conversations and eight
@@ -52,8 +62,8 @@ There is an offline demo if you want a look first.
 
 - Passwords and access tokens are kept in the platform keystore (Android Keystore, iOS Keychain), never in
   the app's database or logs.
-- Iris sends your messages to the server you entered, and nowhere else. Conversations are held in memory
-  while you read them; they are not copied into Iris's own storage.
+- Iris sends your messages to the server you entered, and nowhere else. An offline copy of your chats is
+  kept on your phone and removed when you sign out of that server.
 - A self-signed certificate is trusted only if you choose to, and only for that one server.
 - Links in a reply open in your browser, and only `http`, `https` and `mailto` links open at all.
 - Android backup is off, so saved server addresses and settings are not copied to cloud backups.
@@ -63,7 +73,7 @@ The full policy is in [`SECURITY.md`](SECURITY.md); the user-facing privacy poli
 
 ## Getting started
 
-You need a running Hermes dashboard, or use **Try the demo** on the first screen. Pick how your phone
+You need a running Hermes dashboard (1.0.0 or later, tested on 1.0.0 to 1.0.3), or use **Try the demo** on the first screen. Pick how your phone
 reaches the server and enter its address, usually on port 9119.
 
 If the dashboard is behind **Cloudflare Access**, Iris needs a service token (Zero Trust, Access,
@@ -72,7 +82,7 @@ Service credentials) and a *Service Auth* policy for it on the application. Iris
 
 ## Building from source
 
-Requirements: Flutter 3.41 (Dart 3.11) and, for Android, the Android SDK.
+Requirements: Flutter 3.41 (Dart 3.11), plus the Android SDK for Android or a Mac with Xcode for iOS.
 
 ```sh
 flutter pub get
@@ -82,8 +92,7 @@ flutter test
 flutter run
 ```
 
-Release builds, signing and store assets are covered in [`docs/release.md`](docs/release.md). iOS has not
-been built or run yet; the project is set up for it but needs a Mac.
+Release builds, signing and store assets are covered in [`docs/release.md`](docs/release.md).
 
 The golden-image tests were generated on Windows. If you work on another platform and a golden differs
 only in text rendering, say so in your pull request rather than regenerating every image.

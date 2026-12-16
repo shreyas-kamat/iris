@@ -73,6 +73,7 @@ void main() {
 
     test('gpt-live with a key', () {
       final caps = VoiceCapabilities.fromServer(
+        gptLive: true,
         config: j({
           'voice': {'voice_chat_mode': 'gpt_live'},
         }),
@@ -90,6 +91,7 @@ void main() {
 
     test('gpt-live without a key', () {
       final caps = VoiceCapabilities.fromServer(
+        gptLive: true,
         config: j({
           'voice': {'voice_chat_mode': 'gpt-live'},
         }),
@@ -105,6 +107,18 @@ void main() {
       expect(caps.unavailableReason, contains('OpenAI'));
     });
 
+    test('a build without GPT-Live runs a GPT-Live server chained', () {
+      final caps = VoiceCapabilities.fromServer(
+        config: j({
+          'voice': {'voice_chat_mode': 'gpt-live'},
+        }),
+        liveStatus: j({'mode': 'gpt-live', 'available': false}),
+      );
+      expect(caps.engine, VoiceEngine.chained);
+      expect(caps.voiceMode, isTrue);
+      expect(caps.unavailableReason, isNull);
+    });
+
     test('gpt-live with no status at all falls back to chained', () {
       final caps = VoiceCapabilities.fromServer(
         config: j({
@@ -118,6 +132,7 @@ void main() {
     test('mode names are normalised like Hermes does', () {
       for (final mode in ['GPT_LIVE', 'gptlive', 'live', ' Gpt-Live ']) {
         final caps = VoiceCapabilities.fromServer(
+          gptLive: true,
           config: j({
             'voice': {'voice_chat_mode': mode},
           }),

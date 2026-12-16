@@ -47,6 +47,18 @@ final class PluginRelease {
 
 /// Orders two versions by their numeric parts, so `0.10.0` is after `0.9.0`. A missing or non-numeric part counts as 0
 /// and a `-suffix` is ignored.
+/// The oldest Hermes whose controls Iris speaks.
+const minimumHermes = '1.0.0';
+
+/// Says to update a server older than [minimumHermes]; null otherwise, and for
+/// a version that is not a number. Only a notice: nothing is gated on it.
+String? hermesUpdateNotice(String? version) =>
+    version != null &&
+        version.startsWith(RegExp(r'\d')) &&
+        compareVersions(version, minimumHermes) < 0
+    ? 'Update Hermes to $minimumHermes or later'
+    : null;
+
 int compareVersions(String a, String b) {
   List<int> parts(String version) => [
     for (final part in version.split('-').first.split('.'))

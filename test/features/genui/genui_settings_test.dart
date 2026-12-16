@@ -173,6 +173,8 @@ void main() {
 
       await enable(tester);
       expect(find.text('Study my work'), findsOneWidget);
+      await tester.ensureVisible(find.text('Study my work'));
+      await settle(tester);
       await tester.tap(find.text('Study my work'));
       await settle(tester);
       expect(find.byType(StudyScreen), findsOneWidget);

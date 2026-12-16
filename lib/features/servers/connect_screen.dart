@@ -26,6 +26,7 @@ import '../../data/net/credentials.dart';
 import '../../data/net/dashboard_auth.dart';
 import '../../data/net/private_host.dart';
 import '../../data/net/server_config.dart';
+import '../../data/plugin/plugin_release.dart';
 import '../../design/components/controls.dart';
 import '../../design/components/iris_orb.dart';
 import '../../design/components/primitives.dart';
@@ -484,6 +485,10 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       AgentState.done,
       context.palette,
     ),
+    if (hermesUpdateNotice(_version) case final notice?) ...[
+      const SizedBox(height: IrisSpace.sm),
+      IrisChip.state(notice, AgentState.waiting, context.palette),
+    ],
   ];
 
   Widget _primaryAction() {

@@ -12,6 +12,10 @@ import 'voice_catalog.dart';
 
 enum VoiceEngine { chained, gptLive }
 
+/// GPT-Live is left out of builds unless `--dart-define=IRIS_GPT_LIVE=true`.
+/// Without it a server set to GPT-Live gets the chained call.
+const gptLiveInBuild = bool.fromEnvironment('IRIS_GPT_LIVE');
+
 /// Server-side tuning for the call loop. The defaults are Hermes's.
 @immutable
 final class VoiceTuning {
@@ -149,6 +153,7 @@ final class VoiceCapabilities {
   factory VoiceCapabilities.fromServer({
     required Json config,
     Json? liveStatus,
+    bool gptLive = gptLiveInBuild,
   }) {
     final sttEnabled = config['stt']['enabled'].boolOrNull ?? true;
     final voice = config['voice'];
@@ -158,7 +163,9 @@ final class VoiceCapabilities {
         ? null
         : _normaliseMode(liveStatus['mode'].stringOrNull);
     final engine =
-        liveStatus != null && (reported ?? configured) == VoiceEngine.gptLive
+        gptLive &&
+            liveStatus != null &&
+            (reported ?? configured) == VoiceEngine.gptLive
         ? VoiceEngine.gptLive
         : VoiceEngine.chained;
 
